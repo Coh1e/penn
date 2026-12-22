@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.19.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.20.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -210,6 +210,16 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 **Resuming.** A short excerpt helps locate the earlier line. To compare text later, explicitly ask the editor to save a separate full copy in the reading note. Vault history restoration does not roll back these records. Without earlier text the editor must reread.
 
 **Renaming.** Ask for missing paths and files with identical content. Confirm a move or rename before continuing a reading record. Check copies, splits, merges and rewrites separately. Comments and citation paths need separate attention.
+
+## Does a scenery edit reopen every review? (0.20.0)
+
+Changing two trees to three leaves “Qing had already read the letter” intact. Reread the scene and timeline. If the trees have no bearing on the reading, record why with `retain refresh`. A new sentence saying she forged the letter changes the interpretation even if the quotation survives. Investigate missing or repeated quotations and other counterevidence. Use `retain reword` only for equivalent wording. Preserve who, when, scope, negation and certainty.
+
+**Check each dependency.** “She sat beside the old piano, wondering what the pages said.” The piano is established. Is she wondering or pretending? Use `premise` to confirm the setting and mark the timing uncertain. Keep both citations and any open edits. Save your place and remaining questions with `inspect partial`. Mark checked only after examining viewpoint, movement, causality, knowledge and author decisions. A rejected premise can finish inspection while the draft still needs work.
+
+**Resume by chapter.** Check permissions, warnings, messages and current text. Under briefing → handoff.coverage, byFile and toInspect show unexamined, partial and changed drafts. Read findings and inspection.previous. Check unfinished, deliveries, downstream effects and repairs separately. Search affected chapters for unrecorded assumptions and paraphrases whenever a new fact emerges.
+
+**Follow the author’s choice.** The author says she read it before entering. Try “She sat beside the piano and looked up at him. ‘Let me guess?’” Cite the old draft, intended fix and remaining work with --replaces. Wait for the author. Read any reply and cite an explicit choice to keep the original. After adoption, reread the actual wording in context, resolve outstanding issues and verify the passage. Recheck after undo or loss of location.
 
 ## Can an empty queue hide an old mistake? (0.19.0)
 

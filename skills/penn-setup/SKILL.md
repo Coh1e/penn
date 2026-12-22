@@ -59,6 +59,10 @@ node scripts/setup.cjs verify "库根"
 
 先备份作品、.penn/threads 和 .penn/reading，关闭其他写入端，同步更新插件及技能。阅读笔记按相对路径独立追加，不随时光机恢复，恢复后旧笔记显示 recheck。旧版关闭记录不含修复证据，升级后可能重新列出，请以实际正文为准。旧插件可能无法解释新动作。用隔离样本验证 reading、mark-read、trace 和采纳后核验，不向真实库写测试标记。
 
+## 0.20.0 续查与替代稿
+
+备份整个库，配套更新插件与两项技能。旧候选已有引用也可能没有逐项清查记录。获准后查 briefing 的 handoff.coverage.toInspect 和 deliveries，旧版同卡替代关系可用 replacement 补记。安装检查不替作者确认、清查或核验正文。
+
 ## 0.19.0 清查旧候选
 
 备份整个库，更新插件及两项技能。安装核验不替作者补记依据。获准读全作后用 briefing 查 handoff.coverage，旧候选缺少理解引用时保留 unchecked，不能批量归为 none。

@@ -4,6 +4,7 @@
 const {randomUUID}=require('node:crypto');
 const path=require('node:path');
 const evidence=require('./evidence.cjs');
+const workflow=require('./workflow.cjs');
 const premises=require('./premises.cjs');
 const corrections=require('./corrections.cjs');
 const {openWork,digest,revisionOf,withWriter,directory,readText,publish,traceDecision,upstream}=require('./penn.cjs');
@@ -56,6 +57,10 @@ async function understanding(root,inventory,threads) {
     const item=model.index.get('candidate/'+id);
     if(item)item.premises=[patch.status,...patch.topics.map(t=>registry.aliases.get(t.id)??t.id)];
   }
+  for(const e of events)if(['replacement','premise','inspect','delivery'].includes(e.operation)) {
+    const row=model.index.get('candidate/'+e.key);
+    if(row)(row.checks??={})[e.operation+'/'+(e.subject??'')]=[e.status,e.signature];
+  }
   model.sources=await evidence.corpus(openWork(root),files,threads);
   model.rulings=new Map(events.filter(e=>e.operation==='lead').map(e=>[e.key,e]));
   corrections.build(events,latest,[],threads,docs,model,generation);
@@ -92,7 +97,7 @@ async function understanding(root,inventory,threads) {
   for(const job of queue.open)if(!affected.some(a=>a.topic===job.topic && a.id===job.candidate))
     affected.push({kind:'candidate',topic:job.topic,id:job.candidate,thread:job.thread,key:job.key,
       reasons:['纠错后仍须核验'],sharedEvidence:job.routes.some(r=>['material','author'].includes(r.kind))});
-  return {cursor,items,events,parent,latest,model,affected,queue,docs,registry,coverage:premises.coverage(registry,queue,files,threads)};
+  return {cursor,items,events,parent,latest,model,affected,queue,docs,registry,coverage:workflow.enrich(premises.coverage(registry,queue,files,threads),model,events,latest,items,threads,generation)};
 }
 
 async function change(root,inventory,args,operation='understand') {
@@ -103,12 +108,13 @@ async function change(root,inventory,args,operation='understand') {
     const [cursor,target,kind,...params]=args;
     requireThat(generation===inventory.generation && cursor===model.cursor &&
       !warnings.length && !inventory.warnings.length,'理解、讨论或文稿已变，请重新 briefing');
-    if(operation!=='understand') {
+    if(!['understand','retain'].includes(operation)) {
       const [reason]=params;
-      requireThat((operation==='premises'||params.length===1) && reason?.trim(),'请提供理由');
+      requireThat((['replacement','premises','premise','delivery'].includes(operation)||params.length===1) && reason?.trim(),'请提供理由');
       const id=randomUUID(),entry={id,topic:id,parent:model.parent,generation,at:new Date().toISOString(),
         operation,key:target,status:kind,reason};
-      if(operation==='premises') {
+      if(['replacement','premise','inspect','delivery'].includes(operation))workflow.annotate(entry,params,model);
+      else if(operation==='premises') {
         const existing=premises.amend(entry,params.slice(1),model);
         if(existing)return existing;
       } else if(operation==='lead') {
@@ -120,8 +126,8 @@ async function change(root,inventory,args,operation='understand') {
         corrections.check(job,kind);
         entry.signature=job.signature;entry.relevance=job.relevance;entry.subject=job.topic;
       }
-      const last=model.events.findLast(e=>e.operation===operation && e.key===target);
-      if(operation!=='premises' && last?.status===kind && last.signature===entry.signature && last.relevance===entry.relevance && last.reason===reason)return last;
+      const last=model.events.findLast(e=>e.operation===operation && e.key===target && e.subject===entry.subject);
+      if(operation!=='premises' && !(operation==='inspect' && model.coverage.newLeads.includes(target)) && last?.status===kind && last.signature===entry.signature && last.relevance===entry.relevance && last.reason===reason)return last;
       const dir=await directory(root,['.penn','understanding'],true);
       await publish(dir,entry.parent+'.json',entry);
       return entry;
@@ -129,8 +135,9 @@ async function change(root,inventory,args,operation='understand') {
     const prior=model.latest.get(target);
     requireThat(prior || target==='new','找不到原理解');
     const id=randomUUID(),topic=prior?.topic??id;
-    const entry={id,topic,parent:model.parent,previous:prior?.id,generation,at:new Date().toISOString()};
-    if(kind==='withdraw') {
+    let entry={id,topic,parent:model.parent,previous:prior?.id,generation,at:new Date().toISOString()};
+    if(operation==='retain')entry=workflow.retain(entry,prior,kind,params,model);
+    else if(kind==='withdraw') {
       requireThat(prior && !prior.withdrawn && params.length===1 && params[0].trim(),'请提供撤回理由');
       Object.assign(entry,{withdrawn:true,reason:params[0]});
     } else {

@@ -795,7 +795,7 @@ function openWork(root) {
   async function reply({id,parent,body}) {
     return append(await get(id),message('author','reply',body,parent));
   }
-  async function respond({id,parent,version,kind,body,basis=[],decisions=[],topics=[],creation,deferCandidate=false,reviewed}) {
+  async function respond({id,parent,version,kind,body,basis=[],decisions=[],topics=[],creation,replaces,deferCandidate=false,reviewed}) {
     check(!topics.length && !creation || kind==='candidate','仅候选可附理解与创作范围');
     check(!creation || ['polish','narrative','proposal'].includes(creation),'创作范围无效');
     check(new Set(topics.map(x=>x.topic)).size===topics.length,'请合并重复主题');
@@ -807,7 +807,10 @@ function openWork(root) {
       '只有回答可以保留试写请求');
     const thread = await get(id);
     const last = thread.messages.at(-1);
+    if(replaces)check(kind==='candidate' && thread.messages.some(m=>m.kind==='candidate' && m.id===replaces.candidate && m.id!==last.id)
+      && value(replaces.addresses) && value(replaces.remaining),'请说明同一讨论的旧候选、解决事项和遗留事项');
     if (last.parent===parent && last.role==='ai' && last.kind===kind &&
+      JSON.stringify(last.replaces)===JSON.stringify(replaces) &&
       (last.deferCandidate === true) === deferCandidate &&
       last.body===body && last.version===version && last.basis.length===basis.length+1 &&
       JSON.stringify(last.topics??[])===JSON.stringify(topics) && last.creation===creation &&
@@ -823,6 +826,7 @@ function openWork(root) {
     m.version = version;
     if(topics.length)m.topics=topics;
     if(creation)m.creation=creation;
+    if(replaces)m.replaces=replaces;
     for(const d of decisions) {
       const src=d.thread===id ? thread : await get(d.thread);
       check(src.messages.at(-1).id===d.through,'来源讨论已有变化，请重读完整讨论再决定是否引用');

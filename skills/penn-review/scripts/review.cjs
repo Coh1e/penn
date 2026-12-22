@@ -11,6 +11,12 @@ const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cj
 
 const memory=require('./understanding.cjs');
 const usage = [
+  'node review.cjs replacement <作品根目录> <memoryCursor> <新版候选> link <解决事项> <旧候选> <遗留事项>',
+  'node review.cjs retain <作品根目录> <memoryCursor> <主题> refresh <核对理由>',
+  'node review.cjs retain <作品根目录> <memoryCursor> <主题> reword <等义理由> <新表述>',
+  'node review.cjs premise <作品根目录> <memoryCursor> <候选> <confirmed|uncertain|invalid|pending> <理由> <主题>',
+  'node review.cjs inspect <作品根目录> <memoryCursor> <候选> <partial|checked> <范围与下一步>',
+  'node review.cjs delivery <作品根目录> <memoryCursor> <新版候选> <verified|keep> <理由> [作者末条消息]',
   'node review.cjs coverage <作品根目录> [候选ID]',
   'node review.cjs premises <作品根目录> <memoryCursor> <候选ID> <linked|none|uncertain> <理由> [--topic 主题ID 修订ID 说明]... ',
   'node review.cjs corrections <作品根目录>',
@@ -41,7 +47,7 @@ const usage = [
   'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响]...',
   'node review.cjs audit <作品根目录> <revision> <讨论> <候选> <valid|invalid|pending> <理由>',
   'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID] | --file 路径] [--all]',
-  'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--reviewed revision] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]... [--decision-part 讨论 作者消息 末条 原话片段 说明] [--topic 主题ID 修订ID 影响说明] [--creation polish|narrative|proposal]',
+  'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--reviewed revision] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]... [--decision-part 讨论 作者消息 末条 原话片段 说明] [--topic 主题ID 修订ID 影响说明] [--creation polish|narrative|proposal] [--replaces 旧候选 解决事项 遗留事项]',
   'node review.cjs begin <库根目录> <库内路径.md> --generation 标识',
   'node review.cjs finish-file <库根目录> <库内路径.md> <aiFrom> <摘要> --generation 标识 --title 标题 --from 起点 --replies 回应ID,回应ID',
   'node review.cjs cancel-file <库根目录> <库内路径.md> <aiFrom> --generation 标识',
@@ -414,8 +420,8 @@ async function main([command,root,...args]) {
   if (!root) throw new Error(usage);
   root=path.resolve(root);
   await assertPennScope(root);
-  if(['premises','coverage','understand','understanding','corrections','correction','lead'].includes(command)) {
-    const writing=['premises','understand','correction','lead'].includes(command);
+  if(['replacement','retain','premise','inspect','delivery','premises','coverage','understand','understanding','corrections','correction','lead'].includes(command)) {
+    const writing=['replacement','retain','premise','inspect','delivery','premises','understand','correction','lead'].includes(command);
     const query=async()=>{
       const inv=await main(['inventory',root,'--reading']);
       if(writing)return memory.change(root,inv,args,command);
@@ -423,7 +429,7 @@ async function main([command,root,...args]) {
       const {threads,warnings}=await openWork(root).list(undefined,{reviewDecisions:true});
       const {cursor,items,events,queue,coverage}=await memory.understanding(root,inv,threads);
       if(command==='coverage') {
-        const history=events.filter(e=>e.operation==='premises' && (!args.length||e.key===args[0]));
+        const history=events.filter(e=>['replacement','premises','premise','inspect','delivery'].includes(e.operation) && (!args.length||e.key===args[0]));
         const data=args.length?{candidate:coverage.candidates.find(r=>r.candidate===args[0])}:coverage;
         if(args.length&&!data.candidate)throw Error('找不到候选');
         return {memoryCursor:cursor,...data,history,warnings:[...inv.warnings,...warnings]};
@@ -475,7 +481,8 @@ async function main([command,root,...args]) {
     const impactGroups=[...grouped.values()];
     const priorities=[
       ...model.queue.open.map(j=>({task:j.preview?'核实旧判断':'复核受影响候选',path:j.path,key:j.key,candidate:j.candidate})),
-      ...model.coverage.unchecked.map(candidate=>({task:'清查候选理解依据',candidate})),
+      ...model.coverage.toInspect.map(candidate=>({task:'清查候选理解依据',candidate})),
+      ...model.coverage.deliveries.filter(d=>!['kept','verified'].includes(d.status)).map(d=>({task:'跟进替代稿',...d})),
       ...identityAlerts.map(i=>({...i,task:'核对身份'})),
       ...model.items.filter(i=>i.status==='recheck').map(i=>({topic:i.topic,task:'重审理解',reasons:i.reasons,changes:i.changes})),
       ...missingThreads.map(t=>({path:t.path,task:'核对改名和批注去向',matches:t.matches})),
@@ -685,7 +692,7 @@ async function main([command,root,...args]) {
   const [id,parent,version,kind,body,...extra] = args;
   if (!body) throw new Error('缺少回复内容');
   const basis=[],decisions=[],topics=[];
-  let deferCandidate=false,generation,file,reviewed,creation;
+  let deferCandidate=false,generation,file,reviewed,creation,replaces;
   for(let i=0;i<extra.length;) {
     const flag=extra[i++];
     if (flag==='--generation' && i<extra.length && generation===undefined) {
@@ -701,6 +708,8 @@ async function main([command,root,...args]) {
       reviewed=extra[i++];
     } else if(flag==='--topic' && i+2<extra.length) {
       topics.push({topic:extra[i++],id:extra[i++],reason:extra[i++]});
+    } else if(flag==='--replaces' && !replaces && i+2<extra.length) {
+      replaces={candidate:extra[i++],addresses:extra[i++],remaining:extra[i++]};
     } else if(flag==='--creation' && !creation && i<extra.length) {
       creation=extra[i++];
     } else if(flag==='--decision-part' && i+4<extra.length) {
@@ -720,7 +729,7 @@ async function main([command,root,...args]) {
       Object.assign(ref,{claim:item.claim,scope:item.scope,kind:item.kind});
     }
   }
-  const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,topics,creation,deferCandidate,generation,reviewed},file);
+  const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,topics,creation,replaces,deferCandidate,generation,reviewed},file);
   return {id:result.id,path:result.path,message:result.messages.at(-1)};
 }
 

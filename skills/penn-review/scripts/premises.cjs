@@ -20,7 +20,7 @@ function prepare(events,threads) {
     const patch=patches.get(m.id),state=t.reviews[m.id];
     const topics=patch?.topics??m.topics??[];
     const status=patch?.status??(topics.length?'linked':'unchecked');
-    rows.set(m.id,{candidate:m.id,path:t.path,thread:t.id,wording:state.wording,original:m.body,
+    rows.set(m.id,{messageIndex:t.messages.indexOf(m),candidate:m.id,path:t.path,thread:t.id,wording:state.wording,original:m.body,
       adopted:t.adopted?.candidate===m.id,status,topics,originalTopics:m.topics??[],
       reason:patch?.reason,at:patch?.at,review:state.audit?.status,revision:patch?.id});
   }
@@ -40,6 +40,7 @@ function prepare(events,threads) {
 function amend(entry,params,model) {
   const row=model.registry.rows.get(entry.key);
   if(!row || !['linked','none','uncertain'].includes(entry.status))throw Error('请核对候选和分类');
+  if(entry.status==='uncertain'&&row.topics.length>1)throw Error('多项依据请用 premise 逐项标记存疑，保留其他依据');
   const topics=[];
   while(params.length) {
     const [flag,topic,id,reason]=params.splice(0,4);

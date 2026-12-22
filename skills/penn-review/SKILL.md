@@ -14,6 +14,16 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 区分任务目标和读取权限。从 0.9.0 起，`list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
 
 
+## 0.20.0 续查、沿用结论与替代稿
+
+以下命令接在 node scripts/review.cjs 后。确认可读全作、讨论和引用，获准写判断、引文和进度后才登记。每次写前重新取 briefing 的 memoryCursor。只读时列出建议、证据和未决，不写。
+
+- 先查 warnings、inbox、身份、阅读进度和 handoff.recheck。文稿版本变化先回读引用、前后章、年表和原讨论。仅无关文字变动，用 `retain 作品 memoryCursor 主题ID refresh 核对理由` 同步引用版本。要求原文稿身份可核、变化稿的引文唯一，且无其他待核原因。仅等义改写用 `retain 作品 memoryCursor 主题ID reword 等义理由 新表述`。两者沿用 basisId，保留修订历史。工具无法判断语义等价。检查主体、时间顺序、范围、否定、确定程度和叙述可靠性。补充说明若改变其中任一项，仍用 understand 修订原主题并逐项重核。仅改 next 或备注时保留原有全部依据。
+- 先查 handoff.coverage.byFile、toInspect 和 newLeads。coverage 作品 候选ID 可查 findings、inspection.previous、replacedBy 和 history。逐句检查事实、动作、物件归属、视角、因果、人物所知、动机和作者约定。漏记或错挂用 premises 重列完整关联。多项依据只存疑一项时用单数 `premise 作品 memoryCursor 候选ID uncertain 理由 主题ID`。同一位置可用 confirmed、invalid、pending。单独确认或否定该前提如何支撑这句。历史依据被替代后，须说明新证据对原句的影响。不要清空其他引用。无依赖先明确 none。
+- `inspect 作品 memoryCursor 候选ID partial 已查范围及下一步` 保存中断位置，全部查过才改用 checked。每项须已确认或判失效。按章续查 unchecked、partial、changed 和先前被阻塞的前提。新判断与旧句用词相交只作 newLeads 提示，读过后再记检查。另搜同义表述。checked 表示清查过，invalid 仍可能要改。逐个处理 corrections、repairs 和下游影响。不能拿 inspect 代替 audit 或 correction。
+- 作者继续原卡时，用 respond 的 `--replaces 旧候选ID 解决事项 遗留事项` 交新版，同时引用其自身的 --topic、--basis、--decision。旧版补记或纠正用 `replacement 作品 memoryCursor 新候选ID link 解决事项 旧候选ID 遗留事项`，限同卡更早的候选。沿 replacedBy 追到最新稿，保留每稿未解决的问题。
+- 查 coverage.deliveries。waiting 等作者，reply 回读讨论，沉默、试读、撤销都不等于同意保留。作者明确保留原稿时用 `delivery 作品 memoryCursor 新候选ID keep 理由 作者末条消息ID`，必须核实原话。kept 仍查旧正文是否有独立待修。采纳后 verify，核对 actual 和上下文，完成新版依据清查、采纳后 audit valid、待修 resolve 及相关 correction，再用 `delivery 作品 memoryCursor 新候选ID verified 核验理由`。定位失效、撤销、换稿或新决定后看 verify、recheck、reply，核对当前正文。不要代点采纳。交接用 --candidate 和 --correction 绑定，重查 briefing，分报待查、待改、等作者、待核验和已完成。
+
 ## 0.19.0 清查、补记与修正候选依据
 
 先确认可读全作品文稿、讨论和引用。以下命令接在 node scripts/review.cjs 后。只读时报告，不写记录。获准保存判断、引用和处理理由才写。每次写前重查游标。
