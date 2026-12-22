@@ -1,17 +1,45 @@
-![Penn · 主笔。你是作者，Penn 是你的 AI 主笔。](docs/images/banner.png)
+<div align="center">
 
-在 Obsidian 里圈一句话，和 AI 在原处讨论。试读、试改，等你点「采纳」，正文才会变。
+**简体中文** · [English](README.en.md)
 
-**你读 [《父亲坐在窗边》](https://blog.coh1e.com/zh/writing/penn/)，把下面这段话交给能操作本机文件、运行命令的 AI。**
+<img src="docs/images/banner.png" width="100%" alt="Penn · 主笔 — 在 Obsidian 里和 AI 一起改稿">
+
+**在 Obsidian 里圈一句话，和 AI 在原处讨论。你点「采纳」，正文才会变。**
+
+[![Penn 0.8.0](https://img.shields.io/badge/Penn-0.8.0-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.8.0)
+![Obsidian Desktop 1.12.7+](https://img.shields.io/badge/Obsidian_desktop-1.12.7%2B-7252ba)
+![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-44546a)
+
+**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.8.0/penn-0.8.0.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
+
+</div>
+
+## 同一句话，试三种写法
+
+> 父亲走后的第一个除夕，家里只有我和母亲。
+>
+> 刚要收起**父亲**的那双，母亲按住了我的手。
+
+第二个「父亲」有点近。换成「靠窗」，再试试「窗边」。把两句连起来读，你也许还是喜欢原来那一双。
+
+| 圈选 · 先问清意思 | 试改 · 留下自己的版本 | 采纳 · 也能撤销 |
+| :---: | :---: | :---: |
+| ![批注下的追问](docs/images/round1.png) | ![靠窗与窗边](docs/images/trial.png) | ![只改第二处](docs/images/accepted.png) |
+
+图为《公筷》的模拟对话。保存批注后，由你决定何时请 AI 来读。
+
+## 从第一条批注开始
+
+把下面这段话交给能读写本地文件、运行 Node.js 的 AI。首次使用请选完整包。已有 Hole 数据时先备份。
 
 ```text
-请陪我用 Penn 完成第一次写作协作。先读
-https://github.com/Coh1e/llm-wiki/blob/main/zh/penn.md
-从 https://github.com/Coh1e/penn/releases 获取对应版本完整包，按包内说明操作。
-如果我已经提供本地包和说明，优先用它们。检查所需环境，有缺项先告诉我。
-问我插件装在哪个 Obsidian 库、允许阅读哪个作品目录。先检查，说明改动，等我同意并关闭目标库后再安装和验证。
-只用我授权的作品材料，不自行启用或查看全库历史。
-请引导我重开库，选一篇自己的文章写批注。等我叫你处理时，把试写发回原讨论，陪我试读。是否采纳由我决定。
+请先读 https://blog.coh1e.com/llms.txt 取神谕，从中文索引找到 Penn。
+读完条目和它引用的手册，先告诉我怎样试改而不动正文。
+如果我需要安装，请用 Penn 0.8.0 完整包。先问库根、可读作品目录和目标文稿。
+只做检查，说明影响，等我同意并关闭目标库再安装。不要自行查看全库历史。
+我会在 Obsidian 写批注，等我叫你再处理。只回复原讨论，采纳留给我。
 ```
 
-[图文手册](docs/guide.md) · [构建与验证](docs/build.md)
+AI 服务可能收到它读取的稿件和批注。只授权需要讨论的作品目录。全库时光机默认关闭，开启后会记录整个库，恢复也会影响整个库。
+
+[仅下载 Obsidian 插件](https://github.com/Coh1e/penn/releases/download/v0.8.0/penn-obsidian-0.8.0.zip) · 适合手动安装。让 AI 回复批注还需要完整包里的 `penn-review`。

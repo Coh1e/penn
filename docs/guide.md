@@ -1,3 +1,5 @@
+**简体中文** · [English](guide.en.md)　/　[Penn](../README.md)
+
 # 用 Penn 改一句自己的话
 
 第一次使用，找一段你还拿不准的文字。读完 AI 的提议，如果你决定一个字也不改，这次协作就已经完成了。
@@ -6,7 +8,7 @@
 
 ## 安装
 
-准备桌面版 Obsidian 1.12.7 或更高版本，以及能访问本地文件、运行 Node.js 18 或更高版本的 AI。把 [首页提示词](../README.md) 复制给它。可以先在库的副本上试。
+准备桌面版 Obsidian 1.12.7 或更高版本，以及能访问本地文件、运行 Node.js 18 或更高版本的 AI。把[首页提示词](../README.md)交给它，让它从[博客神谕](https://blog.coh1e.com/llms.txt)的中文索引找到 Penn。可以先在库的副本上试。
 
 假设你在 Obsidian 打开的是「我的笔记」，小说放在「渡口」。告诉 AI 两个位置。
 
@@ -28,7 +30,7 @@ AI 服务可能接收它读取的稿件和批注。请先检查作品目录里�
 <details>
 <summary>手动安装独立插件</summary>
 
-新库可关闭后解压 penn-obsidian-0.8.0.zip，把整个 penn 文件夹放入库的 .obsidian/plugins/。确认 manifest.json、main.js 和 styles.css 直接位于 penn 下。重开后启用。插件负责界面。还需把完整包中的 penn-review 交给 AI 才能写回讨论。旧库请走上面的迁移流程。
+新库可关闭后解压[独立插件包](https://github.com/Coh1e/penn/releases/download/v0.8.0/penn-obsidian-0.8.0.zip)，把整个 penn 文件夹放入库的 .obsidian/plugins/。确认 manifest.json、main.js 和 styles.css 直接位于 penn 下。重开后启用。插件负责界面。还需把[完整包](https://github.com/Coh1e/penn/releases/tag/v0.8.0)中的 penn-review 交给 AI 才能写回讨论。旧库请走上面的迁移流程。
 
 </details>
 
