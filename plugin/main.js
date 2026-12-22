@@ -127,7 +127,7 @@ class Card extends WidgetType {
     this.model = model;
     this.panel = controller.panel;
     this.signature = JSON.stringify([this.panel.id,model.mode,model.index,model.trial,model.busy,
-      model.error,model.anchor.quote,model.missing,model.thread?.messages.at(-1)?.id,model.adopted?.id]);
+      model.error,model.anchor.quote,model.missing,model.thread?.messages.at(-1)?.id,model.adopted?.id,model.thread?.reviews]);
   }
   eq(o) { return this.panel === o.panel && this.signature === o.signature; }
   toDOM(view) {
@@ -143,7 +143,8 @@ class Card extends WidgetType {
 
 function modelFor(panel, item) {
   const {thread,range} = item;
-  const candidates = thread?.messages.filter(m => m.kind === 'candidate') ?? [];
+  const candidates = thread?.messages.filter(m => m.kind === 'candidate' &&
+    m.id!==thread.adopted?.candidate && m.basis[0].quote===item.anchor.quote) ?? [];
   const selected = candidates.findIndex(m => m.id === panel.selected);
   const index = selected < 0 ? candidates.length - 1 : selected;
   const candidate = candidates[index];
@@ -373,8 +374,15 @@ class EditorThreads {
       const {thread,range} = item;
       if (!range) continue;
       if (native && thread) {
-        const previous = item.decision ?? thread.actions?.findLast(a=>['accept','undo','redo','reanchor'].includes(a.kind));
-        if (previous?.before && previous.position.version===digest(before) && previous.before.version===digest(text)) {
+        // Each editor undo/redo can cross another accepted version. Match
+        // both entire documents and the selection, never cross a reanchor.
+        const matches=a=>a?.before && a.position.anchor.from===range.from &&
+          a.position.version===digest(before) && a.before.version===digest(text);
+        const history=thread.actions??[];
+        const boundary=history.findLastIndex(a=>a.kind==='reanchor' || a.kind==='detach');
+        const previous=matches(item.decision) ? item.decision :
+          history.findLast((a,i)=>i>boundary && ['accept','undo','redo'].includes(a.kind) && matches(a));
+        if (previous) {
           this.flush();
           const {candidate,body,original,insert} = previous;
           const position = previous.before;
@@ -488,6 +496,8 @@ class EditorThreads {
         if (!range || text.slice(range.from,range.to)!==item.anchor.quote)
           throw new Error('位置待确认，请先重新定位。');
         if (name==='accept') {
+          if(!model.candidate || model.candidate.basis[0].quote!==item.anchor.quote)
+            throw new Error('候选依据与当前正文不符，请重新试写。');
           const changed=await checkBasis(work,thread,model.candidate,text);
           if(changed.length) throw new Error('参考材料已变化，请先在原讨论中复核。'+
             changed.map(x=>x.path+'「'+x.quote+'」').join('、'));
@@ -497,13 +507,13 @@ class EditorThreads {
         if (thread.messages.at(-1).id!==disk.messages.at(-1).id ||
             thread.actions?.at(-1)?.id!==disk.actions?.at(-1)?.id)
           throw new Error('批注已有新记录，请刷新后再试。');
-        const decision = model.adopted ?? {
+        const decision = name==='undo' ? model.adopted : {
           candidate:model.candidate.id,body:model.trial,original:item.anchor.quote,
           insert:insertion(text,range,model.trial.replace(/\r\n?/g,'\n')),
         };
         const {candidate,body,original,insert} = decision;
         const undo = name==='undo';
-        if (undo !== !!model.adopted || item.anchor.quote !== (undo ? insert : original))
+        if (item.anchor.quote !== (undo ? insert : original))
           throw new Error('原文与记录不符，请先重新定位。');
         const next = undo ? original : insert;
         const result = text.slice(0,range.from) + next + text.slice(range.to);

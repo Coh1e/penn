@@ -51,6 +51,7 @@ test('重建嵌套作品消息与动作链，两次恢复保持来源、引用�
   const action={candidate,body:'老林',original:'冬至',insert:'老林'};
   const before=positionOf(text+'\n',0,2),position=positionOf(changed+'\n',0,2);
   await work.record(cand,{kind:'accept',...action,before,position});
+  await work.record(cand,{kind:'links',candidate,status:'linked',reason:'核对依据',decisions:cand.messages[1].decisions.map(d=>({...d}))});
   const target=await history.capture('采纳');
   await work.record(cand,{kind:'undo',...action,before:position,position:before});
   await write(dir+'/'+note,'后来又改了');
@@ -80,6 +81,7 @@ test('重建嵌套作品消息与动作链，两次恢复保持来源、引用�
   assert.equal(now.adopted.candidate,candidate);
   assert.deepEqual(await checkBasis(work,now,now.messages[1]),[]);
   assert.equal(now.messages[1].basis[1].path,'手记.md');
+  assert.equal(now.actions.at(-1).decisions[0].path,note);
   assert.equal(now.messages[1].decisions[0].path,note);
   assert.equal(now.messages[1].decisions[0].message,head.messages[0].id);
   assert.equal(now.trials[candidate],'老林');

@@ -46,6 +46,20 @@ async function check(){
   assert.equal(impacts().length,0);
   await openWork(work).reply({id:source.id,parent:msg,body:'Keep chair instead'});
   assert.equal(impacts()[0].candidate,replies.at(-1).id);
+  const all=()=>run(review,'review','impacts',work,'--all');
+  const next=await openWork(work).create({path:note,text:original,from:0,to:1,body:'Only change the second chair'});
+  run(review,'review','relate',work,all().revision,source.id,msg,next.id,next.messages[0].id,'limit','second occurrence');
+  const reverse=run(review,'review','impacts',work,next.id,next.messages[0].id);
+  assert.equal(reverse.results[0].candidate,replies.at(-1).id);
+  run(review,'review','audit',work,reverse.revision,thread.id,replies.at(-1).id,'pending','confirm exact noun');
+  assert.equal(impacts()[0].audit.status,'pending');
+  run(review,'review','audit',work,all().revision,thread.id,replies.at(-1).id,'invalid','author wants chair');
+  assert.equal(impacts().length,0);
+  assert.equal(all().results[0].audit.status,'invalid');
+  for(const lang of ['zh','en']) {
+    const guide=fs.readFileSync(path.join(full,'GUIDE.'+lang+'.md'),'utf8');
+    assert.ok(guide.includes('impacts') && guide.indexOf('impacts')<guide.indexOf('--decision') && guide.includes('采纳新版'));
+  }
   assert.equal(fs.readFileSync(file,'utf8'),original);
   assert.equal(fs.readFileSync(other,'utf8'),'outside');
   assert.ok(!fs.existsSync(path.join(vault,'.penn/history')));

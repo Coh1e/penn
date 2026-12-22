@@ -229,3 +229,38 @@ test('拒绝越界路径、未知消息类型、空批注；破损讨论不影�
   assert.equal(out.threads[0].id,b.id);
   assert.equal(await fs.readFile(broken,'utf8'),'{');
 });
+
+test('跨讨论改口逐候选复核，二次改口、撤回、漏引和反查',async t=>{
+  const {create,work,run,filename,bytes}=await setup(t);
+  const old=await create('灯和雾笛都正常'), next=await create('只改灯，雾笛照旧'), final=await create('灯又修好了');
+  const ids=t=>[t.id,t.messages[0].id];
+  const cite=[...ids(old),old.messages[0].id,'依赖灯'];
+  const make=async body=>{
+    const h=await create();
+    const r=run('respond',...ids(h),h.version,'candidate',body);
+    return [h.id,r.message.id];
+  };
+  const lamp=await make('灯亮'), horn=await make('笛响'), typo=await make('错字');
+  const all=()=>run('impacts','--all');
+  const save=(cmd,...args)=>run(cmd,all().revision,...args);
+  save('links',...typo,'none','纯校对');
+  save('links',...lamp,'linked','补引',...cite);
+  save('links',...horn,'linked','补引',...cite.slice(0,3),'依赖笛声');
+  const revision=all().revision;
+  save('relate',...ids(old),...ids(next),'amend','只改灯');
+  await assert.rejects(work.annotate(revision,'audit',...lamp,'valid','旧读数'),/重新 impacts/);
+  assert.equal(run('impacts',...ids(next)).results.length,2);
+  assert.equal(all().unlinkedCandidates[0].classification,'none');
+  save('audit',...lamp,'invalid','灯坏');
+  save('audit',...horn,'valid','雾笛没坏');
+  assert.equal(run('impacts').results.length,0);
+  assert.ok(all().results.some(r=>r.audit.status==='invalid'));
+  save('relate',...ids(next),...ids(final),'replace','修好');
+  assert.equal(run('impacts',...ids(final)).results.length,2);
+  await assert.rejects(work.annotate(all().revision,'relate',...ids(final),...ids(old),'replace','循环'),/成环/);
+  save('relate',...ids(next),...ids(final),'retract','误连');
+  assert.equal(run('impacts',...ids(final)).results.length,0);
+  await work.reply({id:next.id,parent:next.messages[0].id,body:'雾笛也停了'});
+  assert.equal(run('impacts').results.length,2);
+  assert.deepEqual(await fs.readFile(filename),bytes);
+})

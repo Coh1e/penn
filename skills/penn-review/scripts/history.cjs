@@ -159,7 +159,7 @@ function openHistory(root,openWork) {
         thread.workRoot=prefix;
         if(prefix) {
           thread.path=join(prefix,thread.path);
-          for (const m of thread.messages) {
+          for (const m of [...thread.messages,...thread.actions??[]]) {
             for (const b of [...m.basis??[],...m.decisions??[]]) b.path=join(prefix,b.path);
           }
         }

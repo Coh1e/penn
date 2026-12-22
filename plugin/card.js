@@ -12,8 +12,8 @@ function renderMessage(list, entry, model) {
   let kind = kinds[entry.kind] || entry.kind;
   if (entry.kind === 'candidate') {
     const index = model.candidates.findIndex(item => item.id === entry.id);
-    if (model.candidates.length > 1) kind += ' ' + (index + 1);
-    if (index === model.index) row.addClass('penn-selected');
+    if (index>=0 && model.candidates.length > 1) kind += ' ' + (index + 1);
+    if (index>=0 && index === model.index) row.addClass('penn-selected');
   }
   meta.createSpan({ cls: 'penn-author', text: who + ' · ' + kind });
   const when = new Date(entry.at);
@@ -25,18 +25,30 @@ function renderMessage(list, entry, model) {
   }
   // Preserve the original candidate and render all skill output as plain text.
   row.createDiv({ cls: 'penn-text', text: entry.body });
-  if (entry.decisions?.length) {
-    const changes = (model.thread.decisionWarnings || []).filter(w => w.candidate === entry.id);
-    if (changes.length) row.createDiv({ cls: 'penn-caption', text: '作者决定待复核 · 请查看后续回复或核对来源' });
+  const state=model.thread.reviews?.[entry.id];
+  const links=state?.links??entry.decisions;
+  if (state?.audit) {
+    const label={valid:'仍有效',invalid:'已失效',pending:'待确认'}[state.audit.status];
+    row.createDiv({cls:'penn-caption',text:'复核 · '+label+' · '+state.audit.reason});
+  }
+  if (links?.length) {
+    if (state?.needsReview) row.createDiv({ cls: 'penn-caption', text: '作者决定待复核 · 请查看后续回复或核对来源' });
     const details = row.createEl('details', { cls: 'penn-basis' });
-    details.createEl('summary', { text: '作者决定 · ' + entry.decisions.length });
-    for (const d of entry.decisions) {
+    details.createEl('summary', { text: '作者决定 · ' + links.length });
+    for (const d of links) {
       details.createDiv({ cls: 'penn-caption', text: d.path + ' · ' + d.reason });
       details.createDiv({ cls: 'penn-text', text: d.quote });
-      const change = changes.find(w => w.thread === d.thread && w.message === d.message);
+      const change=d.change;
       if (!change) continue;
-      details.createDiv({ cls: 'penn-caption', text: change.reason });
-      for (const reply of change.later || []) details.createDiv({ cls: 'penn-text', text: reply.body });
+      for(const edge of change.edges??[]) {
+        const label={replace:'取代',amend:'修订',limit:'限定'}[edge.mode];
+        details.createDiv({cls:'penn-caption',text:label+' · '+(edge.path??'来源缺失')+' · '+edge.reason});
+        details.createDiv({cls:'penn-text',text:edge.quote??'请核对来源'});
+      }
+      for(const item of change.changes??[change]) {
+        details.createDiv({ cls: 'penn-caption', text: item.reason });
+        for (const reply of item.later || []) details.createDiv({ cls: 'penn-text', text: reply.body });
+      }
     }
   }
   if (entry.basis?.length) {
@@ -110,7 +122,7 @@ function renderCandidates(card, model, action) {
   if (model.missing || mode === 'edit') return;
   if (adopted) {
     action(card.createDiv({ cls: 'penn-actions' }), 'undo', '撤销采纳');
-    return;
+    if(current && trial!==current.body) card.createDiv({cls:'penn-trial',text:trial});
   }
   if (!current) return;
   const toolbar = card.createDiv({ cls: 'penn-actions penn-tools' });
@@ -127,7 +139,7 @@ function renderCandidates(card, model, action) {
   if (mode !== 'preview') action(toolbar, 'preview', '试读');
   if (mode !== 'compare') action(toolbar, 'compare', '对照');
   action(toolbar, 'edit', '试改');
-  action(toolbar, 'accept', '采纳', 'penn-accept').title = '将当前候选写入正文';
+  action(toolbar, 'accept', adopted ? '采纳新版' : '采纳', 'penn-accept').title = '将当前候选写入正文';
 }
 
 function renderCard(el, model, act) {

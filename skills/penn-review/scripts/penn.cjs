@@ -290,6 +290,22 @@ function applyAction(thread,a) {
     Number.isFinite(Date.parse(a.at)),'动作顺序或标识无效');
   const candidate = thread.messages.find(m=>m.kind==='candidate' && m.id===a.candidate);
   switch (a.kind) {
+    case 'relate':
+      check(['replace','amend','limit','retract'].includes(a.mode) &&
+        thread.messages.some(m=>m.role==='author' && m.id===a.message) &&
+        uuid.test(a.target) && uuid.test(a.next),'决定关系无效');
+      value(a.reason);
+      break;
+    case 'links':
+      check(candidate && Array.isArray(a.decisions) && (a.decisions.length ||
+        ['none','missing','unchecked'].includes(a.status)),'候选依据无效');
+      for(const d of a.decisions) { validateDecision(d); note(d.path); value(d.quote); }
+      value(a.reason);
+      break;
+    case 'audit':
+      check(candidate && rev.test(a.token) && ['valid','invalid','pending'].includes(a.status),'复核记录无效');
+      value(a.reason);
+      break;
     case 'detach':
       check(a.position === null,'未分离位置');
       thread.position = null;
@@ -321,9 +337,16 @@ function applyAction(thread,a) {
       if (undo) {
         check(thread.adopted?.candidate === a.candidate && thread.adopted.insert === a.insert &&
           thread.adopted.original === a.original,'撤销与采纳不符');
+        const prior=thread.adopted.previous;
         delete thread.adopted;
+        if(prior) thread.adopted=thread.actions.find(x=>x.id===prior);
       } else {
-        check(!thread.adopted,'已采纳，请先撤销');
+        if(thread.adopted) {
+          check(thread.adopted.insert===a.original && thread.adopted.candidate!==candidate.id &&
+            candidate.basis[0].quote===a.original,'新版必须基于当前采纳稿');
+          check(!a.previous || a.previous===thread.adopted.id,'上一版采纳不符');
+          a.previous=thread.adopted.id;
+        } else check(!a.previous,'上一版采纳不存在');
         thread.adopted = a;
       }
       thread.position = a.position;
@@ -332,6 +355,50 @@ function applyAction(thread,a) {
     default: throw new Error('未知的批注动作');
   }
   (thread.actions ??= []).push(a);
+}
+
+// Follow explicit author-to-author changes. A later reply is evidence to
+// inspect, never a decision inferred by the storage layer.
+function traceDecision(sources,d) {
+  const queue=[d], seen=new Set(), edges=[], changes=[];
+  for(const ref of queue) {
+    const key=ref.thread+'/'+ref.message;
+    if(seen.has(key)) continue;
+    seen.add(key);
+    const src=sources.get(ref.thread);
+    const change=decisionChange(src,ref);
+    if(change) changes.push({thread:ref.thread,message:ref.message,...change});
+    const active=new Map();
+    for(const a of src?.actions??[]) {
+      if(a.kind!=='relate' || a.message!==ref.message) continue;
+      const dest=a.target+'/'+a.next;
+      if(a.mode==='retract') active.delete(dest);
+      else active.set(dest,a);
+    }
+    for(const a of active.values()) {
+      const target=sources.get(a.target);
+      const author=target?.messages.find(m=>m.id===a.next && m.role==='author');
+      edges.push({id:a.id,from:ref.thread,message:a.message,mode:a.mode,reason:a.reason,
+        thread:a.target,next:a.next,path:target?.path,quote:author?.body,at:author?.at});
+      if(author) queue.push({thread:a.target,message:a.next,through:a.next,
+        path:target.path,quote:author.body,at:author.at});
+      else changes.push({reason:'关联作者消息缺失',thread:a.target,message:a.next});
+    }
+  }
+  if(!edges.length) return changes[0];
+  return {reason:'有跨讨论决定，请按范围复核',edges,changes};
+}
+
+function inspectCandidate(t,m,sources) {
+  const actions=t.actions?.filter(a=>a.candidate===m.id)??[];
+  const correction=actions.findLast(a=>a.kind==='links');
+  const decisions=correction?.decisions??m.decisions??[];
+  const links=decisions.map(d=>({...d,change:traceDecision(sources,d)??null}));
+  const token=digest(JSON.stringify([m.id,correction?.id,links,t.trials?.[m.id],t.adopted?.candidate===m.id?t.adopted.insert:null]));
+  const last=actions.findLast(a=>a.kind==='audit');
+  const audit=last?.token===token ? last : null;
+  const needsReview=audit ? audit.status==='pending' : !!last || links.some(l=>l.change);
+  return {links,token,audit,needsReview,classification:correction?.status??'unchecked',reason:correction?.reason};
 }
 
 function openWork(root) {
@@ -415,9 +482,12 @@ function openWork(root) {
     }
     // Only attach transient diagnostics to live review results, never snapshots.
     if(sources) for(const t of threads) {
-      for(const m of t.messages) for(const d of m.decisions??[]) {
-        const change=decisionChange(sources.get(d.thread),d);
-        if(change) (t.decisionWarnings??=[]).push({candidate:m.id,thread:d.thread,message:d.message,...change});
+      for(const m of t.messages) if(m.kind==='candidate') {
+        const state=inspectCandidate(t,m,sources);
+        (t.reviews??={})[m.id]=state;
+        if(state.needsReview) for(const d of state.links) {
+          if(d.change) (t.decisionWarnings??=[]).push({...d.change,candidate:m.id,thread:d.thread,message:d.message});
+        }
       }
     }
     threads.sort((a,b)=>a.path.localeCompare(b.path) || a.anchor.from-b.anchor.from ||
@@ -474,8 +544,47 @@ function openWork(root) {
     }
     return append(thread,m);
   }
+  async function annotate(revision,kind,id,mid,...args) {
+    const {threads,warnings}=await list(undefined,{reviewDecisions:true});
+    check(!warnings.length && revision===revisionOf(threads,await generation(root)),'讨论已变化或无法读取，请重新 impacts');
+    const t=threads.find(t=>t.id===id);
+    const author=(src,key)=>src?.messages.find(m=>m.id===key && m.role==='author');
+    if(kind==='relate') {
+      const [target,next,mode,reason]=args;
+      const src=threads.find(s=>s.id===target);
+      check(args.length===4 && author(t,mid) && author(src,next) && mid!==next,'需要两条不同的作者消息');
+      if(mode!=='retract') {
+        const a=author(src,next);
+        const trace=traceDecision(new Map(threads.map(s=>[s.id,s])),{thread:target,message:next,
+          through:next,path:src.path,quote:a.body,at:a.at});
+        check(!trace?.edges?.some(e=>e.thread===id && e.next===mid),'决定关系不能成环');
+      }
+      return record(t,{kind,message:mid,target,next,mode,reason});
+    }
+    const state=uuid.test(mid) && t?.reviews?.[mid];
+    check(state,'找不到目标候选');
+    const [status,reason,...refs]=args;
+    if(kind==='audit') {
+      check(args.length===2 && state.links.length,'请先补齐候选依据');
+      check(status==='pending' || state.links.every(d=>{
+        const items=d.change?.changes??(d.change?[d.change]:[]);
+        return items.every(item=>item.later);
+      }),'无法验证来源，请标为 pending');
+      return record(t,{kind,candidate:mid,status,reason,token:state.token,links:state.links.map(d=>
+        ({thread:d.thread,message:d.message,through:threads.find(s=>s.id===d.thread)?.messages.at(-1).id,change:d.change}))});
+    }
+    check(kind==='links' && refs.length%4===0 && (status==='linked')===(refs.length>0),'请提供完整依据或未关联分类');
+    const decisions=[];
+    for(let i=0;i<refs.length;i+=4) {
+      const [thread,message,through,why]=refs.slice(i,i+4);
+      const src=threads.find(s=>s.id===thread), a=author(src,message);
+      check(a && src.messages.at(-1).id===through && !decisions.some(d=>d.thread===thread && d.message===message),'请核对来源作者、末条消息及重复引用');
+      decisions.push({thread,message,through,reason:why,path:src.path,quote:a.body,at:a.at});
+    }
+    return record(t,{kind,candidate:mid,status,reason,decisions});
+  }
   const write=fn=>(...args)=>withWriter(root,()=>fn(...args));
-  return {create:write(create),list,get,reply:write(reply),locate,source,record:write(record),
+  return {annotate:write(annotate),create:write(create),list,get,reply:write(reply),locate,source,record:write(record),
     generation:()=>generation(root),
     respond:opts=>withWriter(root,run=>{
       check((opts.generation??'0')===run,'全库已恢复，请重新 list 核对原稿与讨论，使用新 generation 写回。');
@@ -483,4 +592,8 @@ function openWork(root) {
     })};
 }
 
-module.exports = {openWork,digest,locate,isPending,positionOf,anchorOf,checkBasis,normalize,note,withWriter,historyDir,assertPennScope};
+function revisionOf(threads,generation) {
+  return digest(JSON.stringify([generation,threads.map(t=>[t.id,t.messages.at(-1).id,t.actions?.at(-1)?.id]).sort()]));
+}
+
+module.exports = {revisionOf,openWork,digest,locate,isPending,positionOf,anchorOf,checkBasis,normalize,note,withWriter,historyDir,assertPennScope};

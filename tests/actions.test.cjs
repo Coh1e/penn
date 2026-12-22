@@ -136,3 +136,37 @@ test('两个窗口从同一条动作并发试改，只有一份新记录，失�
   assert.deepEqual(final.actions,[first,winner]);
   assert.equal(final.trials[id],winner.body);
 });
+
+test('采纳后基于现稿试改新版，重开逐次撤销并重做',async t=>{
+  const {work,text,from,to,filename,reopen,candidate,run}=await setup(t);
+  let h=await candidate('靠窗');
+  const apply=async (kind,a)=>{
+    await work.record(h,{...a,kind});
+    h=await reopen();
+  };
+  const make=(original,insert)=>({original,insert,body:insert,candidate:h.messages.at(-1).id,
+    before:positionOf(text.slice(0,from)+original+text.slice(to),from,from+original.length),
+    position:positionOf(text.slice(0,from)+insert+text.slice(to),from,from+insert.length)});
+  const a=make('父亲','靠窗');
+  run('links',run('impacts').revision,h.id,a.candidate,'linked','补引',h.id,h.messages[0].id,a.candidate,'称呼');
+  h=await reopen();
+  await apply('accept',a);
+  await fs.writeFile(filename,text.slice(0,from)+a.insert+text.slice(to));
+  h=await work.reply({id:h.id,parent:a.candidate,body:'再试一版'});
+  h=await work.respond({id:h.id,parent:h.messages.at(-1).id,version:a.position.version,kind:'candidate',body:'窗边'});
+  run('audit',run('impacts').revision,h.id,a.candidate,'invalid','作者改了称呼');
+  assert.equal(run('impacts').acceptedIssues[0].acceptedText,'靠窗');
+  h=await reopen();
+  const b=make('靠窗','窗边');
+  await apply('accept',b);
+  assert.equal(run('impacts').acceptedIssues.length,0);
+  assert.equal(h.adopted.insert,'窗边');
+  const reverse=a=>({...a,before:a.position,position:a.before});
+  await apply('undo',reverse(b));
+  assert.equal(h.adopted.insert,'靠窗');
+  await apply('redo',b);
+  await apply('undo',reverse(b));
+  await apply('undo',reverse(a));
+  assert.equal(h.adopted,undefined);
+  assert.equal(h.position.anchor.quote,'父亲');
+})

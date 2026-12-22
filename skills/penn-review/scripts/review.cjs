@@ -3,15 +3,18 @@
 
 const path = require('node:path');
 const fs = require('node:fs/promises');
-const {openWork,digest,isPending,checkBasis,locate,normalize,note,withWriter,assertPennScope} = require('./penn.cjs');
+const {revisionOf,openWork,digest,isPending,checkBasis,locate,normalize,note,withWriter,assertPennScope} = require('./penn.cjs');
 const {openHistory} = require('./history.cjs');
 const {finish,attachSessions,roundBoundary}=require('./session.cjs');
 const {filePoints}=require('./points.cjs');
-const {begin,respondFile,finishFile,cancelFile}=require('./files.cjs');
+const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cjs');
 
 const usage = [
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
-  'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID]]',
+  'node review.cjs relate <作品根目录> <revision> <旧讨论> <旧消息> <新讨论> <新消息> <replace|amend|limit|retract> <范围和理由>',
+  'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响]...',
+  'node review.cjs audit <作品根目录> <revision> <讨论> <候选> <valid|invalid|pending> <理由>',
+  'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID]] [--all]',
   'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]...',
   'node review.cjs begin <库根目录> <库内路径.md> --generation 标识',
   'node review.cjs finish-file <库根目录> <库内路径.md> <aiFrom> <摘要> --generation 标识 --title 标题 --from 起点 --replies 回应ID,回应ID',
@@ -274,34 +277,43 @@ async function checkWorks(dir) {
 
 // Reverse lookup uses the existing message log. No index to rebuild on restore.
 async function impacts(work,args) {
+  const all=args.includes('--all');
+  args=args.filter(a=>a!=='--all');
   const [threadId,messageId]=args;
   if(args.length>2) throw Error(usage);
   const generation=await work.generation();
   const {threads,warnings}=await work.list(undefined,{reviewDecisions:true});
   const results=[];
-  let unlinked=0;
+  const unlinkedCandidates=[],acceptedIssues=[];
   const source=threads.find(t=>t.id===threadId);
   if(threadId && !source) warnings.push('来源批注未找到，请核对作品目录与标识');
   if(messageId && source && !source.messages.some(m=>m.id===messageId && m.role==='author'))
     warnings.push('未找到该作者消息，请核对来源批注和消息标识');
   for(const t of threads) for(const m of t.messages) {
     if(m.kind!=='candidate') continue;
-    if(!m.decisions?.length) { unlinked++; continue; }
-    const links=[];
-    for(const d of m.decisions) {
-      if(threadId && (d.thread!==threadId || (messageId && d.message!==messageId))) continue;
-      const change=t.decisionWarnings?.find(w=>w.candidate===m.id && w.thread===d.thread && w.message===d.message);
-      if(!threadId && !change) continue;
-      links.push({...d,change:change??null});
+    const {links,audit,needsReview,classification,reason}=t.reviews[m.id];
+    if(t.adopted?.candidate===m.id && audit?.status==='invalid')
+      acceptedIssues.push({path:t.path,thread:t.id,candidate:m.id,acceptedText:t.adopted.insert,reason:audit.reason});
+    if(!links.length) {
+      unlinkedCandidates.push({thread:t.id,path:t.path,candidate:m.id,classification,reason});
+      continue;
     }
-    if(!links.length) continue;
+    const matches=links.filter(d=>!threadId || d.thread===threadId && (!messageId || d.message===messageId) ||
+      d.change?.edges?.some(e=>e.thread===threadId && (!messageId || e.next===messageId)));
+    if(!matches.length || (!threadId && !all && !needsReview)) continue;
+    const scoped=threadId && links.some(d=>d.change) ? needsReview && matches.some(d=>d.change) : needsReview;
+    const changed=matches.filter(d=>d.change);
     results.push({path:t.path,thread:t.id,candidate:m.id,body:m.body,
-      adopted:t.adopted?.candidate===m.id,trial:t.trials?.[m.id],
-      lastAction:t.actions?.filter(a=>a.candidate===m.id).at(-1)?.kind,
-      needsReview:links.some(d=>d.change),links});
+      adopted:t.adopted?.candidate===m.id,acceptedText:t.adopted?.candidate===m.id?t.adopted.insert:undefined,
+      trial:t.trials?.[m.id],lastAction:t.actions?.filter(a=>a.candidate===m.id &&
+        ['accept','undo','redo','edit'].includes(a.kind)).at(-1)?.kind,
+      needsReview:scoped,audit,links:threadId || all || !changed.length ? matches : changed});
   }
+  if(messageId && !results.length) warnings.push('请按来源讨论或最初引用的作者消息查询。跨讨论改口需先登记 relate。');
   if(generation!==await work.generation()) throw Error('读取期间全库已恢复，请重新查询');
-  return {generation,results,unlinked,warnings};
+  return {generation,revision:revisionOf(threads,generation),results,unlinked:unlinkedCandidates.length,unlinkedCandidates,acceptedIssues,warnings,
+    authors:all?threads.flatMap(t=>t.messages.filter(m=>m.role==='author').map(m=>
+      ({thread:t.id,path:t.path,message:m.id,at:m.at,body:m.body}))).sort((a,b)=>a.at.localeCompare(b.at)):undefined};
 }
 
 async function main([command,root,...args]) {
@@ -317,6 +329,11 @@ async function main([command,root,...args]) {
   }
   if(command==='finish')return endRound(root,args);
   if (['timeline','points','at','compare'].includes(command)) return readHistory(command,root,args);
+  if(['relate','links','audit'].includes(command)) {
+    const [revision,...params]=args;
+    const work=openWork(root);
+    return annotateFile(root,()=>work.annotate(revision,command,...params));
+  }
   if (!['list','respond','impacts'].includes(command)) throw new Error(usage);
   const work = openWork(root);
   if(command==='impacts') return impacts(work,args);

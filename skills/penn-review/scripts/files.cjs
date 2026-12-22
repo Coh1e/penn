@@ -189,4 +189,16 @@ async function cancelFile(root,file,aiFrom,generation) {
   });
 }
 
-module.exports={begin,respondFile,finishFile,cancelFile};
+async function annotateFile(root,send) {
+  const history=await historyDir(root);
+  if(!history)return send();
+  let dir;
+  try { dir=await fileDirectory(path.dirname(path.dirname(history))); }
+  catch(e) { if(e.code==='ENOENT')return send(); throw e; }
+  return withWriter(root,async generation=>locked(dir,async()=>{
+    check(!await active(dir,generation),'请先结束单篇处理，再登记跨讨论复核。');
+    return send();
+  }));
+}
+
+module.exports={begin,annotateFile,respondFile,finishFile,cancelFile};

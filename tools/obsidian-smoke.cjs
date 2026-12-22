@@ -436,6 +436,36 @@ async function main() {
           await correction.waitFor();
           await correction.scrollIntoViewIfNeeded();
           await capture(win,'decision-review',replace('他'));
+          const other=await work.reply({id:point.id,parent:point.messages.at(-1).id,body:'第二处用亲属称呼。'});
+          const {revisionOf}=require('../skills/penn-review/scripts/penn.cjs');
+          const revision=async()=>revisionOf(await readThreads(work),await work.generation());
+          await work.annotate(await revision(),'relate',selection.id,selection.messages[2].id,point.id,other.messages.at(-1).id,'replace','第二处不用座位');
+          await work.annotate(await revision(),'audit',selection.id,selection.messages[3].id,'invalid','作者确认用称呼');
+          await refresh(win,await readThreads(work));
+          await win.locator(card+' .penn-caption').filter({hasText:'复核 · 已失效'}).waitFor();
+          await win.locator(card+' summary').filter({hasText:'作者决定'}).click();
+          await win.locator(card+' details .penn-text').filter({hasText:'第二处用亲属称呼。'}).waitFor();
+          for(const [old,body] of [['他','父亲'],['父亲','爸爸']]) {
+            if(old==='父亲') await post(win,'reply','用更亲近的称呼，再试一句。');
+            const h=await work.get(selection.id);
+            await work.respond({id:h.id,parent:h.messages.at(-1).id,version:digest(replace(old)),kind:'candidate',body});
+            await refresh(win,await readThreads(work));
+            await preview(win,body);
+            if(old==='父亲') assert.equal(await button(win,'accept').textContent(),'采纳新版');
+            await button(win,'accept').click();
+            await win.locator(card+' .penn-adopted').filter({hasText:body}).waitFor();
+            await capture(win,'revised-'+body,replace(body));
+          }
+          for(const [command,word] of [['undo','父亲'],['undo','他'],['redo','父亲'],['redo','爸爸']]) {
+            await win.evaluate(cmd=>window.app.workspace.activeLeaf.view.editor[cmd](),command);
+            await capture(win,command+'-'+word,replace(word));
+            assert.equal((await work.get(selection.id)).adopted?.insert,word==='他'?undefined:word);
+          }
+          for(const word of ['父亲','他']) {
+            await button(win,'undo').click();
+            await capture(win,'return-'+word,replace(word));
+            assert.equal((await work.get(selection.id)).adopted?.insert,word==='他'?undefined:word);
+          }
         }
       }
       assert.deepEqual(errors,[]);

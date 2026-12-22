@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.9.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.10.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -128,7 +128,7 @@ In a new session, identify the thread the assistant may revisit. For a continuin
 
 ## When you change your mind
 
-Use the 0.9.0 plugin and matching `penn-review` skill together. Older candidates lack these links. An older plugin cannot display them.
+Use version 0.9.0 or later with the matching `penn-review` skill together. Older candidates lack these links. An older plugin cannot display them.
 
 In chapter eight you say “He has not recognized her yet.” In twenty you confirm “She is his aunt.” AI suggests “Can I help you?” in forty-two. Try this request.
 
@@ -150,6 +150,25 @@ In the chopsticks example, the author first requests the seat, then says to keep
 ![The earlier suggestion shows the author's original request and later change of mind](images/decision-review.png)
 
 
+### Change a decision in another chapter (0.10.0)
+
+In chapter 30 you accepted “When the east light came on, she cast off.” In chapter 35 you realize the light had failed. Use the card you have open.
+
+> That night the east light failed. The horn still worked. Link this correction to the decision in chapter 2. Record which suggestions it affects, especially ones I accepted. Leave the text alone.
+
+The assistant needs access to discussions across the work. It connects two author messages. Expand 作者决定 on the earlier suggestion to check the new statement and its scope. A reaction to the horn still works. Casting off at the light needs revision. If you are considering a change, say it is tentative.
+
+Ask for a verdict and a reason for each suggestion. Valid and invalid results leave the review queue until relevant evidence changes. Uncertain ones stay open. Accepted edits marked invalid have a separate list. You can ask to correct missing links or retract a mistaken connection. Original messages and past decisions remain. Say “read only” to skip recording. Add a comment for a decision made only in chat.
+
+### Revise an accepted passage
+
+1. Reply on the original card in chapter 30. “She has already left shore. Keep the pause while she waits for the light. Try one more line.” Keep the accepted passage in place.
+2. Refresh comments. The accepted text stays visible. Preview the new suggestion, compare it with the current text (对照), or edit a trial (试改). Close the card to keep the current text.
+3. Choose 采纳新版 to replace that passage. 撤销采纳 goes back one version per click. Earlier suggestions remain in the discussion.
+4. If you edited the text or undid an acceptance, verify the selection. Reattach it if necessary. Ask for a fresh suggestion based on the current passage. Check that the action makes sense away from shore.
+
+Back up the vault before upgrading. Update the plugin and skills together. Older plugins may fail to open threads with new records.
+
 ## Pick up a new session
 
 Give your assistant a way back to the original words. You can start with a short handoff.
@@ -167,7 +186,7 @@ Give your assistant a way back to the original words. You can start with a short
 **After a major rewrite**, try “The conversation in twenty is imaginary now. Find earlier suggestions that depend on it. Leave the draft alone.” An intact quote may trigger no warning. Ask whether accepted wording still works, which candidates need another look and what remains uncertain.
 
 
-**Reading scope**　In 0.8.3 and 0.9.0 even a single-file query reads project discussions first and can check files cited by suggestions. A project query can return multiple manuscripts in full. To share only a passage, provide the excerpt and relevant comments directly. Ask for a chat reply without running a thread query.
+**Reading scope**　From 0.8.3 onward even a single-file query reads project discussions first and can check files cited by suggestions. A project query can return multiple manuscripts in full. To share only a passage, provide the excerpt and relevant comments directly. Ask for a chat reply without running a thread query.
 
 
 ## Find a discussion
