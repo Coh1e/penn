@@ -14,6 +14,56 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 区分任务目标和读取权限。从 0.9.0 起，`list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
 
 
+## 0.16.0 接手与修正理解
+
+先确认作品根、可读范围和本轮目的。下列命令在 penn-review 目录运行，前缀均为 `node scripts/review.cjs`。briefing、understanding 和 understand 都会核对全作，单篇授权时请作者提供摘录。先查后写。仅获准讨论时不写记录。理解记录含引文、作者原话和判断，保存在本作 .penn/understanding。另取保存权限，只记与写作有关的内容。全库恢复后旧判断须核对。每次写入后重新 briefing，替换以下占位符。
+
+### 拿到作品，先恢复判断的来路
+
+1. 先查 warnings、identityAlerts、missingThreads、missingReadings。记录缺失时说明盲区。查看 discussions 里原批注、末条和待答项。即使路径仍在，也要检查定位。查 handoff.unread、files 的阅读行、变更和未读处。优先读影响多个后续判断的原段。
+2. 先看 handoff.notes、questions，再查 current、recheck。notes 和 questions 也要看 status。current 仅表示所引证据未触发复核。用 understanding 作品目录 主题ID 读历次判断和撤回理由。对照 inbox、trace、原文、年表、人物视角。新讨论里的改口先登记 relate。未建立关系的决定不能靠编号自动找全，另查同义说法、人物、物件和时间。
+3. 把上次的判断当成待验证的阅读线索。区分叙述明示的事件 fact、人物当时知道的 knowledge、人物说出口的 speech、作者明说的创作意图 intent、明确的写作偏好 preference、主笔推断 inference、仍需查证的 question 和供下次接手的 handoff。每项写明适用章节、视角、时间和例外。推断即使多次沿用仍是推断。反复采纳一句话不足以授权全书套用。观察作者保留、拒绝、亲自改写的相邻版本，找反例和相反选择。可先记为 inference，在具体改稿时用两个短例询问区别。作者回答后引用原话再修订，不给作者贴性格标签。
+4. 查 impactGroups、outstanding、acceptedIssues 和 verifiedRepairs。按因果顺序读前后章，核实人物什么时候知道、谁听到、读者何时应看懂。改稿先说明选择和代价，回原卡引用材料与决定交候选。作者采纳后回读正文，再核验和续写交接。不要代作者采纳。
+
+### 每条理解都能追溯、修正、撤回
+
+```sh
+briefing 作品目录
+understand 作品目录 memoryCursor new fact "年表·发车" "十六日晚发车" "查车站通知" "年表明示" --quote 年表.md 版本 "十六日晚班"
+understand 作品目录 memoryCursor new speech "候车·对检票员" "他说十五日" "核对知情时间" "对白" --quote 候车.md 版本 "十五。"
+understand 作品目录 memoryCursor new inference "候车·人物" "可能故意报错日期" "查短信是否已读" "口述与年表不符，也可能尚未知情" --uses 事实主题ID --uses 对白主题ID
+understand 作品目录 memoryCursor new preference "仅本段" "不解释撒谎动机" "看后文是否有例外" "作者明确要求" --author 讨论ID 作者消息ID 讨论末条ID
+understand 作品目录 memoryCursor 推断主题ID inference "候车·人物" "已经知情，刻意隐瞒" "查谁听到了" "补读短信，修正原判断" --uses 事实主题ID --uses 对白主题ID --quote 短信.md 版本 "他读完改期通知"
+understand 作品目录 memoryCursor new handoff "读完十八章" "保留谎话，十九章票面日期待核" "从验票动作接读" "检票员是否识破未定" --uses 推断主题ID --uses 偏好主题ID
+understanding 作品目录 推断主题ID
+understand 作品目录 memoryCursor 旧主题ID withdraw "作者说明这是梦境，该判断不适用"
+```
+
+用 briefing.memoryCursor 和返回的 topic。修订沿用 topic，重列全部有效依据。--quote、--author、--uses 可重复。--uses 只引用当前有效主题，先纠正上游，再逐条重审下游。作者原话带末条位置，原句带 documentId 和版本。仅改名且内容一致可续用。版本变化、作者补充、关联变化、恢复、前提被替代或撤回都要查 recheck.reasons。删除错误判断用 withdraw 保留来路。旧引文仍在也要核对上下文。证据冲突未解时保留 question 和两边证据，不替作者裁决。每次交接更新同一 handoff 主题，写清读到哪里、改了什么、保留什么、哪些问题仍在、下一段和未读范围。交接文字不会替代 impact、resolve 或阅读进度。
+
+### 未决事项与证据路径
+
+outstanding 中 issueId 标识一条影响，key 限当前版本。先看 status、previous、reason、needsRecheck。已登记 revise 的修改责任跨版本保留，哪怕源文退回旧版。verified 在新变化后须重核。确认改期撤回时，先找作者依据，再对照下游实际正文，用当前 key 记 verified 并说明原责任为何消失。历史细节用 reading --text 查。勿以删除依赖代替核验。
+
+```sh
+group-impact 作品目录 十九.md cursor "验票日期" "直引与经十八章的提醒指向同一个动作" key1 key2
+group-impact 作品目录 十九.md cursor - "人物知情时间另查" key2
+```
+
+逐条比对 from、path、condition、candidate、versions。同章同题可以归组，确认写作问题一致后才合并展示。每条路径仍按各自 key 核验。没有条件名先读候选、直接和间接依据，不能只看文件名。新出现的路径需另行判断。核对前后用 briefing 比较，确认没有吞掉其他待办。
+
+### 局部修复和提前复用旧名
+
+resolve 或 bind 可在单项材料或决定后加 `--passage "他沿折痕把纸票压平。"`。必须在采纳选区内唯一。另一句变化后，先看人物、语境和否定，再对新采纳稿 audit valid。局部句子和对应依据保持一致时，verifiedRepairs.carried 表示沿用。歧义、局部语境变化或证据变化需重新核验。句界依赖标点和换行，仍需人工核对跨句含义。
+
+当旧路径还在而原批注已失去定位时，比较 identityAlerts.matches 的正文、旧版本、讨论、锚点与历史。作者确认旧稿移走、旧名已另用，已备份含隐藏目录的库、结束写入并关闭库后才执行：
+
+```sh
+move-file 作品目录 序章.md 雪夜.md 雪夜版本 "原序章改为雪夜，海风为新稿" --reuse 新序章版本
+```
+
+两个版本都取自当前 files。完成后查两篇的 documentId、moves、批注定位、引用和旧阅读记录。复用稿应独立续读。原文仍能在旧位置定位、目标无法定位、两份同内容或历史混杂时停止，不强迁。仅有相似句不能证明身份。
+
 ## 换个会话，怎么接手《空座》（0.15.0）
 
 作者可以直接改名。让主笔先核对去向，再处理下一轮批注。不要在迁移完成前用旧名新建另一篇。刚采纳的稿子也可以改名。证据不足、内容改写、拆合章、多个副本或目标已有独立记录时，请作者确认并分别重读。主笔不得猜测身份或代替作者恢复全库。

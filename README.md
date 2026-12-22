@@ -6,11 +6,11 @@
 
 **在 Obsidian 里圈一句话，和 AI 在原处讨论。你点「采纳」，正文才会变。**
 
-[![Penn 0.15.0](https://img.shields.io/badge/Penn-0.15.0-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.15.0)
+[![Penn 0.16.0](https://img.shields.io/badge/Penn-0.16.0-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.16.0)
 ![Obsidian Desktop 1.12.7+](https://img.shields.io/badge/Obsidian_desktop-1.12.7%2B-7252ba)
 ![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-44546a)
 
-**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.15.0/penn-0.15.0.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
+**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.16.0/penn-0.16.0.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
 
 </div>
 
@@ -38,7 +38,7 @@
 如果我需要安装，请核对发行版本，使用同版完整包。先问库根、可读作品目录和目标文稿。
 只做检查，说明影响，等我同意并关闭目标库再安装。不要自行查看全库历史。
 先带我核对 Penn 设置里的作品目录。第一条批注请复述选中的原文和位置，确认我们看到的是同一处。
-使用 0.15.0 且获准读全作时，先用 briefing 核对改名、下游影响和逐项修复。旧版先查 inbox 和 acceptedIssues，按授权查 inventory --reading。用 trace 追溯作者决定，交稿时引用原话和文稿依据。0.14.0 起，即使没有新批注，也请按授权用 impacts --file 查旧建议和已修正文，核对前因后果，逐项报告还没解决的问题。
+0.16.0 起，按 briefing 的 handoff 接续阅读，用 understanding 追溯旧判断。保存原话和引文要另获授权。使用 0.15.0 以上且获准读全作时，先用 briefing 核对改名、下游影响和逐项修复。旧版先查 inbox 和 acceptedIssues，按授权查 inventory --reading。用 trace 追溯作者决定，交稿时引用原话和文稿依据。0.14.0 起，即使没有新批注，也请按授权用 impacts --file 查旧建议和已修正文，核对前因后果，逐项报告还没解决的问题。
 我会在 Obsidian 写批注，等我叫你再处理。只回复原讨论，采纳留给我。
 ```
 
@@ -46,4 +46,4 @@
 
 AI 服务可能收到它读取的稿件和批注。只授权需要讨论的作品目录。全库时光机默认关闭，开启后会记录整个库，恢复也会影响整个库。
 
-[仅下载 Obsidian 插件](https://github.com/Coh1e/penn/releases/download/v0.15.0/penn-obsidian-0.15.0.zip) · 适合手动安装。让 AI 回复批注还需要完整包里的 `penn-review`。
+[仅下载 Obsidian 插件](https://github.com/Coh1e/penn/releases/download/v0.16.0/penn-obsidian-0.16.0.zip) · 适合手动安装。让 AI 回复批注还需要完整包里的 `penn-review`。

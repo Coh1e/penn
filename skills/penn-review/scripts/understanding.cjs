@@ -1,0 +1,115 @@
+'use strict';
+
+// Work-local, immutable revisions. No model text is promoted to an author statement.
+const {randomUUID}=require('node:crypto');
+const path=require('node:path');
+const {openWork,digest,revisionOf,withWriter,directory,readText,publish,traceDecision,upstream}=require('./penn.cjs');
+const requireThat=(ok,msg)=>{if(!ok)throw Error(msg);};
+const types=['fact','knowledge','speech','intent','preference','inference','question','handoff'];
+async function journal(root) {
+  const events=[],latest=new Map(),ids=new Set();
+  let parent='start';
+  for(;;) {
+    let raw;
+    try {
+      const dir=await directory(root,['.penn','understanding']);
+      raw=await readText(path.join(dir,parent+'.json'));
+    } catch(e){if(e.code==='ENOENT')break;throw e;}
+    const event=JSON.parse(raw);
+    requireThat(event.parent===parent && /^[a-f0-9-]{36}$/.test(event.id) && !ids.has(event.id) &&
+      (latest.has(event.topic)?event.previous===latest.get(event.topic).id:event.topic===event.id),
+      '理解记录不连续');
+    events.push(event);latest.set(event.topic,event);ids.add(event.id);parent=event.id;
+  }
+  return {events,latest,parent};
+}
+function decision(index,thread,message,through) {
+  const t=index.get(thread),author=t?.messages.find(m=>m.id===message && m.role==='author');
+  if(!author || !t.messages.some(m=>m.id===through))return null;
+  const ref={thread,message,through,quote:author.body,at:author.at,path:t.path};
+  const changes=traceDecision(index,ref);
+  const fingerprint=digest(JSON.stringify([author.body,author.at,changes,upstream(index,thread,message)],
+    (k,v)=>k==='path'?undefined:v));
+  return {...ref,fingerprint};
+}
+async function understanding(root,inventory,threads) {
+  const {events,latest,parent}=await journal(root);
+  const {generation,files}=inventory;
+  const docs=new Map(files.filter(r=>r.reading).map(r=>[r.reading.documentId,r]));
+  const index=new Map(threads.map(t=>[t.id,t]));
+  const cursor=digest(JSON.stringify([parent,revisionOf(threads,generation),
+    files.map(r=>[r.path,r.reading?.cursor])]));
+  const items=[],byId=new Map();
+  // --uses always points to an earlier revision. A revised premise invalidates
+  // dependent claims even if the manuscript itself did not change.
+  for(const e of events) {
+    if(latest.get(e.topic)!==e || e.withdrawn)continue;
+    const reasons=[];
+    if(e.generation!==generation)reasons.push('全库已恢复');
+    const passages=e.passages.map(p=>{
+      const row=docs.get(p.documentId);
+      if(!row || row.reading.version!==p.version)reasons.push((row?.path??p.path)+' · '+(row?'文稿版本变化':'原稿缺失或已换稿'));
+      return {...p,currentPath:row?.path??null,currentVersion:row?.reading.version??null};
+    });
+    const authors=e.authors.map(a=>{
+      const live=decision(index,a.thread,a.message,a.through);
+      if(live?.fingerprint!==a.fingerprint)reasons.push('作者原话、后续消息或决定关系变化 '+a.message);
+      return {...a,currentPath:live?.path??null};
+    });
+    for(const premise of e.uses)if(byId.get(premise.id)?.status!=='current')
+      reasons.push('依据已修订、撤回或待复核 '+premise.topic);
+    const item={...e,passages,authors,status:reasons.length?'recheck':'current',reasons};
+    byId.set(e.id,item);items.push(item);
+  }
+  return {cursor,items,events,parent,latest};
+}
+
+async function change(root,inventory,args) {
+  const work=openWork(root);
+  return withWriter(root,async generation=>{
+    const {threads,warnings}=await work.list();
+    const model=await understanding(root,inventory,threads);
+    const [cursor,target,kind,...params]=args;
+    requireThat(generation===inventory.generation && cursor===model.cursor &&
+      !warnings.length && !inventory.warnings.length,'理解、讨论或文稿已变，请重新 briefing');
+    const prior=model.latest.get(target);
+    requireThat(prior || target==='new','找不到原理解');
+    const id=randomUUID(),topic=prior?.topic??id;
+    const entry={id,topic,parent:model.parent,previous:prior?.id,generation,at:new Date().toISOString()};
+    if(kind==='withdraw') {
+      requireThat(prior && !prior.withdrawn && params.length===1 && params[0].trim(),'请提供撤回理由');
+      Object.assign(entry,{withdrawn:true,reason:params[0]});
+    } else {
+      const [scope,claim,next,reason,...refs]=params;
+      requireThat(types.includes(kind) && [scope,claim,next,reason].every(x=>x?.trim()),'请提供类型、范围、判断、下一处和理由');
+      const passages=[],authors=[],uses=[],index=new Map(threads.map(t=>[t.id,t]));
+      while(refs.length) {
+        const flag=refs.shift();
+        if(flag==='--uses') {
+          const key=refs.shift(),premise=model.items.find(i=>i.topic===key);
+          requireThat(premise?.status==='current' && key!==topic,'先核实上游理解，不得自引');
+          uses.push({topic:key,id:premise.id});continue;
+        }
+        requireThat(refs.length>=3,'请给出完整引用');
+        const [a,b,c]=refs.splice(0,3);
+        if(flag==='--quote') {
+          const row=inventory.files.find(r=>r.path===a),text=await work.source(a);
+          requireThat(row?.reading?.version===b && digest(text)===b && c.trim() && text.includes(c),'请核对原文版本和引文');
+          passages.push({path:a,documentId:row.reading.documentId,version:b,quote:c});
+        } else {
+          const ref=decision(index,a,b,c);
+          requireThat(flag==='--author' && ref && index.get(a).messages.at(-1).id===c,'请核对作者原话和讨论末条');
+          authors.push(ref);
+        }
+      }
+      requireThat(passages.length+authors.length+uses.length>0,'请引用依据');
+      if(['intent','preference'].includes(kind))requireThat(authors.length,'作者意图或偏好需要原话，推断请用 inference');
+      if(['fact','speech','knowledge'].includes(kind))requireThat(passages.length,'请引用正文');
+      Object.assign(entry,{kind,scope,claim,next,reason,passages,authors,uses});
+    }
+    const dir=await directory(root,['.penn','understanding'],true);
+    await publish(dir,entry.parent+'.json',entry);
+    return entry;
+  });
+}
+module.exports={understanding,change};

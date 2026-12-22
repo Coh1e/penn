@@ -455,3 +455,107 @@ test('空座：单项绑定保留票种修复，日期重开单独核验',async 
   save('context',id,doc,version,v,'纸票','recheck','撤回',ticket.openedBy);
   assert.equal(q().acceptedIssues.length,2);
 });
+
+test('理解随原稿迁移，作者补充、撤回及修正向下游传递',async t=>{
+  const {thread,work,filename,run}=await setup(t);
+  const b=()=>run('briefing'),record=(...args)=>run('understand',b().memoryCursor,...args);
+  const initial=b().memoryCursor;
+  const fact=record('new','fact','第一章','父亲在场','看下句','初读','--quote',name,thread.version,'父亲');
+  const reading=record('new','inference','第一章','父亲亲自到场','找动作','代称有歧义','--uses',fact.topic);
+  const pref=record('new','preference','本段','用座位代称','查别处','作者批注','--author',thread.id,thread.messages[0].id,thread.messages[0].id);
+  record('new','handoff','本轮','人物是否到场未定','次章','待查','--uses',reading.topic);
+  assert.equal(b().handoff.notes.length,1);
+  assert.throws(()=>run('understand',initial,pref.topic,'withdraw','过期'));
+  assert.throws(()=>record('new','intent','全书','作者要删人物','复查','推测','--uses',fact.topic));
+  await work.reply({id:thread.id,parent:thread.messages[0].id,body:'只限这一处'});
+  assert.equal(b().handoff.recheck[0].topic,pref.topic);
+  record(fact.topic,'fact','第一章','原文只提及父亲','看动作','不能推出到场','--quote',name,thread.version,'父亲');
+  assert.equal(b().handoff.recheck.length,3);
+  record(pref.topic,'withdraw','作者限定本段');
+  assert.equal(run('understanding',pref.topic).history.length,2);
+  assert.equal(b().handoff.recheck.length,2);
+  await fs.appendFile(filename,'补记');
+  assert.equal(b().handoff.recheck.length,3);
+});
+
+test('旧路径提前复用，核对双版本后迁移，保留两份正文与旧稿身份',async t=>{
+  const {filename,thread,text,reopen,run}=await setup(t);
+  const next='雪夜.md',dest=path.join(path.dirname(filename),next);
+  const original=run('reading',name);
+  run('mark-read',name,original.cursor,'checked','1','雪夜');
+  run('understand',run('briefing').memoryCursor,'new','fact','原稿','父亲','下一段','引文','--quote',name,thread.version,'父亲');
+  await fs.rename(filename,dest);
+  await fs.writeFile(filename,'海风');
+  const b=run('briefing');
+  assert.deepEqual(b.identityAlerts[0].matches,[next]);
+  assert.ok(b.warnings.length);
+  assert.throws(()=>run('move-file',name,next,thread.version,'只移动'));
+  assert.throws(()=>run('move-file',name,next,thread.version,'复用','--reuse',thread.version));
+  run('move-file',name,next,thread.version,'作者确认复用','--reuse',run('reading',name).version);
+  assert.equal((await reopen()).path,next);
+  assert.equal(run('reading',name).status,'unread');
+  assert.equal(run('reading',next).documentId,original.documentId);
+  assert.equal(run('briefing').handoff.current[0].passages[0].currentPath,next);
+  assert.equal(await fs.readFile(filename,'utf8'),'海风');
+  assert.equal(await fs.readFile(dest,'utf8'),text);
+});
+
+test('下游问题在版本回退后保留，归组不替其他证据结案',async t=>{
+  const {filename,run}=await setup(t);
+  const file='年表.md',src=path.join(path.dirname(filename),file);
+  const b=()=>run('briefing'),read=f=>run('reading',f);
+  await fs.writeFile(src,'十五');
+  const version=read(file).version;
+  run('mark-read',name,read(name).cursor,'checked','1','对日期','--condition',file,version,'票面','--condition',file,version,'发车日');
+  await fs.writeFile(src,'十六');
+  const items=b().outstanding;
+  run('group-impact',name,items[0].cursor,'验票日期','同一个动作',...items.map(i=>i.key));
+  const a=b();
+  assert.equal(a.impactGroups.length,1);
+  assert.equal(a.impactGroups[0].evidence.length,2);
+  const item=a.outstanding[0];
+  run('impact',name,item.cursor,item.key,'revise','仍用旧日');
+  await fs.writeFile(src,'十六，南站');
+  const revised=b().outstanding.find(i=>i.issueId===item.issueId);
+  assert.equal(revised.status,'revise');
+  assert.equal(revised.reason,'仍用旧日');
+  assert.ok(revised.needsRecheck);
+  await fs.writeFile(src,'十五');
+  const pending=b().outstanding[0];
+  assert.equal(pending.issueId,item.issueId);
+  assert.equal(pending.reason,'仍用旧日');
+  run('impact',name,pending.cursor,pending.key,'verified','作者撤回改期，票面一致');
+  assert.equal(b().outstanding.length,0);
+});
+
+test('修复引用正文局部，另句改动核实后沿用，否定原句则重开',async t=>{
+  const {filename,thread,work,text,from,to,run,reopen}=await setup(t);
+  const src='年表.md';
+  await fs.writeFile(path.join(path.dirname(filename),src),'纸票');
+  const draft=s=>text.slice(0,from)+s+text.slice(to);
+  const pos=s=>positionOf(draft(s),from,from+s.length);
+  const review=()=>run('impacts','--all');
+  const save=(cmd,id,...args)=>run(cmd,review().revision,thread.id,id,...args);
+  async function accept(before,after) {
+    let h=await reopen();
+    if(h.adopted)h=await work.reply({id:h.id,parent:h.messages.at(-1).id,body:'再改'});
+    h=await work.respond({id:h.id,parent:h.messages.at(-1).id,version:pos(before).version,
+      kind:'candidate',body:after,basis:[{path:src,quote:'纸票'}]});
+    const candidate=h.messages.at(-1).id;
+    await fs.writeFile(filename,draft(after));
+    await work.record(h,{kind:'accept',candidate,body:after,insert:after,original:before,before:pos(before),position:pos(after)});
+    return candidate;
+  }
+  const one='刷卡。',two='他拿纸票。天亮。',three='他拿纸票。天黑。',four='他不拿纸票。天黑。';
+  save('audit',await accept('父亲',one),'invalid','票种');
+  const issue=review().acceptedIssues[0].openedBy;
+  const second=await accept(one,two);
+  save('audit',second,'valid','实读');
+  save('resolve',issue,pos(two).version,'票种已修','replacement','--material',second,src,'纸票','--passage','纸票');
+  const third=await accept(two,three);
+  assert.equal(review().acceptedIssues.length,1);
+  save('audit',third,'valid','只改天色');
+  assert.equal(review().verifiedRepairs[0].carried,true);
+  save('audit',await accept(three,four),'valid','再核');
+  assert.match(review().acceptedIssues[0].reopenedBecause,/语境/);
+});

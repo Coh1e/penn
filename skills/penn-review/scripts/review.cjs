@@ -9,14 +9,19 @@ const {finish,attachSessions,roundBoundary}=require('./session.cjs');
 const {filePoints}=require('./points.cjs');
 const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cjs');
 
+const memory=require('./understanding.cjs');
 const usage = [
+  'node review.cjs understanding <作品根目录> [主题ID]',
+  'node review.cjs understand <作品根目录> <memoryCursor> <new|主题ID> <fact|knowledge|speech|intent|preference|inference|question|handoff> <范围> <判断> <下一处> <理由> [--quote 路径 版本 引文] [--author 讨论 作者消息 末条] [--uses 主题ID]',
+  'node review.cjs understand <作品根目录> <memoryCursor> <主题ID> withdraw <理由>',
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
   'node review.cjs briefing <作品根目录>',
+  'node review.cjs group-impact <作品根目录> <章节> <cursor> <问题名|-> <归组理由> <key>...',
   'node review.cjs impact <作品根目录> <章节> <cursor> <key> <pending|revise|verified> <理由>',
   'node review.cjs inventory <作品根目录> [--reading]',
   'node review.cjs reading <作品根目录> <路径> [--text]',
   'node review.cjs mark-read <作品根目录> <路径> <cursor> <skim|partial|close|checked> <行号> <理解与未决> [--depends 路径 版本]... [--snapshot] [--settle] [--condition 路径 版本 条件] [--drop-dependency 路径 理由]',
-  'node review.cjs move-file <作品根目录> <原路径> <新路径> <新版本> <确认理由>',
+  'node review.cjs move-file <作品根目录> <原路径> <新路径> <新版本> <确认理由> [--reuse 旧名新稿版本]',
   'node review.cjs context <作品根目录> <revision> <批注> <候选> <路径> <原版本> <现版本> <引文> <unrelated|recheck> <理由> [openedBy]',
   'node review.cjs resume-reading <作品根目录> <原路径> <新路径> <新cursor> <旧记录ID> <确认理由>',
   'node review.cjs scope <作品根目录> <revision> <讨论> <原作者消息> <后来作者消息> <unrelated|recheck> <理由>',
@@ -24,8 +29,8 @@ const usage = [
   'node review.cjs inbox <作品根目录> [--all|--unread]',
   'node review.cjs progress <作品根目录> <revision> <讨论> <作者消息> <read|understood|recorded|pending|done> <decision|revision|exception|preference|proposal|unrelated|unclear> <理由>',
   'node review.cjs materials <作品根目录> <revision> <讨论> <候选> <修订理由> [路径 版本 引文]...',
-  'node review.cjs resolve <作品根目录> <revision> <讨论> <openedBy> <正文版本> <关闭理由> <replacement|manual|removed|decision|keep> [来源讨论 作者消息] [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息]',
-  'node review.cjs bind <作品根目录> <revision> <讨论> <openedBy> <正文版本> <理由> [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息]',
+  'node review.cjs resolve <作品根目录> <revision> <讨论> <openedBy> <正文版本> <关闭理由> <replacement|manual|removed|decision|keep> [来源讨论 作者消息] [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息] [--passage 选区内引文]',
+  'node review.cjs bind <作品根目录> <revision> <讨论> <openedBy> <正文版本> <理由> [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息] [--passage 选区内引文]',
   'node review.cjs repair-check <作品根目录> <revision> <讨论> <openedBy> <signature> <pending|invalid|revise> <理由>',
   'node review.cjs relate <作品根目录> <revision> <旧讨论> <旧消息> <新讨论> <新消息> <replace|amend|limit|retract> <范围和理由>',
   'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响]...',
@@ -404,6 +409,18 @@ async function main([command,root,...args]) {
   if (!root) throw new Error(usage);
   root=path.resolve(root);
   await assertPennScope(root);
+  if(command==='understand' || command==='understanding') {
+    const query=async()=>{
+      const inv=await main(['inventory',root,'--reading']);
+      if(command==='understand')return memory.change(root,inv,args);
+      if(args.length>1)throw Error(usage);
+      const {threads,warnings}=await openWork(root).list();
+      const {cursor,items,events}=await memory.understanding(root,inv,threads);
+      const selected=x=>!args.length || x.topic===args[0];
+      return {memoryCursor:cursor,items:items.filter(selected),history:events.filter(selected),warnings:[...inv.warnings,...warnings]};
+    };
+    return command==='understand'?annotateFile(root,query):query();
+  }
   if(command==='briefing') {
     if(args.length)throw Error(usage);
     const work=openWork(root);
@@ -412,26 +429,67 @@ async function main([command,root,...args]) {
     const review=await impacts(work,['--all']);
     const {generation,files,missingThreads,missingReadings}=inventory;
     const {threads,warnings:threadWarnings}=await work.list();
+    const model=await memory.understanding(root,inventory,threads);
+    const identityAlerts=[];
+    const texts=new Map();
+    for(const t of threads) {
+      if(!texts.has(t.path))texts.set(t.path,await work.source(t.path).catch(()=>null));
+      const text=texts.get(t.path);
+      if(text===null || locate(t,text))continue;
+      const matches=files.filter(r=>r.path!==t.path && r.reading?.version===(t.position?.version??t.version)).map(r=>r.path);
+      identityAlerts.push({thread:t.id,path:t.path,currentVersion:digest(text),matches,reason:'批注无法定位，核对改写或旧名复用'});
+    }
+    for(const row of files)if(row.reading?.status==='changed' && !identityAlerts.some(a=>a.path===row.path)) {
+      const matches=files.filter(r=>r.path!==row.path && r.reading?.version===row.reading.last.version).map(r=>r.path);
+      if(matches.length)identityAlerts.push({path:row.path,currentVersion:row.reading.version,matches,reason:'旧版本在其他路径出现，请核对副本或旧名复用'});
+    }
     const discussions=threads.map(t=>({path:t.path,thread:t.id,quote:t.position?.anchor?.quote??t.anchor.quote,
       latest:t.messages.at(-1).id,pending:isPending(t),adopted:t.adopted?.candidate}));
     if(revisionOf(threads,await work.generation())!==review.revision)throw Error('讨论变化，请重新 briefing');
     if(generation!==review.generation || messages.revision!==review.revision)
       throw Error('接手期间讨论或恢复批次变化，请重新 briefing');
-    const warnings=[...new Set([...threadWarnings,...inventory.warnings,...messages.warnings,...review.warnings,
+    const warnings=[...new Set([...identityAlerts.map(i=>i.path+' · '+i.reason),...threadWarnings,...inventory.warnings,...messages.warnings,...review.warnings,
       ...missingThreads.map(t=>t.path+' · 批注原文缺失 '+t.thread)])];
     const outstanding=files.flatMap(r=>(r.reading?.dependencyChanges??[]).map(c=>
       ({chapter:r.path,cursor:r.reading.cursor,...c})));
+    const grouped=new Map();
+    for(const item of outstanding) {
+      const id=JSON.stringify([item.chapter,item.group??item.issueId]);
+      if(!grouped.has(id))grouped.set(id,{chapter:item.chapter,
+        question:item.group??item.condition??('核对 '+item.path+' 经 '+item.from+' 的引用'),evidence:[]});
+      grouped.get(id).evidence.push(item);
+    }
+    const impactGroups=[...grouped.values()];
     const priorities=[
+      ...identityAlerts.map(i=>({...i,task:'核对身份'})),
+      ...model.items.filter(i=>i.status==='recheck').map(i=>({topic:i.topic,task:'重审理解',next:i.next,reasons:i.reasons})),
       ...missingThreads.map(t=>({path:t.path,task:'核对改名和批注去向',matches:t.matches})),
       ...files.filter(r=>['changed','recheck'].includes(r.reading?.status)).map(r=>({
         path:r.path,task:'重读文稿',line:r.reading.possibleLine??r.reading.last?.line})),
       ...review.acceptedIssues.map(i=>({path:i.path,task:i.reviewStatus,openedBy:i.openedBy,quote:i.currentText})),
-      ...outstanding.map(i=>({path:i.chapter,task:'核对下游影响',source:i.path,condition:i.condition,key:i.key}))
+      ...impactGroups.map(i=>({path:i.chapter,task:'核对下游影响',question:i.question,keys:i.evidence.map(e=>e.key)}))
     ];
-    return {generation,revision:review.revision,warnings,priorities,files,missingThreads,missingReadings,
+    const handoff={current:model.items.filter(i=>i.status==='current' && !['question','handoff'].includes(i.kind)),
+      recheck:model.items.filter(i=>i.status==='recheck'),
+      questions:model.items.filter(i=>i.kind==='question'),notes:model.items.filter(i=>i.kind==='handoff'),
+      unread:files.filter(f=>f.reading?.status==='unread').map(f=>f.path)};
+    return {generation,revision:review.revision,memoryCursor:model.cursor,handoff,impactGroups,identityAlerts,warnings,priorities,files,missingThreads,missingReadings,
       discussions,inbox:messages.items,outstanding,candidates:review.results.filter(r=>r.needsReview),
       unlinked:review.unlinkedCandidates,acceptedIssues:review.acceptedIssues,
       verifiedRepairs:review.verifiedRepairs,checks:review.checks};
+  }
+  if(command==='group-impact') {
+    const [file,cursor,label,reason,...keys]=args;
+    if(!keys.length)throw Error(usage);
+    return annotateFile(root,async()=>{
+      const inv=await main(['inventory',root,'--reading']);
+      const doc=inv.files.find(f=>f.path===file)?.reading;
+      if(!doc || doc.cursor!==cursor || inv.warnings.length)throw Error('请重新 briefing');
+      const items=[...doc.dependencyChanges,...doc.verifiedChanges];
+      const ids=keys.map(key=>items.find(c=>c.key===key)?.issueId);
+      if(ids.some(id=>!id))throw Error('影响已变化');
+      return openWork(root).groupImpact(file,cursor,label,reason,ids);
+    });
   }
   if(command==='impact') {
     if(args.length!==5)throw Error(usage);
@@ -447,7 +505,7 @@ async function main([command,root,...args]) {
   const files=['inventory','move-file'].includes(command) ? [] : undefined;
   await checkWorks(root,files);
   if(command==='move-file') {
-    if(args.length!==4)throw Error(usage);
+    if(args.length!==4 && !(args.length===6 && args[4]==='--reuse'))throw Error(usage);
     return annotateFile(root,()=>openWork(root).moveFile(files,...args));
   }
   if(files) {
@@ -486,14 +544,35 @@ async function main([command,root,...args]) {
             queue.push(d.path);
           }
         }
-        const pending=new Map(),verified=new Map();
+        // A finding survives a new source version, and even a return to the
+        // baseline. A version-specific verification never clears a new change.
+        const pending=new Map(),verified=new Map(),routes=new Map();
+        const id=name=>docs.get(name)?.documentId??name;
+        const route=c=>digest(JSON.stringify([r.reading.documentId,id(c.from),id(c.path),c.condition,c.candidate]));
+        const prior=new Map();
+        for(const c of r.reading.last?.checks??[]) {
+          const issueId=c.issueId??route(c);
+          prior.set(issueId,c);
+          if(c.status!=='verified')changes.push({from:c.from,path:c.path,condition:c.condition,
+            candidate:c.candidate,version:c.version,current:docs.get(c.path)?.version??null,issueId});
+        }
         for(const c of changes) {
-          const id=name=>docs.get(name)?.documentId??name;
+          const issueId=c.issueId??route(c);
+          if(!routes.has(issueId))routes.set(issueId,{...c,issueId,versions:[]});
+          const group=routes.get(issueId);
+          if(!group.versions.includes(c.version))group.versions.push(c.version);
+        }
+        for(const c of routes.values()) {
+          const before=prior.get(c.issueId);
           const key=digest(JSON.stringify([generation,r.reading.documentId,r.reading.version,id(c.from),
             id(c.path),c.condition,c.version,c.current,c.candidate]));
-          const check=r.reading.last?.checks?.find(x=>x.key===key);
-          const target=check?.status==='verified'?verified:pending;
-          target.set(key,{...c,key,status:check?.status??'pending',reason:check?.reason});
+          const changed=!!before && before.key!==key;
+          const status=changed && before.status==='verified'?'pending':before?.status??'pending';
+          const label=r.reading.last?.groups?.find(g=>g.issueId===c.issueId);
+          const previous=before && {status:before.status,reason:before.reason,at:before.at,current:before.current};
+          const target=status==='verified'?verified:pending;
+          target.set(key,{...c,key,status,reason:before?.reason,previous,needsRecheck:changed,
+            group:label?.label,groupReason:label?.reason});
         }
         r.reading.verifiedChanges=[...verified.values()];
         r.reading.dependencyChanges=[...pending.values()];

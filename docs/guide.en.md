@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.15.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.16.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -210,6 +210,37 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 **Resuming.** A short excerpt helps locate the earlier line. To compare text later, explicitly ask the editor to save a separate full copy in the reading note. Vault history restoration does not roll back these records. Without earlier text the editor must reread.
 
 **Renaming.** Ask for missing paths and files with identical content. Confirm a move or rename before continuing a reading record. Check copies, splits, merges and rewrites separately. Comments and citation paths need separate attention.
+
+## How can a reviewer correct a misreading? (0.16.0)
+
+In Empty Seat the timetable says the 16th. He says the 15th. At first the reviewer suspects a continuity error. Then a message shows that he read the new date. He may be lying. When the author says “Do not explain why he lies,” the reviewer has a reason to keep the line. The next session needs the evidence behind each step.
+
+### Leave a judgment that someone can correct
+
+With permission to read the entire work, sources and discussions, run `node scripts/review.cjs briefing Work` from penn-review. For a read-only task, report in chat. Get permission before using understand. Records in .penn/understanding include excerpts and author messages. Include hidden directories in backups. Keep preferences local to this work.
+
+Start with handoff.notes, questions and unread. Then check current and recheck. Current means the cited evidence has not triggered a review. An interpretation can still be wrong. Check the status of notes and questions too. Use understanding with the topic ID to recover the original judgment, evidence, corrections and withdrawal reasons. Refresh briefing after each write. Use the latest memoryCursor and replace all example IDs and versions.
+
+```sh
+node scripts/review.cjs understand Work memoryCursor new fact "Timetable" "Departure on the 16th" "Check notice" "Explicit date" --quote Dates.md version "Evening of the 16th"
+node scripts/review.cjs understand Work memoryCursor new inference "Platform" "He may remember the wrong date" "Check the message" "Dates differ" --uses factTopic --quote Seat.md version "The 15th."
+node scripts/review.cjs understand Work memoryCursor inferenceTopic inference "Platform" "He knows and may conceal it" "Check inspector response" "Found the message" --uses factTopic --quote Seat.md version "The 15th." --quote Message.md version "He read the notice"
+node scripts/review.cjs understand Work memoryCursor new preference "This scene only" "Leave motive implicit" "Check later exceptions" "Author request" --author thread authorMessage latest
+node scripts/review.cjs understand Work memoryCursor new handoff "Through chapter 18" "Keep dialogue. Check ticket date." "Inspection in 19" "Does the inspector know?" --uses inferenceTopic --uses preferenceTopic
+node scripts/review.cjs understanding Work inferenceTopic
+node scripts/review.cjs understand Work memoryCursor oldTopic withdraw "The scene is now a dream"
+```
+
+Cite passages separately for facts (fact), character knowledge (knowledge) and statements (speech). Cite the author for intent and explicit preference. If the author repeatedly cuts explanations, record the observation and exceptions as inference. Ask about scope. Use question for open matters. Connect changed decisions across discussions with relate. Update the same topic with all remaining evidence. --uses binds a specific revision. When a premise changes, check the original passage or message before revising dependent interpretations and handoff notes.
+
+### How to continue when reminders return
+
+- **The timetable changed again.** An issueId in outstanding tracks one impact. The key applies to this check. Read previous, reason and needsRecheck. An explicit revise stays open until verification or removal of the dependency. Even if the date returns to its old value, confirm the reversal and read the edited downstream scenes.
+- **Three reminders for one ticket check.** Compare direct links, indirect effects and adopted references. If they concern the same action, use `node scripts/review.cjs group-impact Work 19.md cursor TicketDate "Same inspection" key1 key2`. Check sources in impactGroups. Use - for the label to remove a grouping. Verify each source separately.
+- **Only another sentence changed.** Append `--passage "He flattened the ticket."` to material or decision references in resolve or bind. Quote unique text inside the selection. Read the next accepted revision and audit valid. A matching local sentence and evidence can show carried. Recheck ambiguous quotes, context changes and negations. Check speakers, viewpoint and irony across sentences yourself.
+- **The old name already belongs to a new chapter.** Check warnings and identityAlerts. Compare comments, anchors, target versions and permitted history. After confirmation, end writes, back up and close the vault. Run `node scripts/review.cjs move-file Work Prologue.md Snow.md snowVersion "Old name reused after move" --reuse newPrologueVersion`. Check both texts, identities, references and anchors. Stop for mismatched versions, mixed histories or ambiguous copies.
+
+Tell the author how far you read, which line stays, why the judgment changed and what remains open. For example, “He read the message, so I kept ‘the 15th.’ I still need to check the date the inspector saw on the ticket in chapter 19.” Updating handoff cannot close a repair.
 
 ## Resume Empty Seat in another session (0.15.0)
 

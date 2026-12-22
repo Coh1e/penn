@@ -95,7 +95,7 @@ AI 服务可能接收它读取的稿件和批注。请先检查作品目录里�
 
 新会话可以这样开场，换成你自己的路径。跨客户端无需复制聊天记录。
 
-> 完整包在「工具/penn-0.15.0」。请读包内 GUIDE.zh.md 和 penn-review/SKILL.md。库是「我的笔记」，只允许读「小说/渡口」，今天处理「正文/第二章.md」。先核对原批注和最后一条回复，不查全库历史。
+> 完整包在「工具/penn-0.16.0」。请读包内 GUIDE.zh.md 和 penn-review/SKILL.md。库是「我的笔记」，只允许读「小说/渡口」，今天处理「正文/第二章.md」。先核对原批注和最后一条回复，不查全库历史。
 
 | 你可以说 | 接下来会怎样 |
 | --- | --- |
@@ -210,6 +210,37 @@ AI 要读完整部作品的讨论才能查全。它会将两条作者发言连�
 **续读时**，主笔能根据上次那一行寻找新位置。默认记录短摘录。若愿意在阅读笔记里另存当时的全文，可以明确要求「这次保留全文，下次对照变化」。这些记录不随时光机回退，没有旧文时只能重读。
 
 **改名时**，可以请主笔找出消失的旧路径和内容一致的新文件。确认只是移动或改名后再接续进度。副本、拆章、合章和同时改写的稿子需要另行核对。批注和引用路径要分别处理。
+
+## 主笔怎么知道自己读错了（0.16.0）
+
+《空座》里，年表写十六日，他却说十五日。主笔第一次读到这里，以为作者写错了。读到他看过改期短信，才发现他可能在撒谎。作者说“别解释他为什么撒谎”，主笔才有把握保留这句对白。下次接手，应该能找回每一步的依据。
+
+### 把你的判断留给下一次，也给它纠正的机会
+
+获准读取整部作品、材料与讨论后，在 penn-review 目录运行 `node scripts/review.cjs briefing 作品目录`。只读时在聊天中交接。另获准保存后才用 understand。记录在本作的 .penn/understanding，含引文和作者原话。备份时保留隐藏目录。不要把一个作者在此处的选择套给另一本书。
+
+先读 handoff.notes 的上次交接、questions 的疑问和 unread 的未读稿。再看 current 和 recheck。current 说明所引证据未触发复查，判断仍可能有误。核对 notes 和 questions 自己的 status。用 understanding 加主题 ID 找回原判断、证据、后来的修正和撤回理由。每次写后重新 briefing，使用最新 memoryCursor。下例中的版本、主题和讨论标识取实际值。
+
+```sh
+node scripts/review.cjs understand 作品目录 memoryCursor new fact "年表" "十六日发车" "查通知" "年表明示" --quote 年表.md 版本 "十六日晚班"
+node scripts/review.cjs understand 作品目录 memoryCursor new inference "候车" "可能记错日期" "查是否读过短信" "口述有出入" --uses 事实主题ID --quote 候车.md 版本 "十五。"
+node scripts/review.cjs understand 作品目录 memoryCursor 推断主题ID inference "候车" "他知情，可能在隐瞒" "查检票员反应" "补读短信后修正" --uses 事实主题ID --quote 候车.md 版本 "十五。" --quote 短信.md 版本 "他读完通知"
+node scripts/review.cjs understand 作品目录 memoryCursor new preference "仅此段" "不解释动机" "检查后文例外" "作者原话" --author 讨论ID 作者消息ID 末条ID
+node scripts/review.cjs understand 作品目录 memoryCursor new handoff "读完十八章" "保留对白，票面日期待查" "十九章验票" "看检票员是否识破" --uses 推断主题ID --uses 偏好主题ID
+node scripts/review.cjs understanding 作品目录 推断主题ID
+node scripts/review.cjs understand 作品目录 memoryCursor 旧主题ID withdraw "该段已改成梦境"
+```
+
+正文事实用 fact，人物所知用 knowledge，人物说法用 speech，分别引原文。作者意图 intent 和明确偏好 preference 要引作者消息。观察到作者几次删掉解释句，先用 inference 记下观察和反例，问清适用范围再更新。没定的事用 question。保留作者改口前后的区别，跨讨论改口要用 relate 关联。纠正判断时沿用 topic，重列仍有效的全部依据。--uses 绑定前提的当时版本。前提变化后，先核原话和原段，再逐项修正依赖它的推断与交接。
+
+### 为什么还有提醒？怎样接着改？
+
+- **年表又改了。** outstanding 里的 issueId 延续同一条影响，key 对应这次核验。查看 previous、reason 和 needsRecheck。已登记的 revise 会保留到明确核验或移除相关依赖。即使年表恢复原值，也要查作者是否撤销改期，回读已经改过的后文。
+- **一次验票出现三条提醒。** 对照直接引用、经前章传来的影响和采纳依据。确认是同一写作问题时，用 `node scripts/review.cjs group-impact 作品目录 十九.md cursor 验票日期 "同一验票动作" key1 key2`。在 impactGroups 看各条依据。问题名换成 - 可解除归组。各条仍需独立核验。
+- **只改了另一句。** 在 resolve 或 bind 的材料或决定后加 `--passage "他把纸票压平。"`，引用选区内唯一的文字。下一次采纳后仍要回读并 audit valid。局部句子和引用依据相符时可见 carried。引文重复、语境变化或出现否定词时重新检查。说话人、视角和跨句反讽仍靠主笔判断。
+- **改名后旧名已经给了新稿。** 查 warnings 和 identityAlerts，逐项对照原批注、锚点、目标版本和获准查看的历史。确认后结束写入，备份并关闭库。运行 `node scripts/review.cjs move-file 作品目录 序章.md 雪夜.md 雪夜版本 "移走原稿后重用旧名" --reuse 新序章版本`。核对两稿内容、身份、引用和定位。版本不符、历史混杂或副本不明时停下，分别核实。
+
+最后告诉作者读到哪里、保留哪句、为何改判、还有什么未解决。比如“他已经读过短信，我保留了那句‘十五’。检票员看见的是哪一天的票，还要从十九章验票处继续查。”更新 handoff 不会自动关闭正文问题。
 
 ## 换个会话，怎么接手《空座》（0.15.0）
 

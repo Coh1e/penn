@@ -59,6 +59,10 @@ node scripts/setup.cjs verify "库根"
 
 先备份作品、.penn/threads 和 .penn/reading，关闭其他写入端，同步更新插件及技能。阅读笔记按相对路径独立追加，不随时光机恢复，恢复后旧笔记显示 recheck。旧版关闭记录不含修复证据，升级后可能重新列出，请以实际正文为准。旧插件可能无法解释新动作。用隔离样本验证 reading、mark-read、trace 和采纳后核验，不向真实库写测试标记。
 
+## 0.16.0 作品理解与跨版本核验
+
+升级前备份库和 .penn，保留 reading、understanding、threads 和历史。插件与两项技能一起升级。理解记录含作者原话和引文，先确认保存权限。安装不会生成作者偏好、归组或迁移同名新稿。verify 后按授权查 briefing，核对旧版 revise 是否保留、identityAlerts 和 handoff.recheck。没有历史理解时从原文和讨论建立，不凭空补记。
+
 ## 0.15.0 文稿身份与复核记录
 
 先备份包含 .penn 的库，插件、penn-review、penn-setup 同步更新。旧版无法安全解释迁出记录、独立修复依据和 repair-check。不要单独降级插件。安装不自动确认改名，也不重新判定已修项。verify 后，经授权用 briefing 确认缺失路径、旧名接续和未决项。老记录没有分项依据时仍整条核验，核对后用 bind 补记。
