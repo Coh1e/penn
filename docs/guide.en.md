@@ -30,9 +30,25 @@ Your AI provider may receive the drafts and comments the assistant reads. Check 
 <details>
 <summary>Manual plugin installation</summary>
 
-For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/download/v0.8.0/penn-obsidian-0.8.0.zip). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/tag/v0.8.0) to reply. Use the migration procedure above for existing Hole data.
+For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/download/v0.8.1/penn-obsidian-0.8.1.zip). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/tag/v0.8.1) to reply. Use the migration procedure above for existing Hole data.
 
 </details>
+
+## Match the folders first
+
+Open **Settings → Penn · 主笔 → 作品目录**. Enter `Fiction/Crossing` for the example above and click **应用** (Apply). **A blank field uses the vault root.** Granting the assistant access to a folder leaves this setting unchanged.
+
+| Purpose | Example |
+| --- | --- |
+| Vault for installation | My Notes |
+| Plugin folder setting | Fiction/Crossing |
+| Starting folder for AI reviews | My Notes/Fiction/Crossing |
+| Manuscript relative to that folder | Chapters/Two.md |
+
+Already commented? Record the original setting first. Each folder has its own discussions. Switching folders leaves old comments where they were. Check the original setting before troubleshooting. Decide separately whether to grant access beyond the agreed folder.
+
+Keep the extracted bundle somewhere easy to find outside your manuscripts. Replies still need `penn-review`. Keep `penn-setup` for checks and migrations. Global skill registration is optional. On another computer or with another assistant, you can extract the matching bundle again.
+
 
 ## Comment
 
@@ -64,7 +80,27 @@ Collapse the discussion to keep the original. To use 窗边, click **采纳** (A
 
 ![Accepted wording and undo control](images/accepted.png)
 
+## Resume a review
+
+On the first review, ask for the file, quote and surrounding words. In the sample, the second 父亲 follows 刚要收起. Check that the question appears on that card and the suggestion appears once. Switch to the original before accepting. Both occurrences should remain.
+
+In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
+
+> The bundle is in Tools/penn-0.8.1. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+
+| Request | What to expect |
+| --- | --- |
+| Check today’s new comments | Specify the file and date range. Pending items may include older requests. |
+| Only answer questions this round | A combined request for advice and wording can keep the wording pending. |
+| Continue the deferred suggestion | Resume the outstanding request without repeating the answer. |
+| Give me another version | Add the request via **回复** on the same card, then ask AI to continue. |
+| Why did I leave this out? | Check the discussion first. Leave undocumented motives open. History needs separate permission. |
+| Let’s stop here | Collapse the thread and decide later. |
+
+
 ## Find a discussion
+
+- **AI finds no comments.** Ask it to retry the same file with `--all`. The pending list can omit questions waiting for you, completed answers and existing suggestions. If still empty, check that you saved the comment and compare the folder and relative path.
 
 - **Missing reply** — Check that the assistant wrote the reply to the same vault, project and file. Run **Penn · 主笔: 刷新批注** and check the comment toggle at the top right.
 - **Changed quotation** — If you replaced the second 父亲 with 他, select 他, click **重新定位** (Reattach) on the detached discussion and check the quote. Ask the assistant to wait instead of guessing.
