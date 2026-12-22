@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.11.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.12.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -169,7 +169,7 @@ Ask for a verdict and a reason for each suggestion. Valid and invalid results le
 
 Back up the vault before upgrading. Update the plugin and skills together. Older plugins may fail to open threads with new records.
 
-## Resume unfinished reading and repairs (0.11.0)
+## Resume unfinished reading and repairs (from 0.11.0)
 
 > Continue Night Train. Check unfinished reading, open questions and later replies. You may record progress and review reasons in this work. List accepted passages that still need attention. Leave the manuscript alone.
 
@@ -182,6 +182,22 @@ Suppose the holiday train skips Willow Bay. Later you restore the stop. Can you 
 正文待修 flags an unresolved passage. A reply, suggestion or preview leaves it open. Check the text after accepting a replacement. Undoing it brings the old issue back. If you edited by hand, reattach the selection and ask the assistant to check the surrounding text before closing the issue. If the old line now works, ask for a fresh verdict and reason.
 
 Before leaving, ask which suggestions await acceptance, which changes reached the manuscript and what still needs your decision. Progress and reasons stay with the work. Back up first and update the plugin and skills together.
+
+## Where did we stop, and did the edit work? (0.12.0)
+
+> Continue The Tide Post Office. Record the line you reached, your understanding and open questions. You may read the timeline and adjacent chapters. Check the passage about the cancelled ferry.
+
+Penn tracks comments and manuscripts separately. A timeline without comments can have a reading note. Ask which files were skimmed, read closely or changed later. After edits or a restore, find the scene again. Notes follow relative paths. Tell the editor about renames.
+
+“Only on the solstice” needs context. Trace it back to “Cancel the first sailing” and “Both winter ferries run.” Only the morning ferry is cancelled that day. Expand 作者决定 to see inherited conditions and superseded statements.
+
+**After you accept a replacement, 已替换，待核验 means the edit still needs a check.** “The morning ferry sailed” still contradicts the schedule. “She folded her ticket twice” raises another question. Did she buy one? Check the actual passage, its setup and its consequences.
+
+- Ask for a fresh review after acceptance. Recheck the earlier issue after undo.
+- After a manual edit, reattach the selection to the new sentence. After deletion, select the empty position. An edit elsewhere cannot close the issue.
+- If the decision changed, or you knowingly retain an exception, state your decision and scope in a comment. These outcomes have separate records.
+
+Ask for a read-only check to skip recording. Request separate lists of verified repairs, suggestions awaiting a choice and replacements awaiting verification.
 
 ## Pick up a new session
 

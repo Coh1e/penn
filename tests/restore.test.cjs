@@ -53,6 +53,7 @@ test('重建嵌套作品消息与动作链，两次恢复保持来源、引用�
   await work.record(cand,{kind:'accept',...action,before,position});
   await work.record(cand,{kind:'links',candidate,status:'linked',reason:'核对依据',decisions:cand.messages[1].decisions.map(d=>({...d}))});
   await work.record(cand,{kind:'progress',message:head.messages[0].id,status:'done',category:'decision',reason:'已核对',generation:await work.generation()});
+  await work.markRead(note,(await work.reading(note)).cursor,'checked',1,'核对人物');
   const target=await history.capture('采纳');
   await work.record(cand,{kind:'undo',...action,before:position,position:before});
   await write(dir+'/'+note,'后来又改了');
@@ -83,6 +84,7 @@ test('重建嵌套作品消息与动作链，两次恢复保持来源、引用�
   assert.deepEqual(await checkBasis(work,now,now.messages[1]),[]);
   assert.equal(now.messages[1].basis[1].path,'手记.md');
   const inbox=JSON.parse(execFileSync(process.execPath,[path.resolve(__dirname,'../skills/penn-review/scripts/review.cjs'),'inbox',file(dir)],{encoding:'utf8'}));
+  assert.equal((await work.reading(note)).status,'recheck');
   assert.equal(inbox.items[0].status,'recheck');
   assert.equal(inbox.items[0].previous,'done');
   assert.equal(now.actions.find(a=>a.kind==='links').decisions[0].path,note);

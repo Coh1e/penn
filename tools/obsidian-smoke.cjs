@@ -464,6 +464,13 @@ async function main() {
               await refresh(win,await readThreads(work));
               await win.locator(card+' .penn-warning').filter({hasText:'正文待修'}).waitFor();
             } else {
+              await refresh(win,await readThreads(work));
+              await win.locator(card+' .penn-warning').filter({hasText:'已替换，待核验'}).waitFor();
+              const accepted=await work.get(h.id);
+              await work.annotate(await revision(),'audit',h.id,accepted.adopted.candidate,'valid','已采纳的爸爸符合要求');
+              await work.annotate(await revision(),'resolve',h.id,accepted.messages.at(-3).id,
+                digest(replace(body)),'对照现稿，爸爸比父亲亲近','replacement');
+              await refresh(win,await readThreads(work));
               await win.locator(card+' .penn-warning').filter({hasText:'正文待修'}).waitFor({state:'hidden'});
             }
           }

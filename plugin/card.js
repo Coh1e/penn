@@ -28,7 +28,9 @@ function renderMessage(list, entry, model) {
   const state=model.thread.reviews?.[entry.id];
   const links=state?.links??entry.decisions;
   if (model.thread.repair?.candidate===entry.id)
-    row.createDiv({cls:'penn-warning',text:'正文待修 · '+model.thread.repair.reason});
+    row.createDiv({cls:'penn-warning',text:'正文待修 · '+
+      ({verify:'已替换，待核验', 'check-location':'请核对位置',proposed:'已有候选',open:'未修复'}[model.thread.repair.status])+
+      ' · '+model.thread.repair.reason});
   if (state?.previousAudit)
     row.createDiv({cls:'penn-caption',text:'上次复核（需重查） · '+state.previousAudit.reason});
   if (state?.audit) {
@@ -42,6 +44,10 @@ function renderMessage(list, entry, model) {
     for (const d of links) {
       details.createDiv({ cls: 'penn-caption', text: d.path + ' · ' + d.reason });
       details.createDiv({ cls: 'penn-text', text: d.quote });
+      for(const parent of d.upstream??[]) {
+        details.createDiv({cls:'penn-caption',text:(parent.required?'继承依据':'已取代')+' · '+parent.path+' · '+parent.reason});
+        details.createDiv({cls:'penn-text',text:parent.quote});
+      }
       const change=d.change;
       if (!change) continue;
       for(const edge of change.edges??[]) {

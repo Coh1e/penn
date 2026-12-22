@@ -159,7 +159,8 @@ test('采纳后基于现稿试改新版，重开逐次撤销并重做',async t=>
   h=await reopen();
   const b=make('靠窗','窗边');
   await apply('accept',b);
-  assert.equal(run('impacts').acceptedIssues.length,0);
+  await fs.writeFile(filename,text.slice(0,from)+b.insert+text.slice(to));
+  assert.equal(run('impacts').acceptedIssues[0].status,'verify');
   assert.equal(h.adopted.insert,'窗边');
   const reverse=a=>({...a,before:a.position,position:a.before});
   await apply('undo',reverse(b));
@@ -187,15 +188,23 @@ test('待修独立于复核、补答和交稿，换版可撤回，手改须核�
   await record({...first,kind:'accept'});
   assert.equal(q().results[0].audit.status,'valid');
   save('audit',id,'invalid','不能用位置');
+  await assert.rejects(work.annotate(q().revision,'resolve',h.id,id,pos('靠窗').version,'误关'),/正文未改/);
   h=await work.reply({id:h.id,parent:id,body:'再写'});
   assert.equal(q().acceptedIssues[0].needsReview,true);
   save('audit',id,'pending','核对亲属');
   assert.equal(q().acceptedIssues[0].status,'open');
-  h=await work.respond({id:h.id,parent:h.messages.at(-1).id,version:pos('靠窗').version,kind:'candidate',body:'爸爸'});
+  h=await work.respond({id:h.id,parent:h.messages.at(-1).id,version:pos('靠窗').version,kind:'candidate',body:'爸爸',decisions:[{thread:h.id,message:orig,through:h.messages.at(-1).id,reason:'称呼'}]});
   assert.equal(q().acceptedIssues[0].status,'proposed');
   const updated={candidate:h.messages.at(-1).id,body:'爸爸',insert:'爸爸',original:'靠窗',before:pos('靠窗'),position:pos('爸爸')};
+  save('audit',updated.candidate,'valid','交稿前');
+  await fs.writeFile(filename,phrase('爸爸'));
   await record({...updated,kind:'accept'});
+  assert.equal(q().acceptedIssues[0].status,'verify');
+  await assert.rejects(work.annotate(q().revision,'resolve',h.id,id,pos('爸爸').version,'不曾复核','replacement'),/采纳后/);
+  save('audit',updated.candidate,'valid','复核实际用词');
+  save('resolve',id,pos('爸爸').version,'现稿称呼正确','replacement');
   assert.equal(q().acceptedIssues.length,0);
+  await fs.writeFile(filename,phrase('靠窗'));
   await record({...updated,kind:'undo',before:updated.position,position:updated.before});
   assert.equal(q().acceptedIssues[0].candidate,id);
   await record({kind:'detach',position:null});
@@ -206,4 +215,38 @@ test('待修独立于复核、补答和交稿，换版可撤回，手改须核�
   save('resolve',id,pos('老爸').version,'作者自己改回称呼');
   assert.equal(q().acceptedIssues.length,0);
   assert.equal(await fs.readFile(filename,'utf8'),phrase('老爸'));
+  await fs.writeFile(filename,phrase('靠窗'));
+  assert.equal(q().acceptedIssues[0].status,'check-location');
+});
+
+for(const mode of ['keep','decision','removed']) test('关闭必须有证据 · '+mode,async t=>{
+  const {work,text,from,to,filename,reopen,candidate,run}=await setup(t);
+  let h=await candidate('靠窗');
+  const id=h.messages.at(-1).id,orig=h.messages[0].id;
+  const q=()=>run('impacts','--all'),save=(cmd,...args)=>run(cmd,q().revision,h.id,id,...args);
+  save('links','linked','补引',h.id,orig,id,'位置');
+  const draft=text.slice(0,from)+'靠窗'+text.slice(to);
+  const position=positionOf(draft,from,from+2);
+  await fs.writeFile(filename,draft);
+  await work.record(await reopen(),{kind:'accept',candidate:id,body:'靠窗',insert:'靠窗',original:'父亲',before:positionOf(text,from,to),position});
+  save('audit','invalid','位置有误');
+  if(mode==='removed') {
+    const cut=text.slice(0,from)+text.slice(to);
+    await fs.writeFile(filename,cut);
+    const p=positionOf(cut,from,from);
+    await work.record(await reopen(),{kind:'reanchor',position:p});
+    save('resolve',p.version,'作者删除此处','removed');
+  } else {
+    await assert.rejects(work.annotate(q().revision,'resolve',h.id,id,position.version,'误引',mode,h.id,id),/作者/);
+    h=await work.reply({id:h.id,parent:id,body:'保留靠窗'});
+    const latest=h.messages.at(-1).id;
+    if(mode==='decision') {
+      save('links','linked','重引',h.id,latest,latest,'改口');
+      save('audit','valid','符合新决定');
+      assert.equal(q().acceptedIssues.length,1);
+    }
+    save('resolve',position.version,'作者确认',mode,h.id,latest);
+  }
+  assert.equal(q().acceptedIssues.length,0);
+  assert.equal((await reopen()).actions.at(-1).mode,mode);
 });

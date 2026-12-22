@@ -14,9 +14,56 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 区分任务目标和读取权限。从 0.9.0 起，`list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
 
 
-## 0.11.0 接手续读与正文待修
+## 0.12.0 续读文稿、追原话、核实修复
 
-先核对本轮范围。下列命令从 penn-review 目录运行，前缀均为 `node scripts/review.cjs`。只读任务仅查询，不补记进度。进度按作品共享，不是某个模型的私人记忆。换主笔仍要回读依据。旧包没有这些命令，按后文 0.10.0 的全量办法查。
+从 penn-review 运行，以下命令省略 `node scripts/review.cjs`。先核对版本和授权。旧包只用该版功能。只读任务不写进度或复核。所有写记录命令都在结束单篇处理后运行。每次动作前查最新 impacts 的 revision。文稿进度另用 cursor。
+
+### 两种阅读进度
+
+```text
+inbox 作品目录
+inventory 作品目录
+reading 作品目录 "正文/十八.md" --text
+mark-read 作品目录 "正文/十八.md" cursor partial 42 "读至码头；船票何时买的待查第十七章"
+inventory 作品目录 --reading
+```
+
+- inbox 追踪作者发言。inventory 只列文稿和批注覆盖。reading 即使不带 --text 也读取该篇以核对版本，返回 status、last、行数和 cursor。--text 还返回全文与进度历史。inventory --reading 会读取目录内所有可见 Markdown，只有全部获准才运行。impacts 和单篇讨论查询也可能核对有失效记录的实际正文，先确认范围。
+- skim 浏览、partial 读到某处、close 精读、checked 核过具体问题。记录从 1 开始的行号、读过的范围、理解依据、尚未核实的假设和下一步。跳读不要暗示前面全部读过。用刚读的 cursor 写，重读验证。changed 说明文件变过，recheck 表示全库恢复过。对照旧笔记重新找场景，不能沿用旧行号。进度按作品内路径保存在 .penn/reading，独立于时光机。改名后新路径从未读开始。记录仅是主笔自述。
+- impacts --all 的 checks 把消息进度与实际证据并列。看 missingRelation、affected 中的 review 和 repair。进度 done 不能证明所有间接影响都找全。新改口或例外要先 relate 再记 recorded 或 done。仍待判断就记 understood 或 pending。
+
+### 从例外追回必要前提
+
+```text
+trace 作品目录 来源讨论ID 作者消息ID
+impacts 作品目录 来源讨论ID 作者消息ID
+scope 作品目录 revision 来源讨论ID 原决定消息ID 后来消息ID unrelated "船长姓顾，不影响任何班次"
+```
+
+trace 看 upstream 的原话、later、理由和范围。amend 与 limit 逐层继承，遍历每个分支。replace 保留被取代的出处但该分支 required 为假。读清「只限冬至」修饰的是什么。用 impacts 反查间接依赖。missing 列出漏引的必要依据，先用 links 补齐整份清单。写新稿时 --decision 同时引原设定、局部修订和例外，核对后再传 --reviewed。跨卡未登记的消息仍查 inbox。
+
+只有后一句对原消息的全部条件均无关，且允许维护时，才用 scope。它对同一讨论中这一对作者消息生效，所有依赖原话的候选共享。若仅对某个候选无关，逐份 audit。误判用同一对 ID 和 recheck 撤销。原话仍保留。
+
+### 验收正文
+
+先查 impacts 的 acceptedIssues，拿原问题的 candidate、currentCandidate、acceptedText、currentText、openedBy。check-location 先找作者确认位置。verify 表示已经替换，未证明修好。list --all 回读当前 version 和位置。区分 AI 候选、作者试改和实际插入文本。核查原矛盾、前后场的时间和因果、人物所知与动机、道具来历及下游影响。停航却仍写船离岸就没修好。折船票前要确认有票。核不清就 pending，说明具体疑点，不能关。
+
+```text
+audit 作品目录 revision 讨论ID 当前候选ID valid "已读实际采纳稿、年表及前后场；冬至清晨未登船，票为前晚预购"
+resolve 作品目录 新revision 讨论ID 原问题候选ID 正文版本 "船没开，票源及下场时间吻合" replacement
+```
+
+每次另查 revision。resolve 末尾按实际情况选一种方式。
+
+- replacement 实际采纳了不同文字，必须在本次采纳后另做有效复核。缺依据先补 links。上一版的有效结论不能代用。
+- manual 手改后请作者重新定位至新句，要求现场文字有变。removed 删除场景后重新定位到空光标，并核对上下段。仅改别处或误选别段不算修好。
+- decision 后跟来源讨论 ID 和作者消息 ID。引用发现问题后改变约定的原话，补链并按新条件复核 valid。keep 同样附两项 ID，仅用于作者明确知道问题仍决定保留。两者都需要原话。问题发现前的消息或 AI 答复不能代替授权。
+
+写后重查 impacts、list --all 和现稿。若证据、选区或版本变化重新核对。旧版无证据的关闭可能再次出现。收工分别报告未读、普通待办、待复核、待修、已替换待核验、已核实修复和作者选择保留。附范围、异常和未读资料。任何一张空列表都不能单独证明完成。
+
+## 从 0.11.0 起接手续读与正文待修
+
+先核对本轮范围。下列命令从 penn-review 目录运行，前缀均为 `node scripts/review.cjs`。只读任务仅查询，不补记进度。进度按作品共享，不是某个模型的私人记忆。换主笔仍要回读依据。0.11.0 之前的旧包没有这些命令，按后文 0.10.0 的全量办法查。
 
 ```text
 inbox 作品目录
@@ -34,7 +81,7 @@ resolve 作品目录 revision 讨论ID 候选ID 正文版本 "作者自行改妥
 3. 获准列出作品目录才查 inventory。它只列非隐藏普通 Markdown 的路径和 hasThread，跳过链接。list --all 不含没有讨论的资料。按权限另读场次、年表、提纲和人物卡，说明未读与冲突。inbox 完成也不能声称通读全书。
 4. 对照 impacts 的 acceptedIssues 和待复核项。需要完整证据再查 impacts --all。先读新决定，再查仍有效的独立约定和反例。判断整份候选的 wording、实际采纳文本 acceptedText 和试改 trial。evidenceChanged 指依据有变化，previousAudit 只供追溯。结论和理由有矛盾时先改正，不要机械恢复旧稿。
 5. 同时引用跨卡修订及例外时，先核对全部关系，再在同一条 respond candidate 中加入 `--reviewed 最新revision`，照常重复 --decision，逐项引用所有相关节点。用的是本次写回前 impacts 的读数。漏引、过期或来源异常先重读。没核实就省略该选项，保留复核提醒。原样采纳或切换版本不会单独推翻已记结论。换了措辞、依据或出现相关补答时重新判断。
-6. acceptedIssues 中 open 仍待修，proposed 有基于该处的候选但未证明已修，check-location 要先核对位置。作者补答、交新版、pending、进度 done 都不能代替改正文。作者采纳替代稿后核实现稿，撤回替代稿要再查旧问题。若原问题确已消失可明确复核 valid。作者自行改妥时先在原卡重新定位，重读上下文，用 list --all 的当前 version 和待修项 candidate 执行 resolve，记下核对证据。未确认就保持开放。绝不代为采纳或撤销。
+6. acceptedIssues 中 open 仍待修，proposed 有基于该处的候选但未证明已修，check-location 要先核对位置。作者补答、交新版、pending、进度 done 都不能代替改正文。作者采纳替代稿后核实现稿，撤回替代稿要再查旧问题。0.12.0 另按上文核验并关闭，valid 本身不关闭。作者自行改妥时先在原卡重新定位，重读上下文，用 list --all 的当前 version 和待修项 candidate 执行 resolve，记下核对证据。未确认就保持开放。绝不代为采纳或撤销。
 7. 交接时分别说清读到哪里、哪些决定变了、复核结果、正文仍有什么问题、已交哪一版、等谁决定。例：柳湾恢复停车只消除了物理限制。作者仍要阿九留在车上。由「回不去」转成「不下车」会改变人物动机，先核对他是否主动留下，再看下一场谁还在等。可试「车在柳湾停稳了。阿九把包往膝头拢了拢。」若包从未出场，不要凭空添道具。
 
 ## 首次协作与换会话
@@ -165,7 +212,7 @@ node scripts/review.cjs impacts "作品目录" "来源讨论ID" "当初被引用
 
 使用配套插件。以下从 penn-review 目录运行。只读任务只查，不登记。登记会向讨论追加动作，不消费待回复消息，不改正文，历史可保留引用全文。确认允许读取全作讨论及写入相应记录。先结束正在处理的单篇，避免跨篇混写。旧插件不能解释新动作。
 
-1. 0.11.0 优先按上文 inbox 续接。0.10.0 或需全量回查时，即使待办为空也查 `node scripts/review.cjs impacts "作品目录" --all`。先查 warnings、acceptedIssues（已判失效仍被采纳，需核对当前正文），逐条过 authors（含已回答的作者原话，按时间排序），对照上轮读到的消息 ID。没有可靠边界就回查全部，别用时间替代先后关系。查异名、前后章、否定、指代和例外。读完整来源与目标，再核对现稿、试改和实际采纳的 acceptedText。聊天里的决定请作者落在卡片上。不能把 AI 的总结当作者原话。
+1. 从 0.11.0 起优先按上文 inbox 续接。0.10.0 或需全量回查时，即使待办为空也查 `node scripts/review.cjs impacts "作品目录" --all`。先查 warnings、acceptedIssues（已判失效仍被采纳，需核对当前正文），逐条过 authors（含已回答的作者原话，按时间排序），对照上轮读到的消息 ID。没有可靠边界就回查全部，别用时间替代先后关系。查异名、前后章、否定、指代和例外。读完整来源与目标，再核对现稿、试改和实际采纳的 acceptedText。聊天里的决定请作者落在卡片上。不能把 AI 的总结当作者原话。
 2. 明确是改口才把旧作者消息指向新作者消息。取代用 replace，局部修订用 amend，限定适用范围用 limit。写明人物、时间、章节及保留项。相同两端再次登记会更新解释，误连用 retract 撤回这一条边。保留其他分支。多次改口按 A → B → C 登记。提议、一次措辞不满意、尚未解决的矛盾，先追问，不登记为定案。
 3. 每次写入都用刚读到的 impacts 顶层 revision。它与正文 version、恢复 generation 不同。每写一次重新查。若变化先重读，不能只换标识重试。下例各行独立，命令前缀都是 node scripts/review.cjs。
 

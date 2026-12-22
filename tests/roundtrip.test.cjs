@@ -312,3 +312,65 @@ test('目录覆盖无批注场次，不返回正文或隐藏资料',async t=>{
   const {files}=run('inventory');
   assert.deepEqual(files,[{path:name,hasThread:true},{path:'资料/场次.md',hasThread:false}]);
 });
+
+test('文稿浏览、跳读、精读与改稿后重读，无批注也独立续接',async t=>{
+  const {work,root,run}=await setup(t);
+  const f='年表.md', file=path.join(root,f);
+  await fs.writeFile(file,'冬至\n停早班');
+  const initial=run('reading',f);
+  assert.equal(initial.status,'unread');
+  run('mark-read',f,initial.cursor,'partial','1','需核船期');
+  const partial=run('reading',f,'--text');
+  assert.equal(partial.last.line,1);
+  await assert.rejects(work.markRead(f,initial.cursor,'checked',2,'抢写'),/已变/);
+  await assert.rejects(work.markRead(f,partial.cursor,'close',3,'越界'),/行号/);
+  await fs.writeFile(file,'冬至\n照常');
+  assert.equal(run('inventory','--reading').files.find(r=>r.path===f).reading.status,'changed');
+  await assert.rejects(work.markRead(f,partial.cursor,'close',2,'旧稿'),/已变/);
+  run('mark-read',f,run('reading',f).cursor,'checked','2','新班次已确认');
+  assert.equal(run('reading',f,'--text').history.length,2);
+  assert.equal(run('inbox').items.length,0);
+});
+
+test('沿限定追回修订和原话，反查间接候选，完全取代终止继承',async t=>{
+  const {work,create,run}=await setup(t);
+  const a=await create('早晚开船'),b=await create('停前一班'),c=await create('仅冬至'),d=await create('换成公路'),h=await create('写一句');
+  const ids=t=>[t.id,t.messages[0].id],rev=()=>run('impacts').revision;
+  const relate=(x,y,mode)=>run('relate',rev(),...ids(x),...ids(y),mode,'范围');
+  relate(a,b,'amend');relate(b,c,'limit');
+  assert.deepEqual(run('trace',...ids(c)).upstream.map(p=>p.quote),['停前一班','早晚开船']);
+  const opts={...respond(h),decisions:[{thread:c.id,message:c.messages[0].id,through:c.messages[0].id,reason:'日期'}]};
+  await assert.rejects(work.respond({...opts,reviewed:rev()}),/补齐/);
+  const m=(await work.respond(opts)).messages.at(-1);
+  const r=run('impacts',...ids(a)).results[0];
+  assert.equal(r.candidate,m.id);assert.equal(r.missing.length,2);
+  await assert.rejects(work.annotate(rev(),'audit',h.id,m.id,'valid','漏引'),/上游/);
+  relate(c,d,'replace');
+  const parents=run('trace',...ids(d)).upstream;
+  assert.equal(parents.length,1);assert.equal(parents[0].required,false);
+  relate(b,c,'retract');
+  assert.equal(run('impacts',...ids(a)).results.length,0);
+});
+
+test('无关补充限定在两条原话之间，能撤回，进度对照真实关系',async t=>{
+  const {work,create,run}=await setup(t);
+  const a=await create('两班都开'),h=await create('写一句');
+  const id=a.messages[0].id,all=()=>run('impacts','--all');
+  const save=(kind,...args)=>run(kind,all().revision,...args);
+  const m=(await work.respond({...respond(h),decisions:[{thread:a.id,message:id,through:id,reason:'早班'}]})).messages.at(-1);
+  save('audit',h.id,m.id,'valid','第一班开');
+  const b=await work.respond(respond(a,'answer','知道了'));
+  const later=(await work.reply({id:a.id,parent:b.messages.at(-1).id,body:'船长姓顾'})).messages.at(-1);
+  assert.equal(all().results[0].needsReview,true);
+  save('scope',a.id,id,later.id,'unrelated','姓氏与开船无关');
+  assert.equal(all().results[0].audit.status,'valid');
+  save('scope',a.id,id,later.id,'recheck','需重读');
+  assert.equal(all().results[0].needsReview,true);
+  const c=await create('除夕除外'),mid=c.messages[0].id;
+  await assert.rejects(work.annotate(all().revision,'progress',c.id,mid,'done','exception','没登记'),/relate/);
+  save('relate',a.id,id,c.id,mid,'limit','除夕');
+  save('progress',c.id,mid,'done','exception','已登记，待复核');
+  assert.equal(all().checks[0].affected[0].review,'pending');
+  save('relate',a.id,id,c.id,mid,'retract','撤销');
+  assert.equal(all().checks[0].missingRelation,true);
+});

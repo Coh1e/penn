@@ -47,6 +47,9 @@ async function check(){
   await openWork(work).reply({id:source.id,parent:msg,body:'Keep chair instead'});
   assert.equal(impacts()[0].candidate,replies.at(-1).id);
   const all=()=>run(review,'review','impacts',work,'--all');
+  const reading=()=>run(review,'review','reading',work,note);
+  run(review,'review','mark-read',work,note,reading().cursor,'close','1','chair twice');
+  assert.equal(reading().status,'close');
   const inbox=()=>run(review,'review','inbox',work);
   const first=inbox().items[0];
   run(review,'review','progress',work,inbox().revision,first.thread,first.message,'done','decision','checked');
@@ -54,6 +57,7 @@ async function check(){
   assert.equal(run(review,'review','inventory',work).files.some(f=>f.path===note && f.hasThread),true);
   const next=await openWork(work).create({path:note,text:original,from:0,to:1,body:'Only change the second chair'});
   run(review,'review','relate',work,all().revision,source.id,msg,next.id,next.messages[0].id,'limit','second occurrence');
+  assert.equal(run(review,'review','trace',work,next.id,next.messages[0].id).upstream[0].message,msg);
   const reverse=run(review,'review','impacts',work,next.id,next.messages[0].id);
   assert.equal(reverse.results[0].candidate,replies.at(-1).id);
   run(review,'review','audit',work,reverse.revision,thread.id,replies.at(-1).id,'pending','confirm exact noun');

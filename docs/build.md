@@ -56,3 +56,7 @@ Windows 沙箱中用 Node.js 24 单次顺序测量。200 篇各 2000 个汉字�
 ## 0.11.0 回归验证
 
 tests/roundtrip.test.cjs 覆盖阅读进度、无批注资料、修订例外与 --reviewed。tests/restore.test.cjs 核对恢复后的 recheck。tests/actions.test.cjs 检查采纳、补答、改稿、撤销、手改和关闭。隔离桌面脚本检查交稿前后的「正文待修」，并验证采纳新版后提示消失。解压核验额外运行 inbox、progress 和 inventory。
+
+## 0.12.0 回归验证
+
+roundtrip 覆盖阅读游标、继承与取代、补引和无关回复。restore 核对恢复后阅读进度。actions 验证原文未改不能误关、替代稿须采纳后复核、手改回退和五种关闭依据。桌面脚本在采纳「爸爸」后检查待核验提示，再对实际文字复核、关闭、撤销和重做。完整包检查器从解压目录验证文稿进度及追溯命令。
