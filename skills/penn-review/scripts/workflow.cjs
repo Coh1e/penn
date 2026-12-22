@@ -102,6 +102,7 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
   for(const r of rows) {
     const t=index.get(r.thread),state=t.reviews[r.candidate],m=t.messages.find(x=>x.id===r.candidate);
     const get=(kind,topic)=>records.get([kind,r.candidate,topic].join('/'));
+    r.authorDecisionStatus=state.links.length?'linked':state.classification;
     r.missingDecisions=state.missing??[];
     r.findings=r.topics.map(ref=>{
       const now=latest.get(ref.topic),current=byTopic.get(ref.topic);

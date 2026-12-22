@@ -1035,3 +1035,24 @@ test('盐路：只采纳一半，整稿失效时单独核验落稿片段，不�
   await fs.writeFile(filename,next.replace('陈七开口','秋禾念信'));
   assert.equal(issues()[0].status,'recheck');
 });
+
+test('盐路：理解已清查不能掩盖漏查的作者决定，引用判断也须独立核对',async t=>{
+  const {work,run,candidate,thread}=await setup(t);
+  const h=await candidate('陈七'),m=h.messages.at(-1).id,b=()=>run('briefing');
+  run('premises',b().memoryCursor,m,'none','仅措辞');
+  run('inspect',b().memoryCursor,m,'checked','已核');
+  const r=b(),row=r.handoff.coverage.candidates[0];
+  assert.equal(row.authorDecisionStatus,'unchecked');
+  await assert.rejects(work.respond({id:h.id,parent:m,version:h.version,kind:'candidate',body:'再写'}),/原卡回复/);
+  assert.deepEqual(r.summary.toInspect,[]);
+  assert.deepEqual(r.summary.authorChecks,[m]);
+  assert.ok(r.priorities.some(p=>p.candidate===m&&p.task.includes('links')));
+  run('links',r.revision,h.id,m,'none','纯校对');
+  assert.deepEqual(b().summary.authorChecks,[]);
+  const a=run('understand',b().memoryCursor,'new','fact','开头','除夕','继续读','日期','--quote',name,thread.version,'除夕');
+  const next=await work.reply({id:h.id,parent:m,body:'再试一次'});
+  const second=run('respond',h.id,next.messages.at(-1).id,h.version,'candidate','除夕','--topic',a.topic,a.id,'日期').message.id;
+  assert.deepEqual(b().summary.authorChecks,[second]);
+  run('links',b().revision,h.id,second,'linked','作者说',h.id,h.messages[0].id,second,'指代');
+  assert.deepEqual(b().summary.authorChecks,[]);
+});

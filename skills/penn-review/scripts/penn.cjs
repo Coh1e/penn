@@ -812,6 +812,8 @@ function openWork(root) {
       '只有回答可以保留试写请求');
     const thread = await get(id);
     const last = thread.messages.at(-1);
+    if(!isPending(thread)&&last.id===parent)
+      throw Error('该消息已被处理，请先核对有无新回复。手改或重定位后，旧候选与现稿不符时不能直接采纳。可在对话中建议，请作者在原卡回复后再基于现稿交稿。');
     if(replaces)check(kind==='candidate' && thread.messages.some(m=>m.kind==='candidate' && m.id===replaces.candidate && m.id!==last.id)
       && value(replaces.addresses) && value(replaces.remaining),'请说明同一讨论的旧候选、解决事项和遗留事项');
     if (last.parent===parent && last.role==='ai' && last.kind===kind &&

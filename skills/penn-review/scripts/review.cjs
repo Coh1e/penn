@@ -376,7 +376,7 @@ async function impacts(work,args) {
     if(m.kind!=='candidate') continue;
     const {links,missing,materials,materialWarnings,audit,needsReview,classification,reason,evidenceChanged,previousAudit,wording}=t.reviews[m.id];
     if(file && !materials.some(b=>b.path===file)) continue;
-    if(!links.length && !m.topics?.length) {
+    if(!links.length) {
       unlinkedCandidates.push({thread:t.id,path:t.path,candidate:m.id,classification,reason});
       if(!materials.length && !needsReview && !all)continue;
     }
@@ -487,7 +487,9 @@ async function main([command,root,...args]) {
       grouped.get(id).evidence.push(item);
     }
     const impactGroups=[...grouped.values()];
+    const authorChecks=review.unlinkedCandidates.filter(r=>r.classification!=='none');
     const priorities=[
+      ...authorChecks.map(r=>({...r,task:'清查作者决定关联（links，与作品理解 premises 分开）'})),
       ...model.queue.open.map(j=>({task:j.next,path:j.path,key:j.key,candidate:j.candidate,review:j.audit,fresh:j.fresh,previous:j.previous})),
       ...model.coverage.openIssues.map(i=>({task:'跟进写作问题',...i})),
       ...model.coverage.candidates.filter(r=>r.missingDecisions.length).map(r=>({task:'核对作者决定范围和缺失上游',candidate:r.candidate,missing:r.missingDecisions})),
@@ -523,7 +525,7 @@ async function main([command,root,...args]) {
       pending:discussions.filter(t=>t.pending).map(t=>t.thread),
       inbox:messages.items.map(i=>i.message),
       missingRelations:review.checks.filter(i=>i.missingRelation).map(i=>i.message),
-      audit:candidates.map(r=>r.candidate),unlinked:review.unlinkedCandidates.map(({candidate,classification})=>({candidate,classification})),
+      audit:candidates.map(r=>r.candidate),authorChecks:authorChecks.map(r=>r.candidate),unlinked:review.unlinkedCandidates.map(({candidate,classification})=>({candidate,classification})),
       missingReadings:missingReadings.length,unreadFiles:handoff.unread.length,
       questions:handoff.questions.length,warnings:warnings.length
     };
@@ -770,7 +772,7 @@ async function main([command,root,...args]) {
   }
   const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,topics,creation,replaces,deferCandidate,generation,reviewed},file);
   return {id:result.id,path:result.path,message:result.messages.at(-1),
-    next:kind==='candidate'?'交稿已写入。请查 briefing，逐项核对 premises、inspect，按独立问题登记 issue 或沿用原 ID，未采纳不结案。':undefined};
+    next:kind==='candidate'?'交稿已写入。请查 briefing，分别核对作者决定 links、作品理解 premises、inspect，按独立问题登记 issue 或沿用原 ID，未采纳不结案。':undefined};
 }
 
 main(process.argv.slice(2)).then(data=>process.stdout.write(JSON.stringify(data,null,2)+'\n'))
