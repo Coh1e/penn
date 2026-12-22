@@ -4,7 +4,7 @@
 
 Start with a sentence you are unsure about. You can finish a review by keeping every word.
 
-[Install](#install) · [Update](#update-penn) · [Comment](#comment) · [Preview](#preview) · [Novel](#read-a-novel-together) · [Voice](#help-the-assistant-learn-your-voice) · [Find a discussion](#find-a-discussion) · [Time Machine](#time-machine)
+[Install](#install) · [Update](#update-penn) · [Comment](#comment) · [Preview](#preview) · [Novel](#read-a-novel-together) · [Voice](#help-the-assistant-learn-your-voice) · [New session](#pick-up-a-new-session) · [Find a discussion](#find-a-discussion) · [Time Machine](#time-machine)
 
 ## Install
 
@@ -30,7 +30,7 @@ Your AI provider may receive the drafts and comments the assistant reads. Check 
 <details>
 <summary>Manual plugin installation</summary>
 
-For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/download/v0.8.2/penn-obsidian-0.8.2.zip). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/tag/v0.8.2) to reply. Use the migration procedure above for existing Hole data.
+For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/download/v0.8.3/penn-obsidian-0.8.3.zip). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/tag/v0.8.3) to reply. Use the migration procedure above for existing Hole data.
 
 </details>
 
@@ -38,7 +38,7 @@ For a new vault, close it and extract [the standalone plugin](https://github.com
 
 Find the current version on the [latest release page](https://github.com/Coh1e/penn/releases/latest). For AI collaboration, download the full `penn-<version>.zip`. Extract it separately. Keep the previous bundle until verification succeeds. Avoid mixing files from different versions.
 
-- **New guidance only.** Plugin logic and collaboration scripts match between 0.8.0 and 0.8.2. You can keep the installed 0.8.0 plugin and point your assistant to both skill folders in the full 0.8.2 bundle. The installed version stays at 0.8.0. Check release notes for other combinations.
+- **New guidance only.** Plugin logic and collaboration scripts match between 0.8.0 and 0.8.3. You can keep the installed 0.8.0 plugin and point your assistant to both skill folders in the full 0.8.3 bundle. The installed version stays at 0.8.0. Check release notes for other combinations.
 - **Update the installed plugin.** Back up the vault first. Ask the assistant to inspect the same vault using the new bundle and explain planned replacements. Save drafts, close the vault, pause other writers and approve the plan before applying and verifying. Keep backups. Compare record counts, digests and snapshot counts. Reopen, check the version and project folder, and find a familiar comment. If history existed, the author should check an old revision.
 - **Different versions.** Distinguish the latest online release, the extracted bundle and the installed plugin. Within the bundle, `VERSION` must match `penn-setup/assets/penn/manifest.json`. Replace an inconsistent bundle. An older installed plugin may simply be awaiting an update. Use the selected bundle’s commands and check compatibility explicitly.
 
@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.8.2. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.8.3. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -124,6 +124,26 @@ Leave the reason near the choice. “Stop when Mother catches my hand here. Let 
 > I tried 窗边 in the chopsticks scene because I wanted an empty seat. 靠窗 works when someone chooses a table. This choice applies to one sentence.
 
 In a new session, identify the thread the assistant may revisit. For a continuing convention, specify its scope. “In Crossing, Chen says Dad and the narrator says Father. Check flashbacks separately.” Revise it whenever needed. Accepting an edit does not automatically teach a lasting preference.
+
+
+## Pick up a new session
+
+Give your assistant a way back to the original words. You can start with a short handoff.
+
+> Continue chapter seventeen of Night Shift. Look for “two rings”. You may read this project’s chapters, notes and comments. Skip vault history. We read two, six, seventeen and twenty last time. Find my correction to the character note in seventeen. Then look under “The paper tore” in six. Report what you found and wait before drafting.
+
+**Forgot the chapter?** Give a nickname, a line of dialogue or the reason you hesitated. Try “Find where I said ‘leave the door open’. Look for later changes like ‘ignore that rule’. Tell me the file, speaker and what changed.” Check the original. A remark about your preference may have come from AI.
+
+**Decide what still holds.** A character note says Atang knew the code as a child. In seventeen you replied, “That part is obsolete. She learns in twenty.” Later you asked, “Could we move it to fifteen?” Twenty still stands. Fifteen is open. Check other character details separately. A change mentioned only in chat may vanish. Leave the reason on the card or bring a short handoff.
+
+**Try another voice.** In six you wrote “Try ending Atang’s scenes with action. Xiaoman’s dialogue is exempt.” In eighteen Xiaoman says “I’m afraid. I’m afraid there’s nobody at your end anymore.” Ask AI to listen to the pause before suggesting a cut. Ask “Which edit of mine led you there? Can you find a counterexample?” Your taste can change. “There is no counter in the editing room” corrects a misplaced object in one scene.
+
+**Distinguish revision from continuation.** For revision, check the latest request, deferred wording and later edits. For new writing, also check where the last scene ended, what each character knows and what must stay hidden. Supply the reading order and ask which chapters remain unread.
+
+**After a major rewrite**, try “The conversation in twenty is imaginary now. Find earlier suggestions that depend on it. Leave the draft alone.” An intact quote may trigger no warning. Ask whether accepted wording still works, which candidates need another look and what remains uncertain.
+
+
+**Reading scope**　In 0.8.3 even a single-file query reads project discussions first and can check files cited by suggestions. A project query can return multiple manuscripts in full. To share only a passage, provide the excerpt and relevant comments directly. Ask for a chat reply without running a thread query.
 
 
 ## Find a discussion
