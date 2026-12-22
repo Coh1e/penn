@@ -4,7 +4,7 @@
 
 Start with a sentence you are unsure about. You can finish a review by keeping every word.
 
-[Install](#install) · [Comment](#comment) · [Preview](#preview) · [Find a discussion](#find-a-discussion) · [Time Machine](#time-machine)
+[Install](#install) · [Update](#update-penn) · [Comment](#comment) · [Preview](#preview) · [Novel](#read-a-novel-together) · [Voice](#help-the-assistant-learn-your-voice) · [Find a discussion](#find-a-discussion) · [Time Machine](#time-machine)
 
 ## Install
 
@@ -30,9 +30,18 @@ Your AI provider may receive the drafts and comments the assistant reads. Check 
 <details>
 <summary>Manual plugin installation</summary>
 
-For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/download/v0.8.1/penn-obsidian-0.8.1.zip). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/tag/v0.8.1) to reply. Use the migration procedure above for existing Hole data.
+For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/download/v0.8.2/penn-obsidian-0.8.2.zip). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/tag/v0.8.2) to reply. Use the migration procedure above for existing Hole data.
 
 </details>
+
+## Update Penn
+
+Find the current version on the [latest release page](https://github.com/Coh1e/penn/releases/latest). For AI collaboration, download the full `penn-<version>.zip`. Extract it separately. Keep the previous bundle until verification succeeds. Avoid mixing files from different versions.
+
+- **New guidance only.** Plugin logic and collaboration scripts match between 0.8.0 and 0.8.2. You can keep the installed 0.8.0 plugin and point your assistant to both skill folders in the full 0.8.2 bundle. The installed version stays at 0.8.0. Check release notes for other combinations.
+- **Update the installed plugin.** Back up the vault first. Ask the assistant to inspect the same vault using the new bundle and explain planned replacements. Save drafts, close the vault, pause other writers and approve the plan before applying and verifying. Keep backups. Compare record counts, digests and snapshot counts. Reopen, check the version and project folder, and find a familiar comment. If history existed, the author should check an old revision.
+- **Different versions.** Distinguish the latest online release, the extracted bundle and the installed plugin. Within the bundle, `VERSION` must match `penn-setup/assets/penn/manifest.json`. Replace an inconsistent bundle. An older installed plugin may simply be awaiting an update. Use the selected bundle’s commands and check compatibility explicitly.
+
 
 ## Match the folders first
 
@@ -86,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.8.1. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.8.2. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -98,6 +107,25 @@ In a new chat, replace these paths with yours. You can switch assistants without
 | Let’s stop here | Collapse the thread and decide later. |
 
 
+## Read a novel together
+
+Name the sticking point, the sources the assistant may read and whether you want advice or wording. Point back to existing discussions for background. Adapt this example.
+
+> Read Crossing in chapter order. Today check only “How many days has Dad been back?” in chapter two. You may consult the phone call in chapter one, Chen Yuan’s character note and the timeline. Skip discarded drafts. Tell me what Chen can know here and show your evidence. Leave gaps in the plot open.
+
+Suppose Father returned on Monday. Mother waited until Chen left to continue a phone call. She plans to tell him on Wednesday. On Tuesday Chen sees old shoes by the door. You know whose shoes they are. The reader may have guessed. What about Chen?
+
+Keep “how many days” if Chen is bluffing. For mere suspicion, reply on the card, “Try ‘Is Dad back?’ including the question mark.” Ask AI to continue. If Mother answers “Two days,” read the exchange again. Select her line separately if it needs discussion.
+
+## Help the assistant learn your voice
+
+Leave the reason near the choice. “Stop when Mother catches my hand here. Let the reader decide” gives a future reader more context than “I like restraint.” Ask for a similar passage and a counterexample. Check whether the assistant has confused a character’s speech with your own habits.
+
+> I tried 窗边 in the chopsticks scene because I wanted an empty seat. 靠窗 works when someone chooses a table. This choice applies to one sentence.
+
+In a new session, identify the thread the assistant may revisit. For a continuing convention, specify its scope. “In Crossing, Chen says Dad and the narrator says Father. Check flashbacks separately.” Revise it whenever needed. Accepting an edit does not automatically teach a lasting preference.
+
+
 ## Find a discussion
 
 - **AI finds no comments.** Ask it to retry the same file with `--all`. The pending list can omit questions waiting for you, completed answers and existing suggestions. If still empty, check that you saved the comment and compare the folder and relative path.
@@ -107,6 +135,10 @@ In a new chat, replace these paths with yours. You can switch assistants without
 - **Changed reference** — Expand **参考原文** (Source text), check the updated character or setting and request another review.
 
 ![An orange warning and the reattach control](images/lost.png)
+
+**Still waiting after reattaching?** Reattachment updates the location only. If the last message was an AI question, add a reply on the same card, such as “Reattached to 他. Please continue.” Then ask the assistant to process it. If your own request is already last, ask for a fresh read without duplicating it.
+
+**Both paths look correct?** Compare one file. Give the assistant the plugin folder and the vault-relative file path. With `Fiction/Crossing` and `Fiction/Crossing/Chapters/Two.md`, pass only `Chapters/Two.md` as the file argument. Check that both sides refer to the same vault or copy. A missing file can raise an error. A valid path with an empty list can still point to the wrong discussion store. Check the original card and setting before adding another comment.
 
 ## Time Machine
 
