@@ -452,7 +452,7 @@ async function main() {
             await work.respond({id:h.id,parent,version:digest(replace(old)),kind:'candidate',body,
               decisions:[{thread:h.id,message:parent,through:parent,reason:'称呼要求'}]});
             await refresh(win,await readThreads(work));
-            if(old==='父亲') await win.locator(card+' .penn-warning').filter({hasText:'正文待修'}).waitFor();
+            if(old==='父亲') await win.locator(card+' .penn-warning').filter({hasText:/已失效|待核验|待修改/}).waitFor();
             await preview(win,body);
             if(old==='父亲') assert.equal(await button(win,'accept').textContent(),'采纳新版');
             await button(win,'accept').click();
@@ -462,7 +462,7 @@ async function main() {
               const accepted=await work.get(h.id);
               await work.annotate(await revision(),'audit',h.id,accepted.adopted.candidate,'invalid','称呼太远');
               await refresh(win,await readThreads(work));
-              await win.locator(card+' .penn-warning').filter({hasText:'正文待修'}).waitFor();
+              await win.locator(card+' .penn-warning').filter({hasText:/已失效|待核验|待修改/}).waitFor();
             } else {
               await refresh(win,await readThreads(work));
               await win.locator(card+' .penn-warning').filter({hasText:'已替换，待核验'}).waitFor();
@@ -471,7 +471,7 @@ async function main() {
               await work.annotate(await revision(),'resolve',h.id,accepted.messages.at(-3).id,
                 digest(replace(body)),'对照现稿，爸爸比父亲亲近','replacement');
               await refresh(win,await readThreads(work));
-              await win.locator(card+' .penn-warning').filter({hasText:'正文待修'}).waitFor({state:'hidden'});
+              await win.locator(card+' .penn-warning').filter({hasText:/已失效|待核验|待修改/}).waitFor({state:'hidden'});
               const evidenceFile=path.join(vault,'年表.md');
               fs.writeFileSync(evidenceFile,'晚班');
               await work.annotate(await revision(),'materials',h.id,accepted.adopted.candidate,

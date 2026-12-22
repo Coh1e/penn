@@ -28,9 +28,9 @@ function renderMessage(list, entry, model) {
   const state=model.thread.reviews?.[entry.id];
   const links=state?.links??entry.decisions;
   for(const issue of model.thread.repairs??[]) if(issue.candidate===entry.id)
-    row.createDiv({cls:'penn-warning',text:'正文待修 · '+
+    row.createDiv({cls:'penn-warning',text:({pending:'待核验',invalid:'已失效',revise:'待修改'}[issue.reviewStatus]??'正文待修')+' · '+
       ({verify:'已替换，待核验','check-location':'请核对位置',proposed:'已有候选',open:'未修复'}[issue.status])+
-      ' · '+issue.reason+(issue.previousResolution?
+      ' · '+issue.reason+(issue.assessment?' · '+issue.assessment:'')+(issue.previousResolution?
         ' · 上次核验：'+issue.previousResolution.reason+' · 本次：'+issue.reopenedBecause:'')});
   for(const warning of state?.materialWarnings??[])
     row.createDiv({cls:'penn-warning',text:warning.path+' · '+warning.reason});

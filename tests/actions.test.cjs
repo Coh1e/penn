@@ -245,10 +245,16 @@ for(const mode of ['keep','decision','removed']) test('关闭必须有证据 · 
       save('audit','valid','符合新决定');
       assert.equal(q().acceptedIssues.length,1);
     }
-    save('resolve',position.version,'作者确认',mode,h.id,latest);
+    save('resolve',position.version,'作者确认',mode,h.id,latest,
+      ...(mode==='decision'?['--decision',id,h.id,latest]:[]));
   }
   assert.equal(q().acceptedIssues.length,0);
   assert.equal((await reopen()).actions.at(-1).mode,mode);
+  if(mode==='decision') {
+    assert.equal(q().verifiedRepairs[0].evidence.decisions[0].message,h.messages.at(-1).id);
+    await work.reply({id:h.id,parent:h.messages.at(-1).id,body:'还是保留父亲'});
+    assert.match(q().acceptedIssues[0].reopenedBecause,/作者决定/);
+  }
 });
 
 test('背光：两项独立问题、参考改写、已修重开、修订引文及丢失文件',async t=>{
@@ -337,4 +343,115 @@ test('空座：改名后批注、跨章候选和进度一起续接，重复执�
   assert.equal(run('reading',other).last.dependencies[0].path,next);
   assert.equal(run('reading',next).last.origin.from,name);
   assert.equal(run('impacts','--file',next).results[0].materialWarnings.length,0);
+});
+
+test('旧阅读进度不阻止迁移，连续改名和旧名复用保持身份独立',async t=>{
+  const {work,run,filename,text,from,to,candidate}=await setup(t);
+  const local=f=>path.join(path.dirname(filename),f);
+  const read=f=>run('reading',f);
+  const original=read(name);
+  run('mark-read',name,original.cursor,'partial','1','旧稿');
+  const h=await candidate('靠窗');
+  const draft=text.slice(0,from)+'靠窗'+text.slice(to);
+  await fs.writeFile(filename,draft);
+  await work.record(h,{kind:'accept',candidate:h.messages.at(-1).id,body:'靠窗',original:'父亲',insert:'靠窗',
+    before:positionOf(text,from,to),position:positionOf(draft,from,from+2)});
+  const move=async(a,b)=>{
+    await fs.rename(local(a),local(b));
+    assert.ok(run('briefing').warnings.length);
+    run('move-file',a,b,read(b).version,'已确认');
+    assert.equal(read(b).documentId,original.documentId);
+    assert.equal(read(b).status,'changed');
+  };
+  await move(name,'入座.md');await move('入座.md','候车.md');
+  const brief=run('briefing');
+  assert.ok(brief.missingReadings.every(m=>m.continued[0]==='候车.md'));
+  assert.equal(brief.files[0].reading.moves.length,2);
+  await fs.writeFile(filename,'新插章');
+  assert.equal(read(name).status,'unread');
+  assert.notEqual(read(name).documentId,original.documentId);
+  run('mark-read',name,read(name).cursor,'checked','1','新卷');
+  assert.equal(read('候车.md').last.reason,'旧稿');
+});
+
+test('同章逐项追踪，空 settle 不移除依赖，换版本再查',async t=>{
+  const {run,filename}=await setup(t);
+  const d='年表.md',src=path.join(path.dirname(filename),d);
+  const read=f=>run('reading',f);
+  const mark=(...args)=>run('mark-read',name,read(name).cursor,'checked','1','重读',...args);
+  await fs.writeFile(src,'十五 纸票');
+  const v=read(d).version;
+  mark('--condition',d,v,'日期','--condition',d,v,'票种');
+  await fs.writeFile(src,'十六 纸票');
+  mark('--settle');
+  const pending=()=>run('briefing').outstanding;
+  assert.equal(pending().length,2);
+  const ticket=pending().find(x=>x.condition==='票种');
+  run('impact',name,ticket.cursor,ticket.key,'verified','纸票不变');
+  assert.deepEqual(pending().map(c=>c.condition),['日期']);
+  const verified=run('briefing').files.find(f=>f.path===name).reading;
+  assert.equal(verified.verifiedChanges[0].key,ticket.key);
+  run('impact',name,verified.cursor,ticket.key,'pending','发现可能的反例');
+  assert.equal(pending().length,2);
+  run('impact',name,read(name).cursor,ticket.key,'verified','已排除反例');
+  const date=pending()[0];
+  run('impact',name,date.cursor,date.key,'revise','改日期');
+  assert.equal(pending()[0].status,'revise');
+  const fresh=read(d).version;
+  mark('--condition',d,fresh,'日期','--condition',d,fresh,'票种','--settle');
+  assert.equal(pending()[0].status,'revise');
+  await fs.writeFile(src,'十七 纸票');
+  assert.ok(pending().length>=2);
+  mark('--drop-dependency',d,'已删除车站段落');
+  assert.equal(pending().length,0);
+});
+
+test('空座：单项绑定保留票种修复，日期重开单独核验',async t=>{
+  const {work,text,from,to,filename,reopen,candidate,run}=await setup(t);
+  const doc='年表.md',file=path.join(path.dirname(filename),doc);
+  const before=positionOf(text,from,to),draft=s=>text.slice(0,from)+s+text.slice(to);
+  const pos=s=>positionOf(draft(s),from,from+s.length);
+  await fs.writeFile(file,'十五晚班 纸票');
+  let h=await candidate('钟响');
+  const q=()=>run('impacts','--all'),save=(cmd,id,...args)=>run(cmd,q().revision,h.id,id,...args);
+  const old=h.messages.at(-1).id;
+  save('links',old,'none','原稿无外部决定');
+  await fs.writeFile(filename,draft('钟响'));
+  await work.record(await reopen(),{kind:'accept',candidate:old,body:'钟响',original:'父亲',insert:'钟响',before,position:pos('钟响')});
+  save('audit',old,'invalid','日期不对');
+  save('audit',old,'invalid','没有钟');
+  assert.equal(q().acceptedIssues.length,2);
+  h=await work.reply({id:h.id,parent:old,body:'留等待'});
+  h=await work.respond({id:h.id,parent:h.messages.at(-1).id,version:pos('钟响').version,
+    kind:'candidate',body:'等钟',basis:[{path:doc,quote:'十五晚班'},{path:doc,quote:'纸票'}]});
+  const id=h.messages.at(-1).id;
+  await fs.writeFile(filename,draft('等钟'));
+  await work.record(h,{kind:'accept',candidate:id,body:'等钟',insert:'等钟',original:'钟响',before:pos('钟响'),position:pos('等钟')});
+  save('audit',id,'valid','核实');
+  const resolve=()=>{for(const issue of q().acceptedIssues)save('resolve',issue.openedBy,pos('等钟').version,'解决'+issue.reason,'replacement')};
+  await assert.rejects(work.annotate(q().revision,'resolve',h.id,old,pos('等钟').version,'误关','replacement'),/openedBy/);
+  resolve();
+  assert.equal(q().acceptedIssues.length,0);
+  save('audit',id,'valid','另一会话核实同一依据');
+  assert.equal(q().acceptedIssues.length,0);
+  const version=run('reading',doc).version;
+
+  const [date,ticket]=q().verifiedRepairs;
+  for(const [item,quote] of [[date,'十五晚班'],[ticket,'纸票']])
+    save('bind',item.openedBy,pos('等钟').version,'独立依据','--material',id,doc,quote);
+  await fs.writeFile(file,'十六晚班 纸票');
+  const v=run('reading',doc).version;
+  assert.equal(q().acceptedIssues.length,2);
+  save('context',id,doc,version,v,'纸票','unrelated','日期变化不影响票种',ticket.openedBy);
+  assert.equal(q().acceptedIssues.length,1);
+  save('materials',id,'年表更新',doc,v,'十六晚班',doc,v,'纸票');
+  const info=run('briefing');
+  assert.equal(info.verifiedRepairs[0].openedBy,ticket.openedBy);
+  assert.equal(info.acceptedIssues.length,1);
+  const item=info.acceptedIssues[0];
+  assert.equal(item.reviewStatus,'pending');
+  save('repair-check',date.openedBy,item.signature,'revise','日期冲突');
+  assert.equal(q().acceptedIssues[0].reviewStatus,'revise');
+  save('context',id,doc,version,v,'纸票','recheck','撤回',ticket.openedBy);
+  assert.equal(q().acceptedIssues.length,2);
 });

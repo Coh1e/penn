@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.14.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.15.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -211,6 +211,41 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 
 **Renaming.** Ask for missing paths and files with identical content. Confirm a move or rename before continuing a reading record. Check copies, splits, merges and rewrites separately. Comments and citation paths need separate attention.
 
+## Resume Empty Seat in another session (0.15.0)
+
+Authors can rename a file, even just after accepting a revision. Confirm its destination before the next review. Wait for migration before reusing the old name. Ask the author and read each text again if evidence is insufficient, the text changed during the move, chapters split or merged, copies exist, or the target has independent records. Never guess identity or restore a vault for the author.
+
+### Report what you found
+
+From penn-review run `node scripts/review.cjs briefing Work` with permission to read the entire work, sources and discussions. For read-only work, query and report only. For access to one chapter only, request excerpts. The writes below require separate permission. Replace placeholders with current values. Refresh revision, cursor, key and signature after each write.
+
+1. Check warnings, missingThreads and missingReadings. continued identifies a successor. Check documentId, moves and reusedPath in files for multiple renames and reused names. End writes, back up the vault including hidden folders and close it. Use move-file below. With history permission use timeline --follow to check snapshots. If the last accepted position matches but the reading note is older, migrate and read again. For requiresReread, changed or recheck, verify the text before using old interpretations. Read unread chapters from the start.
+2. Check pending in discussions, author messages in inbox and gaps in checks. Use trace for decision sources and exceptions. Follow priorities and read the context with reading --text. Check candidates and unlinked. impacts --file filters candidate sources. Check downstream chapters separately. briefing omits full manuscripts and vault snapshots.
+3. Compare outstanding, acceptedIssues and verifiedRepairs. Report changed interpretations, retained lines, edits needed and missing evidence. Lists cover recorded links only. Search for names, objects, dates and consequences in chapters without comments. State what you did not read.
+
+### Two checks in chapter 19
+
+```sh
+node scripts/review.cjs mark-read Work 19.md cursor checked 42 "Check ticket scene" --condition Dates.md version date --condition Dates.md version ticket
+node scripts/review.cjs impact Work 19.md cursor key verified "The station name changed. The paper ticket still works."
+```
+
+Register each condition before the source changes. After a change, select its chapter and key in outstanding. Use pending for missing evidence, revise for a required edit and verified after checking the passage and consequences. See reading.verifiedChanges in files. If you find contrary evidence, use that key and the latest cursor to return the item to pending. This does not close a repair. Check new versions again. Ordinary reading, empty --settle and partial source lists retain other dependencies. After checking a whole chapter, list all direct sources and conditions with --settle. Check explicit open findings individually. Only when the link ends, use mark-read with `--drop-dependency Dates.md "Ticket scene removed"`. This removes all direct conditions for that path. Read reasons with reading --text.
+
+### Why keep the paper ticket when the date changes?
+
+Record separate invalid audits for date and ticket. After acceptance read the actual text and audit valid. Close each issue by openedBy. Use the first command for a new repair or the second to add evidence to an already verified repair.
+
+```sh
+node scripts/review.cjs resolve Work revision thread dateIssue textVersion "Departure checked" replacement --material candidate Dates.md "Evening of the 16th" --decision candidate sourceThread authorMessage
+node scripts/review.cjs bind Work revision thread ticketIssue textVersion "Ticket type only" --material candidate Dates.md "paper ticket"
+node scripts/review.cjs repair-check Work revision thread dateIssue signature revise "The narrator knows of the delay but checks tickets a day early"
+```
+
+Repeat --material and --decision for all cited passages and author decisions relevant to the issue. Use the original or current replacement candidate ID. Without explicit scope Penn checks the whole candidate. The selection and acceptance must still match. Read evidence, history, previousResolution, reopenedBecause and currentText. For intact quotes check negation, time and speaker. Limit context to openedBy as shown below. For changed quotes update the complete source list with materials, check decisions and actual text, and specify the issue evidence again at resolution. Keep contrary evidence.
+
+In reviewStatus, pending needs investigation, invalid confirms a failed fix, and revise calls for an edit. Record these judgments and reasons with repair-check. Only a supported repair can be verified. Run briefing again and confirm sibling results. If a character lies about the date, establish what they knew, who heard them and how the next chapter exposes the lie. A useful handoff might read “Keep the ticket check. The timetable now says the 16th, but he says the 15th. I have not found when he learned of the delay. Keep his line for now and check the message in chapter 18.”
+
 ### How to resume after a rename in Empty Seat (0.14.0)
 
 Confirm access to the work and its discussions. Run these commands from penn-review. Get separate permission to write. Skip writes in a read-only review. Replace placeholders with query results.
@@ -230,7 +265,7 @@ With vault history permission run `node scripts/review.cjs timeline Vault newVau
 
 Chapter 17 moves departure to the 16th. A character in 18 may lie about the 15th. Compare the chronology, narrator observations and character knowledge with the action in 19. Record the old reading, new evidence, exceptions and next passage to check. Ask about conflicts with author decisions. Preserve deliberate lies.
 
-Use --depends for direct sources in each chapter. New records retain indirect versions. Check dependencyChanges in inventory --reading. Ordinary mark-read keeps earlier impacts. After checking each chapter, list all remaining direct sources with --settle. Without sources this clears that chapter's dependencies. Check inventory and impacts --all again. Clearing 18 cannot clear 19. For missing legacy dependencies or unrecorded clues, search for names, dates, objects and consequences. Record each link.
+Use --depends for direct sources in each chapter. New records retain indirect versions. Check dependencyChanges in inventory --reading. Ordinary mark-read keeps earlier impacts. After checking each chapter, list all remaining direct sources with --settle. With no sources 0.14.0 clears dependencies. Version 0.15.0 retains them. Check inventory and impacts --all again. Clearing 18 cannot clear 19. For missing legacy dependencies or unrecorded clues, search for names, dates, objects and consequences. Record each link.
 
 ```sh
 node scripts/review.cjs mark-read Work 19.md cursor checked 42 "Ticket verified. Character still believes old date." --depends Seat.md version --settle

@@ -345,6 +345,11 @@ function applyAction(thread,a) {
       check(a.status!=='done' || !['unclear','proposal'].includes(a.category),'未定问题请保留待确认');
       value(a.reason);
       break;
+    case 'repair-check':
+      check(uuid.test(a.issue) && ['pending','invalid','revise'].includes(a.status) &&
+        rev.test(a.signature),'复核状态无效');
+      value(a.reason);
+      break;
     case 'resolve':
       check(candidate && rev.test(a.version),'待修记录无效');
       value(a.reason);
@@ -524,7 +529,13 @@ function inspectCandidate(t,m,sources,materialWarnings=[]) {
 
 // Replay the text lifecycle separately from review freshness. A detached
 // selection cannot prove that a person has fixed the passage.
-function openRepairs(t,text,sources) {
+function decisionFingerprint(d) {
+  // Paths are display locations. Message IDs and the decision graph carry meaning.
+  return digest(JSON.stringify([d.thread,d.message,d.quote,d.change,d.upstream],
+    (k,v)=>k==='path'?undefined:v));
+}
+
+function openRepairs(t,text,sources,documents) {
   const actions=t.actions??[],bad=[],proofs=new Map(),lineage=[],issues=[];
   let detached=false;
   for(const a of actions) {
@@ -564,20 +575,56 @@ function openRepairs(t,text,sources) {
     const state=scoped(original.candidate), replacement=active?.candidate===original.candidate?state:scoped(active?.candidate);
     const signature=digest(JSON.stringify([state.evidence,replacement?.evidence,
       active?.candidate,active?.id,actual]));
-    if(proof && range && proof.signature===signature &&
-      (!proof.author || sources.get(proof.author.thread)?.messages.find(m=>m.id===proof.author.message)?.body===proof.author.quote) &&
-      (!proof.audit || (replacement?.audit?.status==='valid' &&
-        replacement.audit.token===actions.find(a=>a.id===proof.audit)?.token))) continue;
+    const authorOK=!proof?.author || sources.get(proof.author.thread)?.messages.find(m=>m.id===proof.author.message)?.body===proof.author.quote;
+    const independent=!!proof?.scoped;
+    const selectedWarnings=[];
+    let decisionsOK=true;
+    if(independent) {
+      for(const ref of proof.basis) {
+        const doc=documents.get(ref.path);
+        const linked=t.reviews[ref.candidate]?.materials.some(b=>b.path===ref.path && b.quote===ref.quote);
+        const intact=!!doc?.text.includes(ref.quote);
+        const context=actions.findLast(a=>a.kind==='context' && (!a.issue || a.issue===failure.id) &&
+          a.candidate===ref.candidate && a.file===ref.path && a.version===ref.version &&
+          a.current===doc?.version && a.quote===ref.quote);
+        if(!linked || !intact || (doc.version!==ref.version && context?.mode!=='unrelated'))
+          selectedWarnings.push({...ref,currentVersion:doc?.version??null,intact,
+            reason:!linked?'该项引文已解绑':!intact?'引文缺失或改变':'请核对该项引文的语境'});
+      }
+      decisionsOK=proof.decisionRefs.every(ref=>{
+        const live=t.reviews[ref.candidate]?.links.find(l=>l.thread===ref.thread && l.message===ref.message);
+        return live && decisionFingerprint(live)===ref.fingerprint;
+      });
+    }
+    const ok=proof && range && authorOK && (independent?
+      proof.acceptance===(active?.id??null) && actual===proof.after && decisionsOK && !selectedWarnings.length :
+      proof.signature===signature && (!proof.audit || (replacement?.audit?.status==='valid' &&
+        replacement.audit.token===actions.find(a=>a.id===proof.audit)?.token)));
+    const evidence=independent?{materials:proof.basis,decisions:proof.decisionRefs}:undefined;
+    const history=actions.filter(a=>a.issue===failure.id && ['resolve','repair-check'].includes(a.kind))
+      .map(a=>({at:a.at,id:a.id,status:a.status??'verified',reason:a.reason,text:a.after}));
+    if(ok) {
+      (t.verifiedRepairs??=[]).push({thread:t.id,path:t.path,candidate:original.candidate,openedBy:failure.id,
+        currentCandidate:active?.candidate,currentText:actual,reason:failure.reason,proof:proof.id,
+        resolution:proof.reason,reviewStatus:'verified',evidence,history});
+      continue;
+    }
+    const review=actions.findLast(a=>a.kind==='repair-check' && a.issue===failure.id);
+    const assessment=review?.signature===signature && actions.indexOf(review)>actions.indexOf(proof)?review:undefined;
     const replaced=detached || active?.id!==original.id;
     const proposed=t.messages.some(m=>m.kind==='candidate' && m.basis[0].quote===original.insert &&
       m.id!==original.candidate);
     issues.push({path:t.path,thread:t.id,candidate:original.candidate,acceptedText:original.insert,
-      materialWarnings:[...state.materialWarnings,...(state===replacement?[]:replacement?.materialWarnings??[])],
+      history,evidence,reviewStatus:assessment?.status??(proof || replaced || !range?'pending':'invalid'),
+      assessment:assessment?.reason,
+      materialWarnings:independent?selectedWarnings:[...state.materialWarnings,...(state===replacement?[]:replacement?.materialWarnings??[])],
       reason:failure.reason,openedBy:failure.id,needsReview:state.needsReview,signature,
       currentText:actual,currentCandidate:active?.candidate,previousProof:proof?.id,
       previousResolution:proof && {reason:proof.reason,text:proof.after,at:proof.at},
       reopenedBecause:proof && (!range?'无法定位':actual!==proof.after?'现稿选区变化':
         active?.candidate!==proof.currentCandidate?'采纳版本变化':
+        !decisionsOK?'本项作者决定发生变化':
+        independent && selectedWarnings.length?'本项文稿依据待核对':
         state.materialWarnings.length || replacement?.materialWarnings.length?'文稿依据待核对':'决定、复核或采纳证据变化'),
       status:!range?'check-location':replaced?'verify':proposed?'proposed':'open'});
   }
@@ -588,11 +635,18 @@ function openWork(root) {
   check(path.isAbsolute(root),'需要绝对作品路径');
   root = path.resolve(root);
   const base = ['.penn','threads'];
-  async function source(file) {
+  async function sourcePath(file) {
     const parts = note(file).split('/');
     const name = parts.pop();
     const dir = await directory(root,parts);
-    return normalize(await readText(path.join(dir,name)));
+    return path.join(dir,name);
+  }
+  async function checkSource(file) {
+    const stat=await fs.lstat(await sourcePath(file));
+    check(stat.isFile() && !stat.isSymbolicLink(),'只读取普通文件');
+  }
+  async function source(file) {
+    return normalize(await readText(await sourcePath(file)));
   }
   async function create({path:file,text,from,to,body}) {
     note(file);
@@ -699,7 +753,7 @@ function openWork(root) {
       if(t.actions?.some(a=>a.kind==='audit' && a.status==='invalid')) {
         let text;
         try {text=await source(t.path);} catch(e) {t.locationWarning=t.path+' · '+e.message;}
-        t.repairs=openRepairs(t,text,sources);
+        t.repairs=openRepairs(t,text,sources,documents);
         if(t.repairs.length)t.repair=t.repairs[0];
       }
     }
@@ -770,6 +824,27 @@ function openWork(root) {
   }
   // Reading notes need no synthetic thread. Append per file and reject a
   // stale cursor even when two editors read the same document version.
+  // 0.14 wrote the origin on the destination only. Recover that boundary
+  // once per query so reusing a legacy name cannot inherit its old notes.
+  let legacyMoves;
+  async function legacyIndex() {
+    if(legacyMoves)return legacyMoves;
+    const index=new Map(),dir=await directory(root,['.penn','reading']);
+    for(const key of await fs.readdir(dir)) {
+      if(!rev.test(key))continue;
+      const folder=await directory(root,['.penn','reading',key]);
+      let first;
+      try {first=JSON.parse(await readText(path.join(folder,'start.json')));}
+      catch(e) {if(e.code==='ENOENT')continue;throw e;}
+      if(first.documentId || !first.origin)continue;
+      const {from,previous,history}=first.origin;
+      check(first.file!==from && digest(note(first.file))===key && history?.at(-1)?.id===previous &&
+        history.at(-1).file===from,'旧版迁移记录不完整');
+      index.set(previous,{to:first.file,documentId:identity(from,history),version:first.version});
+    }
+    legacyMoves=index;
+    return index;
+  }
   async function readingLog(file) {
     note(file);
     const key=digest(file), history=[],seen=new Set();
@@ -787,15 +862,38 @@ function openWork(root) {
       history.push(entry);
       parent=entry.id;
     }
-    return history;
+    // Path slots are append-only. A departure closes one incarnation of this name.
+    const legacy=history.length && !history[0].documentId && !history[0].departed?await legacyIndex():null;
+    const split=history.findLastIndex(e=>e.departed || legacy?.has(e.id));
+    const active=history.slice(split+1);
+    active.tail=parent;
+    active.departed=history[split]?.departed??legacy?.get(history[split]?.id);
+    return active;
   }
+  function lineage(history) {
+    const moves=[],seen=new Set();
+    let first=history[0];
+    while(first?.origin && !seen.has(first.id)) {
+      seen.add(first.id);
+      const {from,previous,reason,history:prior}=first.origin;
+      moves.push({from,to:first.file,previous,reason});
+      first=prior?.[0];
+    }
+    return {moves,first};
+  }
+  const identity=(file,history)=>{
+    const {first}=lineage(history);
+    return history[0]?.documentId??first?.documentId??digest(JSON.stringify([first?.file??file,first?.parent??history.tail]));
+  };
   async function reading(file,includeText=false) {
     const run=await generation(root),text=await source(file),version=digest(text);
     const history=await readingLog(file),last=history.at(-1);
     check(run===await generation(root),'恢复后请重新 reading');
     const status=!last?'unread':last.generation!==run?'recheck':last.version!==version?'changed':last.stage;
     const rows=text.split('\n');
-    const result={file,status,version,generation:run,cursor:digest(JSON.stringify([file,run,last?.id??'start',version])),
+    const result={file,status,version,generation:run,documentId:identity(file,history),
+      moves:lineage(history).moves,reusedPath:history.departed,tail:history.tail,
+      cursor:digest(JSON.stringify([file,run,history.tail,version])),
       historyOrigin:history[0]?.origin?.previous,last,lines:rows.length,...(includeText?{text,history}:{})};
     if(last && last.version!==version) {
       if(includeText && typeof last.snapshot==='string') {
@@ -830,25 +928,54 @@ function openWork(root) {
     const {file,version,generation:run}=state;
     check((await reading(file)).cursor===state.cursor,'文稿或阅读进度已变，请重新 reading');
     const dir=await directory(root,['.penn','reading',digest(file)],true);
-    const entry={...fields,file,parent:state.last?.id??'start',id:randomUUID(),generation:run,version,
+    const entry={documentId:state.documentId,...fields,file,parent:state.tail,id:randomUUID(),generation:run,
+      version:fields.version??version,
       at:new Date().toISOString()};
     await publish(dir,entry.parent+'.json',entry);
     return entry;
   }
-  async function markRead(file,cursor,stage,line,reason,dependencies=[],snapshot=false,settle=false) {
+  async function saveImpact(file,cursor,item,status,reason) {
+    const state=await reading(file,true),last=state.last;
+    check(state.cursor===cursor && last && last.generation===state.generation && last.version===state.version,
+      '请先续读本章或重新查询影响');
+    check(['pending','verified','revise'].includes(status),'影响状态无效');
+    if(status==='verified')check(item.current && digest(await source(item.path))===item.current,'依据缺失或已变化');
+    const checks=(last.checks??[]).filter(c=>c.key!==item.key &&
+      !(c.path===item.path && c.from===item.from && c.condition===item.condition && c.version===item.version && c.candidate===item.candidate));
+    checks.push({...item,status,reason:value(reason),at:new Date().toISOString()});
+    const inherited=[...last.inherited??[]];
+    if(status!=='verified' && item.from!==file && !inherited.some(d=>d.path===item.path &&
+      d.version===item.version && d.via===item.from && d.condition===item.condition))
+      inherited.push({path:item.path,via:item.from,version:item.version,condition:item.condition,candidate:item.candidate});
+    return saveReading(state,{...last,checks,inherited});
+  }
+  async function markRead(file,cursor,stage,line,reason,dependencies=[],snapshot=false,settle=false,drops=[]) {
     const state=await reading(file,true);
     check(state.cursor===cursor,'文稿或阅读进度已变，请重新 reading');
     check(['skim','partial','close','checked'].includes(stage) && Number.isInteger(line) &&
       line>=1 && line<=state.lines,'请核对阅读阶段和行号');
     const prior=state.last?.dependencies??[];
-    const continuing=!dependencies.length && !settle;
-    if(continuing)dependencies=prior;
-    const inherited=new Map();
-    const retain=d=>{if(d.path!==file)inherited.set(JSON.stringify([d.path,d.version]),d);};
-    if(!settle) for(const d of [...prior,...state.last?.inherited??[]])retain(d);
-    if(!continuing)for(const d of dependencies) {
-      check(d.path!==file && digest(await source(d.path))===d.version,'阅读依据已变或引用自身');
+    const key=d=>JSON.stringify([d.path,d.condition]);
+    const retained=new Map(prior.map(d=>[key(d),d]));
+    for(const drop of drops) {
+      note(drop.path);value(drop.reason);
+      check(prior.some(d=>d.path===drop.path) && !dependencies.some(d=>d.path===drop.path),'删除依据须指定已有且不再引用的路径');
+      for(const [k,d] of retained)if(d.path===drop.path)retained.delete(k);
     }
+    const supplied=new Set();
+    for(const d of dependencies) {
+      if(d.condition!==undefined)value(d.condition);
+      check(!supplied.has(key(d)) && d.path!==file && digest(await source(d.path))===d.version,'阅读依据已变或引用自身');
+      supplied.add(key(d));retained.set(key(d),d);
+    }
+    // A partial update is never permission to discard another edge or its history.
+    settle=settle && supplied.size>0 && supplied.size===retained.size;
+    dependencies=[...retained.values()];
+    const inherited=new Map();
+    const pin=d=>JSON.stringify([key(d),d.version,d.via]);
+    const retain=d=>{if(d.path!==file)inherited.set(pin(d),d);};
+    if(!settle) for(const d of [...prior,...state.last?.inherited??[]])
+      if(!drops.some(x=>x.path===(d.via??d.path)))retain(d);
     // Pin the upstream versions seen by this chapter, independently of later reads.
     const queue=dependencies.map(d=>d.path),seen=new Set([file]);
     const accepted=new Map();
@@ -874,11 +1001,15 @@ function openWork(root) {
         queue.push(d.path);
       }
     }
-    for(const d of dependencies)inherited.delete(JSON.stringify([d.path,d.version]));
+    for(const d of dependencies)inherited.delete(pin(d));
+    // Explicit pending findings survive even a chapter-wide refresh.
+    for(const c of state.last?.checks??[])if(c.status!=='verified' &&
+      !drops.some(d=>d.path===c.path || d.path===c.from))
+      retain({path:c.path,condition:c.condition,version:c.version,via:c.from===file?undefined:c.from,candidate:c.candidate});
     const rows=state.text.split('\n'),i=line-1;
     const anchor={hash:digest(rows[i]),excerpt:rows[i].slice(0,180),
       before:i?digest(rows[i-1]):null,after:i+1<rows.length?digest(rows[i+1]):null};
-    return saveReading(state,{stage,line,anchor,reason:value(reason),dependencies,inherited:[...inherited.values()],settle,snapshot:snapshot?state.text:undefined});
+    return saveReading(state,{stage,line,anchor,reason:value(reason),dependencies,inherited:[...inherited.values()],settle,drops,checks:state.last?.checks,snapshot:snapshot?state.text:undefined});
   }
   async function resumeReading(from,to,cursor,previous,reason) {
     const state=await reading(to);
@@ -888,7 +1019,7 @@ function openWork(root) {
       '旧记录、恢复批次或内容不符，请重新阅读');
     try {await source(from); throw Error('原路径仍存在，请区分副本和移动');}
     catch(e) {if(e.code!=='ENOENT')throw e;}
-    return saveReading(state,{stage:last.stage,line:last.line,anchor:last.anchor,reason:last.reason,
+    return saveReading(state,{documentId:identity(from,history),stage:last.stage,line:last.line,anchor:last.anchor,reason:last.reason,
       snapshot:last.snapshot,inherited:last.inherited,dependencies:last.dependencies,origin:{from,previous,reason:value(reason),history}});
   }
   async function moveFile(files,from,to,version,reason) {
@@ -899,36 +1030,51 @@ function openWork(root) {
     catch(e) {if(e.code!=='ENOENT')throw e;}
     const {threads,warnings}=await list();
     check(!warnings.length,'请先核对无法读取的讨论');
-    const last=(await readingLog(from)).at(-1);
+    const history=await readingLog(from),last=history.at(-1);
+    if(!last && history.departed) {
+      if(history.departed.to===to && history.departed.version===version &&
+        history.departed.documentId===state.documentId)
+        return {from,to,documentId:state.documentId,threads:[],readings:[],alreadyMoved:true};
+      check(!state.last,'旧路径已经迁移，请核对文稿身份');
+    }
+    const documentId=identity(from,history);
     const moved=t=>t.actions?.some(a=>a.kind==='relocate' && a.owner &&
       a.from===from && a.to===to && a.version===version);
     const owners=threads.filter(t=>t.path===from);
     check(!threads.some(t=>t.path===to && !moved(t)) &&
-      (!state.last || last && state.last.origin?.previous===last.id),'目标已有独立历史');
-    check(last ? last.version===version && last.generation===state.generation :
-      owners.some(t=>(t.position?.version??t.version)===version) || threads.some(moved),
+      (!state.last || state.last.origin?.from===from && state.last.origin?.previous===(last?.id??null)),'目标已有独立历史');
+    const confirmed=owners.some(t=>(t.position?.version??t.version)===version) || threads.some(moved);
+    check((!last || last.generation===state.generation) && (last?.version===version || confirmed),
       '旧记录与现稿不符，不可自动迁移');
     const reads=[];
     for(const file of files) {
       if(file!==to && digest(await source(file))===version)throw Error('多个同内容文件，请先确认副本');
       const entry=(await readingLog(file)).at(-1);
-      if(entry && [...entry.dependencies??[],...entry.inherited??[]].some(d=>d.path===from || d.via===from))
+      if(entry && [...entry.dependencies??[],...entry.inherited??[],...entry.checks??[]].some(d=>d.path===from || d.via===from || d.from===from))
         reads.push(entry);
     }
     const refs=r=>[...r.basis??[],...r.decisions??[]].some(b=>b.path===from) ||
       r.kind==='context' && r.file===from;
     const affected=threads.filter(t=>t.path===from || t.messages.some(refs) || t.actions?.some(refs));
     // Each append is exclusive and independently replayable. Retry the same move after interruption.
-    if(last && !state.last)await resumeReading(from,to,state.cursor,last.id,reason);
-    for(const t of affected)await record(t,{kind:'relocate',owner:t.path===from,from,to,version,reason,
+    if(!state.last)await saveReading(state,{
+      ...last,documentId,version:last?.version??version,stage:last?.stage??'unread',
+      checks:last?.checks?.map(c=>({...c,from:c.from===from?to:c.from})),
+      origin:{from,previous:last?.id??null,reason,history}});
+    check(digest(await source(to))===version,'迁移期间目标变化，请核对历史');
+    for(const t of affected)await record(t,{kind:'relocate',owner:t.path===from,from,to,version,reason,documentId,
       messages:t.messages.map(m=>m.id)});
     const translate=ds=>ds?.map(d=>({...d,path:d.path===from?to:d.path,via:d.via===from?to:d.via}));
     for(const entry of reads) {
       const dir=await directory(root,['.penn','reading',digest(entry.file)]);
       await publish(dir,entry.id+'.json',{...entry,parent:entry.id,id:randomUUID(),at:new Date().toISOString(),
+        checks:entry.checks?.map(c=>({...c,path:c.path===from?to:c.path,from:c.from===from?to:c.from})),
         dependencies:translate(entry.dependencies),inherited:translate(entry.inherited),migration:{from,to,reason}});
     }
-    return {from,to,threads:affected.map(t=>t.id),readings:reads.map(e=>e.file),continued:!!last};
+    const folder=await directory(root,['.penn','reading',digest(from)],true);
+    await publish(folder,history.tail+'.json',{file:from,id:randomUUID(),parent:history.tail,
+      at:new Date().toISOString(),generation:state.generation,departed:{to,documentId,version,reason}});
+    return {from,to,documentId,requiresReread:!last || last.version!==version,threads:affected.map(t=>t.id),readings:reads.map(e=>e.file),continued:!!last};
   }
   async function missingReadings(rows) {
     let dir;
@@ -941,9 +1087,15 @@ function openWork(root) {
       const {file}=JSON.parse(await readText(path.join(folder,'start.json')));
       check(digest(note(file))===key,'阅读路径不符');
       if(rows.some(r=>r.path===file))continue;
-      const last=(await readingLog(file)).at(-1);
+      const log=await readingLog(file),last=log.at(-1);
+      if(!last) {
+        const departed=log.departed;
+        if(departed)result.push({file,documentId:departed.documentId,matches:[],
+          continued:rows.filter(r=>r.reading?.documentId===departed.documentId).map(r=>r.path)});
+        continue;
+      }
       result.push({file,last:{id:last.id,line:last.line,stage:last.stage,reason:last.reason},matches:rows.filter(r=>r.reading?.version===last.version).map(r=>r.path),
-        continued:rows.filter(r=>r.reading?.historyOrigin===last.id).map(r=>r.path)});
+        continued:rows.filter(r=>r.reading?.moves.some(m=>m.previous===last.id)).map(r=>r.path)});
     }
     return result;
   }
@@ -955,7 +1107,9 @@ function openWork(root) {
     if(kind==='context') {
       const [file,version,current,quote,mode,reason,issue]=args;
       if(issue)check(t?.actions?.some(a=>a.id===issue && a.kind==='audit' && a.status==='invalid'),'问题标识无效');
-      check((args.length===6 || args.length===7 && issue) && t?.reviews?.[mid]?.materials.some(b=>b.path===file &&
+      const refs=t?.actions?.findLast(a=>a.kind==='resolve' && a.issue===issue)?.basis??[];
+      check((args.length===6 || args.length===7 && issue) &&
+        [...t?.reviews?.[mid]?.materials??[],...refs.filter(b=>b.candidate===mid)].some(b=>b.path===file &&
         b.version===version && b.quote===quote),'请指定候选的确切引文和原版本');
       const text=await source(file);
       check(version!==current && digest(text)===current && text.includes(quote),'语境已变或引文不在，请核对文稿');
@@ -988,13 +1142,49 @@ function openWork(root) {
       }
       return record(t,{kind,message:mid,status,category,reason,generation:await generation(root)});
     }
+    if(kind==='repair-check') {
+      const [signature,status,reason]=args;
+      const issue=t?.repairs?.find(i=>i.openedBy===mid);
+      check(args.length===3 && issue && issue.signature===signature,'待核验项已变，请重新 briefing');
+      return record(t,{kind,issue:mid,signature,status,reason});
+    }
+    function selectEvidence(proof,refs) {
+      if(!refs.length)return proof;
+      const basis=[],decisionRefs=[];
+      while(refs.length) {
+        check(refs.length>=4,'请提供完整的单项证据');
+        const [flag,candidate,a,b]=refs.splice(0,4);
+        const state=t.reviews[candidate];
+        check(state && [proof.candidate,proof.currentCandidate].includes(candidate),'依据不属于原稿或替代稿');
+        if(flag==='--material') {
+          const ref=state.materials.find(x=>x.path===a && x.quote===b);
+          check(ref && !state.materialWarnings.some(w=>w.path===a && w.quote===b),'请先核对绑定的确切引文');
+          basis.push({...ref,candidate});
+        } else {
+          const link=state.links.find(x=>x.thread===a && x.message===b);
+          check(flag==='--decision' && link && !state.missing.length,'请核对作者决定和上游');
+          decisionRefs.push({candidate,thread:a,message:b,quote:link.quote,fingerprint:decisionFingerprint(link)});
+        }
+      }
+      return {...proof,scoped:true,basis,decisionRefs,acceptance:t.adopted?.id??null};
+    }
+    if(kind==='bind') {
+      const [version,reason,...refs]=args;
+      const item=t?.verifiedRepairs?.find(i=>i.openedBy===mid);
+      check(item && refs.length && digest(await source(t.path))===version,'请核对已修项和正文版本');
+      const prior=t.actions.find(a=>a.id===item.proof);
+      return record(t,selectEvidence({...prior,version,reason},refs));
+    }
     if(kind==='resolve') {
+      const start=args.findIndex((a,i)=>i>=3 && ['--material','--decision'].includes(a));
+      const refs=start<0?[]:args.splice(start);
       const [version,reason,mode='manual',src,msg]=args;
       const matches=t?.repairs?.filter(i=>i.candidate===mid || i.openedBy===mid)??[];
       check(matches.length===1,'请用 acceptedIssues 的 openedBy 精确选择一条待修记录');
       const issue=matches[0];
       mid=issue.candidate;
-      check(!issue.materialWarnings.length,'文稿依据已变化，请先核对并更新 materials');
+      check(!issue.materialWarnings.length || issue.evidence && refs.length &&
+        [issue.candidate,issue.currentCandidate].every(id=>!t.reviews[id]?.materialWarnings.length),'文稿依据已变化，请先核对并更新 materials');
       const text=await source(t.path), range=locate(t,text);
       check(digest(text)===version && range && text.slice(range.from,range.to)===issue.currentText,
         '请核对现稿版本并重新定位');
@@ -1024,7 +1214,7 @@ function openWork(root) {
           proof.audit=state.audit.id;
         }
       }
-      return record(t,proof);
+      return record(t,selectEvidence(proof,refs));
     }
     if(kind==='relate') {
       const [target,next,mode,reason]=args;
@@ -1066,7 +1256,7 @@ function openWork(root) {
     return record(t,{kind,candidate:mid,status,reason,decisions});
   }
   const write=fn=>(...args)=>withWriter(root,()=>fn(...args));
-  return {moveFile:write(moveFile),reading,missingReadings,resumeReading:write(resumeReading),markRead:write(markRead),annotate:write(annotate),create:write(create),list,get,reply:write(reply),locate,source,record:write(record),
+  return {checkSource,saveImpact:write(saveImpact),moveFile:write(moveFile),reading,missingReadings,resumeReading:write(resumeReading),markRead:write(markRead),annotate:write(annotate),create:write(create),list,get,reply:write(reply),locate,source,record:write(record),
     generation:()=>generation(root),
     respond:opts=>withWriter(root,run=>{
       check((opts.generation??'0')===run,'全库已恢复，请重新 list 核对原稿与讨论，使用新 generation 写回。');
