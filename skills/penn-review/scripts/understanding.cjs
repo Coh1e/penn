@@ -89,7 +89,7 @@ async function understanding(root,inventory,threads) {
     byId.set(premises.basis(e),item);items.push(item);
   }
   const affected=[];
-  for(const i of items)if(i.status==='recheck') {
+  for(const i of items)if(premises.eligible(i)&&i.status==='recheck') {
     const targets=new Map((i.tracks??[]).filter(x=>x.kind!=='reading').map(x=>[x.id,x]));
     for(const x of targets.values())affected.push({topic:i.topic,kind:x.kind,id:x.id,thread:x.thread,
       sharedEvidence:!!x.sharedEvidence,reasons:i.reasons});

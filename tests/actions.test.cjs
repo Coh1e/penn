@@ -779,7 +779,7 @@ test('回声：逐项存疑、清查续接、核实无关段落与等义改写',
   cmd('inspect',m,'partial','余读信时间');
   assert.equal(row().findings[1].status,'confirmed');
   assert.equal(row().inspection.status,'partial');
-  assert.throws(()=>cmd('inspect',m,'checked','全查'));
+  assert.throws(()=>cmd('inspect',m,'checked','全查'),/她未读.*uncertain/);
   cmd('premise',m,'confirmed','确未读',a.topic);
   cmd('inspect',m,'checked','两项已查');
   assert.deepEqual(b().handoff.coverage.toInspect,[]);
@@ -802,6 +802,8 @@ test('回声：逐项存疑、清查续接、核实无关段落与等义改写',
   cmd('premise',m,'uncertain','时序待核',a.topic);
   assert.equal(row().open[0].status,'revise');
   run('audit',b().revision,thread.id,m,'invalid','已读');
+  assert.equal(run('corrections').open[0].status,'revise');
+  assert.equal(run('corrections').open[0].next,'跟进待改事项');
   cmd('correction',job.key,'invalid','断言错');
   await write('小青已读信。\n三棵树。');
   cmd('retain',a.topic,'refresh','读信未变');
@@ -929,4 +931,19 @@ test('长街：第三稿选回第一稿，收束中间稿并逐件处理后稿�
   assert.deepEqual(b().handoff.coverage.openIssues.map(i=>i.id),[other]);
   await fs.writeFile(filename,phrase('他'));
   assert.equal(run('issues',issue).issues[0].status,'recheck');
+});
+
+test('潮线：过期交接和待问只提示更新，不另开候选纠错',async t=>{
+  const {run,thread}=await setup(t),b=()=>run('briefing'),add=(...args)=>run('understand',b().memoryCursor,...args);
+  const a=add('new','inference','渡台','可能不知道','读签到簿','初读','--quote',name,thread.version,'除夕');
+  const m=run('respond',thread.id,thread.messages[0].id,thread.version,'candidate','她递出手电','--topic',a.topic,a.id,'知情').message.id;
+  for(const type of ['handoff','question'])add('new',type,'交接','已试写','核对灯','进度','--candidate',m,'--uses',a.topic);
+  run('audit',b().revision,thread.id,m,'valid','已核动作');
+  const h=b().handoff;
+  assert.equal(h.outdated.length,2);
+  assert.equal(h.corrections.open.length,0);
+  assert.equal(h.affected.length,0);
+  add(a.topic,'withdraw','有签收记录');
+  assert.equal(b().handoff.corrections.open.length,1);
+  assert.deepEqual(b().handoff.corrections.open[0].routes.map(r=>r.kind),['topic']);
 });

@@ -26,7 +26,7 @@ function find(root,events,threads,docs,sources,until,registry) {
     const parent=e.uses?.find(u=>via.has(canonical(u.id)));
     if(parent)via.set(e.id,[...via.get(canonical(parent.id)),e.id]);
   }
-  const nodes=events.filter(e=>via.has(e.id)),results=[];
+  const nodes=events.filter(e=>eligible(e)&&via.has(e.id)),results=[];
   const texts=new Map(sources.map(s=>[s.id,s.original]));
   for(const t of threads)for(const m of t.messages) {
     if(m.kind!=='candidate'||(until && m.at>until))continue;
@@ -105,7 +105,7 @@ function build(events,latest,items,threads,docs,model,generation) {
   }
   // Before the premise is corrected, preview the same routes that will be
   // committed alongside its replacement. A read never writes to the vault.
-  for(const item of items)if(item.status==='recheck')
+  for(const item of items)if(eligible(item)&&item.status==='recheck')
     for(const job of find(item,events,threads,docs,model.sources,undefined,model.registry))
       if(!jobs.has(job.key) && ![...jobs.values()].some(other=>!other.preview &&
         other.candidate===job.candidate && other.routes.some(r=>r.chain.includes(item.id))))
@@ -125,10 +125,12 @@ function build(events,latest,items,threads,docs,model,generation) {
     const signature=signatureFor(basis(now)),relevance=relevanceFor(basis(now));
     // A 0.18 review saved after a plan edit used its literal revision ID.
     // Match only aliases of this premise, with identical evidence and freshness.
-    const matches=id=>last?.status==='unrelated'?last.relevance===relevanceFor(id):last?.signature===signatureFor(id);
+    const matches=id=>['unrelated','revise'].includes(last?.status)?last.relevance===relevanceFor(id):last?.signature===signatureFor(id);
     const same=matches(basis(now)) || !!last && events.some(e=>e.basisId===basis(now) && matches(e.id));
     const status=same?last.status:'pending';
-    const info={...job,path:t?.path,wording:state?.wording,adopted,missing:!state,
+    const next=job.preview?'核实旧判断':!fresh||state.audit.status==='pending'?'复核受影响候选':
+      repairs.length?'核对已采纳正文':status==='revise'?'跟进待改事项':'登记纠错处理结论';
+    const info={...job,next,path:t?.path,wording:state?.wording,adopted,missing:!state,
       correction:now?.claim??now?.reason,signature,relevance,status,audit:state?.audit?.status,fresh,since,
       repairs:repairs.map(i=>i.openedBy),verified:verified.map(i=>i.openedBy),proofUpdated:verified.length>0 && verified.every(i=>i.history.some(h=>h.id===i.proof && h.at>=since)),
       previous:last && {status:last.status,at:last.at,reason:last.reason},reopened:!!last&&!same};

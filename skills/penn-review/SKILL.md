@@ -18,6 +18,10 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 0.21.2 · 选回早期稿时查 selectedFrom、issues 的 drafts 和 canResolve。最初候选没有 delivery，核对作者决定 links、理解 premises、inspect checked、采纳后 audit valid 和 prose.verified；有 delivery 则另行核验。中间稿 superseded 后逐个选择 issue resolve 或 carry。选稿只建立追溯关系。
 
+0.21.3 · impacts 默认列需 audit 的候选。audit 核对措辞和证据后，仍须查 corrections 的 next 和 briefing 的 priorities。fresh 表示已有本轮复核，待改用 revise 并追踪替代稿，已判失效且未采纳的旧句可以逐项 correction invalid。先补完材料和作者决定再核验，最后重查 fresh、previous、reopened 和交接。inspect 失败按提示的主题逐项核查。
+
+0.21.3 · handoff.outdated 只作回读提示。更新过期交接和待问，不把其引用的候选当作另一条待纠错依据。先查原判断、相关引文和讨论，再处理 corrections。新会话先读已交文字，追溯当时的推断；作者仅要求讨论的章节不要交替换稿。
+
 ## 0.21.0 追踪同一个写作问题
 
 先确认全作、材料和讨论读取权限。只读时只报告。获准写记录才用下列命令，前缀 node scripts/review.cjs，每次写前重取 briefing 的 memoryCursor。

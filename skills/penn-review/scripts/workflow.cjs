@@ -75,7 +75,12 @@ function annotate(entry,params,model) {
     entry.wording=row.wording;
   } else if(entry.operation==='inspect') {
     ensure(params.length===1&&['checked','partial'].includes(entry.status),'请说明已检查的范围和遗漏');
-    ensure(entry.status==='partial'||row.canFinish,'仍有未核实的依据或分类');
+    if(entry.status==='checked'&&!row.canFinish) {
+      const blockers=row.findings.filter(l=>l.blocked||!['confirmed','invalid'].includes(l.status))
+        .map(l=>l.topic+' '+l.claim+' · '+(l.blocked?'先更新判断':l.status));
+      throw Error('仍有未核实的依据或分类。'+(blockers.length?
+        '逐项使用 premise：'+blockers.join('；'):'请先用 premises 核对分类 '+row.status));
+    }
     entry.signature=row.inspection.signature;
   } else {
     const d=row.delivery;

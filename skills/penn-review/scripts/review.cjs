@@ -488,7 +488,7 @@ async function main([command,root,...args]) {
     }
     const impactGroups=[...grouped.values()];
     const priorities=[
-      ...model.queue.open.map(j=>({task:j.preview?'核实旧判断':'复核受影响候选',path:j.path,key:j.key,candidate:j.candidate})),
+      ...model.queue.open.map(j=>({task:j.next,path:j.path,key:j.key,candidate:j.candidate,review:j.audit,fresh:j.fresh,previous:j.previous})),
       ...model.coverage.openIssues.map(i=>({task:'跟进写作问题',...i})),
       ...model.coverage.toInspect.map(candidate=>({task:'清查候选理解依据',candidate})),
       ...model.coverage.deliveries.filter(d=>!['kept','verified','superseded','rejected'].includes(d.status)).map(d=>({task:'跟进替代稿',...d})),
