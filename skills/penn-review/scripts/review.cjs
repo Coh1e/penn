@@ -12,12 +12,12 @@ const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cj
 const memory=require('./understanding.cjs');
 const usage = [
   'node review.cjs understanding <作品根目录> [主题ID]',
-  'node review.cjs understand <作品根目录> <memoryCursor> <new|主题ID> <fact|knowledge|speech|intent|preference|inference|question|handoff> <范围> <判断> <下一处> <理由> [--quote 路径 版本 引文] [--author 讨论 作者消息 末条] [--uses 主题ID]',
+  'node review.cjs understand <作品根目录> <memoryCursor> <new|主题ID> <fact|knowledge|speech|intent|preference|inference|question|handoff> <范围> <判断> <下一处> <理由> [--quote 路径 版本 引文] [--author 讨论 作者消息 末条] [--uses 主题ID] [--watch 线索] [--relation supports|refutes|limits|except|replaces|questions 主题ID] [--impact issueId] [--repair openedBy] [--candidate 候选ID] [--choice 候选ID] [--reading 路径]',
   'node review.cjs understand <作品根目录> <memoryCursor> <主题ID> withdraw <理由>',
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
   'node review.cjs briefing <作品根目录>',
   'node review.cjs group-impact <作品根目录> <章节> <cursor> <问题名|-> <归组理由> <key>...',
-  'node review.cjs impact <作品根目录> <章节> <cursor> <key> <pending|revise|verified> <理由>',
+  'node review.cjs impact <作品根目录> <章节> <cursor> <key> <pending|revise|verified|fixed|misread|kept|withdrawn|superseded|deferred> <理由>',
   'node review.cjs inventory <作品根目录> [--reading]',
   'node review.cjs reading <作品根目录> <路径> [--text]',
   'node review.cjs mark-read <作品根目录> <路径> <cursor> <skim|partial|close|checked> <行号> <理解与未决> [--depends 路径 版本]... [--snapshot] [--settle] [--condition 路径 版本 条件] [--drop-dependency 路径 理由]',
@@ -29,8 +29,8 @@ const usage = [
   'node review.cjs inbox <作品根目录> [--all|--unread]',
   'node review.cjs progress <作品根目录> <revision> <讨论> <作者消息> <read|understood|recorded|pending|done> <decision|revision|exception|preference|proposal|unrelated|unclear> <理由>',
   'node review.cjs materials <作品根目录> <revision> <讨论> <候选> <修订理由> [路径 版本 引文]...',
-  'node review.cjs resolve <作品根目录> <revision> <讨论> <openedBy> <正文版本> <关闭理由> <replacement|manual|removed|decision|keep> [来源讨论 作者消息] [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息] [--passage 选区内引文]',
-  'node review.cjs bind <作品根目录> <revision> <讨论> <openedBy> <正文版本> <理由> [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息] [--passage 选区内引文]',
+  'node review.cjs resolve <作品根目录> <revision> <讨论> <openedBy> <正文版本> <关闭理由> <replacement|manual|removed|decision|keep|misread> [来源讨论 作者消息] [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息] [--passage 选区内引文] [--frame 语境名 选区内引文]',
+  'node review.cjs bind <作品根目录> <revision> <讨论> <openedBy> <正文版本> <理由> [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息] [--passage 选区内引文] [--frame 语境名 选区内引文]',
   'node review.cjs repair-check <作品根目录> <revision> <讨论> <openedBy> <signature> <pending|invalid|revise> <理由>',
   'node review.cjs relate <作品根目录> <revision> <旧讨论> <旧消息> <新讨论> <新消息> <replace|amend|limit|retract> <范围和理由>',
   'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响]...',
@@ -414,7 +414,7 @@ async function main([command,root,...args]) {
       const inv=await main(['inventory',root,'--reading']);
       if(command==='understand')return memory.change(root,inv,args);
       if(args.length>1)throw Error(usage);
-      const {threads,warnings}=await openWork(root).list();
+      const {threads,warnings}=await openWork(root).list(undefined,{reviewDecisions:true});
       const {cursor,items,events}=await memory.understanding(root,inv,threads);
       const selected=x=>!args.length || x.topic===args[0];
       return {memoryCursor:cursor,items:items.filter(selected),history:events.filter(selected),warnings:[...inv.warnings,...warnings]};
@@ -428,7 +428,7 @@ async function main([command,root,...args]) {
     const messages=await inbox(work,[]);
     const review=await impacts(work,['--all']);
     const {generation,files,missingThreads,missingReadings}=inventory;
-    const {threads,warnings:threadWarnings}=await work.list();
+    const {threads,warnings:threadWarnings}=await work.list(undefined,{reviewDecisions:true});
     const model=await memory.understanding(root,inventory,threads);
     const identityAlerts=[];
     const texts=new Map();
@@ -462,7 +462,7 @@ async function main([command,root,...args]) {
     const impactGroups=[...grouped.values()];
     const priorities=[
       ...identityAlerts.map(i=>({...i,task:'核对身份'})),
-      ...model.items.filter(i=>i.status==='recheck').map(i=>({topic:i.topic,task:'重审理解',next:i.next,reasons:i.reasons})),
+      ...model.items.filter(i=>i.status==='recheck').map(i=>({topic:i.topic,task:'重审理解',reasons:i.reasons,changes:i.changes})),
       ...missingThreads.map(t=>({path:t.path,task:'核对改名和批注去向',matches:t.matches})),
       ...files.filter(r=>['changed','recheck'].includes(r.reading?.status)).map(r=>({
         path:r.path,task:'重读文稿',line:r.reading.possibleLine??r.reading.last?.line})),
@@ -471,7 +471,15 @@ async function main([command,root,...args]) {
     ];
     const handoff={current:model.items.filter(i=>i.status==='current' && !['question','handoff'].includes(i.kind)),
       recheck:model.items.filter(i=>i.status==='recheck'),
-      questions:model.items.filter(i=>i.kind==='question'),notes:model.items.filter(i=>i.kind==='handoff'),
+      questions:model.items.filter(i=>i.kind==='question' && i.status==='current'),
+      notes:model.items.filter(i=>i.kind==='handoff' && i.status==='current'),
+      outdated:model.items.filter(i=>['question','handoff'].includes(i.kind) && i.status==='recheck')
+        .map(i=>({topic:i.topic,reasons:i.reasons,changes:i.changes})),
+      live:[...model.model.index.values()].filter(x=>['impact','repair'].includes(x.kind)),
+      leads:model.items.filter(i=>i.hits.length || i.related.length || i.links.length)
+        .map(i=>({topic:i.topic,hits:i.hits,related:i.related,links:i.links})),
+      choices:model.model.choices,
+      affected:model.affected,
       unread:files.filter(f=>f.reading?.status==='unread').map(f=>f.path)};
     return {generation,revision:review.revision,memoryCursor:model.cursor,handoff,impactGroups,identityAlerts,warnings,priorities,files,missingThreads,missingReadings,
       discussions,inbox:messages.items,outstanding,candidates:review.results.filter(r=>r.needsReview),
@@ -569,9 +577,9 @@ async function main([command,root,...args]) {
           const changed=!!before && before.key!==key;
           const status=changed && before.status==='verified'?'pending':before?.status??'pending';
           const label=r.reading.last?.groups?.find(g=>g.issueId===c.issueId);
-          const previous=before && {status:before.status,reason:before.reason,at:before.at,current:before.current};
+          const previous=before && {status:before.status,outcome:before.outcome,reason:before.reason,at:before.at,current:before.current};
           const target=status==='verified'?verified:pending;
-          target.set(key,{...c,key,status,reason:before?.reason,previous,needsRecheck:changed,
+          target.set(key,{...c,key,status,outcome:changed?undefined:before?.outcome,reason:before?.reason,previous,needsRecheck:changed,
             group:label?.label,groupReason:label?.reason});
         }
         r.reading.verifiedChanges=[...verified.values()];

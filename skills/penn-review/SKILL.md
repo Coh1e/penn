@@ -14,6 +14,46 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 区分任务目标和读取权限。从 0.9.0 起，`list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
 
 
+## 0.17.0 先找反证，再决定旧交接还能不能用
+
+仅在允许读取全作、讨论和引用时执行。以下命令从 penn-review 目录运行，统一在行首加 `node scripts/review.cjs`。只读任务只查询。取得保存判断与引文的授权后才写。每次写后重取 briefing 的 memoryCursor、revision 和对应 cursor、key。示例使用实际查询值代替占位符。
+
+### 接手顺序
+
+1. 先核对 warnings、identityAlerts、unread。对照 handoff.live 的实际影响与修复，读 handoff.outdated 的 changes.before 和 now。now 为空表示依据不再可见，不能据此结案。notes 和 questions 只列当前条目。recheck 里的旧 next 仅供追溯，禁止照着改。旧包留下的未绑定交接须重建。遇到冲突先回读现稿、再查作者原话和核验理由。
+2. 查 handoff.leads。hits 指出新增或变动的命中行、讨论和消息，related 给出后来涉及相同线索的判断，links 给出主笔登记的关系。先读命中处前后文，区分人物所知、说法、叙述事实和作者意图。按相反假设再搜一遍。例如他没收到短信，还是没电之前就看过？也查“已读、通知、改签”、代词指代和同场人物。没有命中不能证明没有反证。
+3. 记录 inference、preference、intent、knowledge、question 时，工具从范围、判断、下一处、作者引文取中文相邻字和英文词。用可重复的 --watch 补人物别名、事件、时间、物件。其他类型可显式加 --watch。以登记时已有材料为基线，后续按匹配行变化提示。首次登记前也须主动查已有反例。线索相同可能只是同名，不能凭匹配就覆盖正文。
+4. 在证据一侧用 --relation 模式 旧主题ID，注明理由。supports 支持，refutes 反驳，limits 限定，except 例外，replaces 替代，questions 存疑。关系针对旧判断的这次修订，支持以外的关系会提示重审旧判断及其下游。不要让反证依赖被反驳的旧推断。先独立记录更早的原文，再沿原 topic 更正误读，重列全部有效依据，最后修正下游。作者消息间的改口仍须单独用 relate。
+
+```sh
+understand 作品目录 memoryCursor new inference 站台 "可能没收到通知" 查短信 "手机没电，尚待证实" --quote 十七.md 版本 "没电了" --watch 改期 --watch 已读
+understand 作品目录 memoryCursor new knowledge 断电前 "他已读通知" 查验票 "短信先于断电" --quote 短信.md 版本 "已读完改期通知" --relation refutes 旧推断主题ID
+understand 作品目录 memoryCursor 旧推断主题ID inference 站台 "可能有意隐瞒" 查动机 "知情与口述冲突，仍有其他解释" --uses 知情主题ID --quote 十八.md 版本 "十五。" --watch 通知
+```
+
+### 从作者的选择中学习
+
+对照 handoff.choices 的 proposed、trial、acceptedText、events，回到原卡看作者实际改掉什么、留了什么。编辑、采纳、撤销各有不同含义。没有采纳、沉默和后来撤销均不足以推断拒绝理由。先用 inference 加 --choice 候选ID，可以重复。寻找不同场景的相反选择。把问题缩到一句话，例如“你删掉这句，是因为动作已经说明了动机，还是这一章暂时不让读者知道？”只有作者原话支持，才能写 preference 或 intent。局部原话推到全书会触发部分范围提示，仍须自己检查。
+
+作者纠正时先确认改口针对哪句话、时段、视角和例外。用 --author 引消息，--relation limits 或 except 指向旧偏好。查 handoff.affected，sharedEvidence 表示旧建议与待核判断共用原话或原引文。回读候选、采纳和下游，不自动判失效。修订旧偏好，保留反例，重新核对引用它的建议。withdraw 停止沿用，历史、原话与备份仍在，不提供物理抹除。要求不再记录时立即停止写入。
+
+### 让交接跟进实际工作
+
+```sh
+understand 作品目录 memoryCursor new handoff "十九章" "票面和笔录可能混淆" 查画圈处 "先读现稿" --impact issueId --reading 十九.md --repair openedBy --candidate 候选ID --uses 判断主题ID
+impact 作品目录 十九.md cursor key misread "十五是笔录，票面是十六"
+```
+
+只列实际存在的联系。--impact 用 outstanding 的 issueId，--repair 用 acceptedIssues 或 verifiedRepairs 的 openedBy，--candidate 跟踪候选、采纳与复核，--reading 追踪正文版本和进度。这些选项可用于其他理解。每个行动都绑定对应任务。没有直接任务绑定的交接按全作进度变化保守重查。若正文已改但任务仍开，先核实后结案。若任务已结，撤下旧催改内容。更新同一 handoff 主题，重列仍适用的全部引用。重新 briefing 检查，交接文字不会替你结案。
+
+impact 可用 revise、deferred、fixed、misread、kept、withdrawn、superseded，分别表示待改、暂缓、已改、误读、作者保留、前提撤回、问题被替代。原有 pending、verified 仍可用。暂缓要写缺什么，保留或撤回要写作者依据，替代要写后继问题编号。复核结论看 outcome。历史用 reading --text 查。
+
+已采纳的正文问题要用 resolve。若正文始终正确，先 audit valid 再用 misread，须引用未变的局部原句和反证。作者明确保留仍用 keep。--frame 可重复，绑定选区内唯一的说话人、时间、现实层次等语境。选区外的前提用 --material 和 --decision。梦境等词变化会阻止局部自动沿用。隐喻、视角和跨段指代仍要回读。切勿只核验字面。
+
+```sh
+resolve 作品目录 revision 讨论ID openedBy 正文版本 "画圈处是口供" misread --material 候选ID 年表.md "口述十五" --passage "笔录十五" --frame 真实日期 "票面十六"
+```
+
 ## 0.16.0 接手与修正理解
 
 先确认作品根、可读范围和本轮目的。下列命令在 penn-review 目录运行，前缀均为 `node scripts/review.cjs`。briefing、understanding 和 understand 都会核对全作，单篇授权时请作者提供摘录。先查后写。仅获准讨论时不写记录。理解记录含引文、作者原话和判断，保存在本作 .penn/understanding。另取保存权限，只记与写作有关的内容。全库恢复后旧判断须核对。每次写入后重新 briefing，替换以下占位符。

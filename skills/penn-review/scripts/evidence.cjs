@@ -1,0 +1,116 @@
+'use strict';
+const {digest}=require('./penn.cjs');
+const hash=x=>digest(JSON.stringify(x));
+const ensure=(x,msg)=>{if(!x)throw Error(msg);};
+
+// A reading receipt is separate from a pending edit. Retain closed items even
+// when returning to the original source version removes the live diff.
+function progress(files,threads) {
+  const index=new Map(),choices=[];
+  const add=(kind,id,data)=>index.set(kind+'/'+id,{kind,id,...data});
+  for(const {path,reading:r} of files) {
+    if(!r)continue;
+    add('reading',r.documentId,{path,status:r.status,line:r.last?.line,version:r.version,
+      note:r.last?.reason});
+    for(const c of [...r.last?.checks??[],...r.verifiedChanges,...r.dependencyChanges]) {
+      if(c.issueId)add('impact',c.issueId,{chapter:path,condition:c.condition,source:c.path,
+        key:c.key,status:c.status,reason:c.reason,outcome:c.needsRecheck?undefined:c.outcome,
+        needsRecheck:!!c.needsRecheck});
+    }
+  }
+  for(const t of threads) {
+    for(const issue of [...t.repairs??[],...t.verifiedRepairs??[]])
+      add('repair',issue.openedBy,{thread:t.id,path:t.path,status:issue.reviewStatus,outcome:issue.outcome,proof:issue.proof,
+        candidate:issue.currentCandidate,reason:issue.resolution??issue.assessment??issue.reopenedBecause??issue.reason,
+        signature:issue.signature,carried:issue.carried});
+    for(const m of t.messages)if(m.kind==='candidate') {
+      const review=t.reviews?.[m.id];
+      const actions=(t.actions??[]).filter(a=>a.candidate===m.id && ['edit','accept','undo','redo'].includes(a.kind));
+      const events=actions.map(a=>({id:a.id,at:a.at,action:a.kind,text:a.insert??a.body}));
+      const accepted=t.adopted?.candidate===m.id;
+      const data={path:t.path,thread:t.id,status:accepted?'accepted':events.at(-1)?.action??'proposed',
+        version:t.adopted?.id,review:review?.audit?.status??(review?.needsReview?'pending':'unchecked'),
+        token:review?.token,last:events.at(-1)?.id};
+      add('candidate',m.id,data);
+      if(events.length) {
+        add('choice',m.id,data);
+        choices.push({...data,candidate:m.id,proposed:m.body,trial:t.trials?.[m.id],acceptedText:accepted?t.adopted.insert:undefined,events});
+      }
+    }
+  }
+  return {index,choices};
+}
+function bind(index,kind,id) {
+  const item=kind==='reading'?[...index.values()].find(x=>x.kind==='reading' && x.path===id):index.get(kind+'/'+id);
+  ensure(item,'找不到进度或选择依据 '+kind);
+  return item;
+}
+function terms(entry) {
+  const result=new Set(entry.watch);
+  const text=[entry.claim,entry.scope,entry.next,...entry.authors.map(a=>a.quote)].join(' ').toLowerCase();
+  for(const word of text.match(/[\p{Script=Han}]+|[a-z0-9]{3,}/gu)??[]) {
+    if(/[a-z0-9]/.test(word))result.add(word);
+    else for(let i=1;i<word.length;i++)result.add(word.slice(i-1,i+1));
+  }
+  return [...result];
+}
+async function corpus(work,files,threads) {
+  const sources=[];
+  for(const f of files)if(f.reading) {
+    const text=await work.source(f.path);
+    ensure(digest(text)===f.reading.version,'文稿已变，请重新查询');
+    sources.push({id:f.reading.documentId,path:f.path,text:text.toLowerCase()});
+  }
+  for(const t of threads)for(const m of t.messages)if(m.role==='author')
+    sources.push({id:m.id,path:t.path,thread:t.id,message:m.id,text:m.body.toLowerCase()});
+  for(const s of sources)s.lines=s.text.split('\n');
+  return sources;
+}
+// Store fingerprints, not a second copy of the book. Matching is a prompt
+// to read the context, never a semantic verdict.
+function scan(e,sources) {
+  if(!e.watch?.length && !['inference','preference','intent','knowledge','question'].includes(e.kind))return [];
+  const words=terms(e),hits=[];
+  for(const s of sources) {
+    const matches=words.filter(w=>s.text.includes(w));
+    if(!matches.length)continue;
+    const lines=[];
+    for(const [n,line] of s.lines.entries())if(matches.some(w=>line.includes(w)))lines.push(n);
+    hits.push({id:s.id,path:s.path,thread:s.thread,message:s.message,line:lines[0]+1,lines:lines.slice(0,10).map(n=>n+1),
+      terms:matches.slice(0,10),signature:hash([s.id,...lines.map(n=>s.lines[n])])});
+  }
+  return hits;
+}
+function inspect(model,e,latest,events) {
+  const reasons=[],changes=[],links=[],related=[];
+  for(const ref of e.tracks??[]) {
+    const now=model.index.get(ref.kind+'/'+ref.id)??null;
+    if(hash(now)!==hash(ref)) {
+      changes.push({before:ref,now});
+      reasons.push(ref.kind+' 进度已变 '+ref.id);
+    }
+  }
+  if(e.kind==='handoff' && !e.tracks?.some(t=>['impact','repair','candidate'].includes(t.kind)) && e.progress!==model.progress)
+    reasons.push('未绑定的交接缺少基线或全作进度已变，请重新交接');
+  for(const other of latest.values()) {
+    if(other.withdrawn || other.topic===e.topic)continue;
+    for(const rel of other.relations??[])if(rel.topic===e.topic && rel.revision===e.id) {
+      links.push({mode:rel.mode,topic:other.topic,claim:other.claim,reason:other.reason});
+      if(rel.mode!=='supports')reasons.push('有新关系 '+rel.mode+' '+other.topic);
+    }
+    if(!['inference','preference','intent','knowledge'].includes(e.kind) ||
+      !['fact','speech','knowledge','intent','preference','inference'].includes(other.kind) ||
+      events.indexOf(other)<=events.indexOf(e) || other.uses.some(u=>u.topic===e.topic) ||
+      other.relations?.some(r=>r.topic===e.topic))continue;
+    const overlap=terms(e).filter(w=>other.claim.toLowerCase().includes(w));
+    if(overlap.length)related.push({topic:other.topic,claim:other.claim,terms:overlap});
+  }
+  if(related.length)reasons.push('新判断涉及相同线索，请核对是否冲突');
+  const hits=scan(e,model.sources).filter(h=>!e.baseline?.includes(h.signature));
+  if(hits.length)reasons.push('新材料或作者消息含相关线索，须核对反证');
+  if(['intent','preference'].includes(e.kind) && /全书|所有作品|一贯|总是|whole book|always/i.test(e.scope+' '+e.claim) &&
+    !e.authors.some(a=>/全书|所有作品|一贯|总是|whole book|always/i.test(a.quote)))
+    reasons.push('原话未明确全局范围，请核实或改记推断');
+  return {reasons,changes,links,related,hits};
+}
+module.exports={hash,progress,bind,corpus,scan,inspect};

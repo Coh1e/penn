@@ -552,10 +552,102 @@ test('修复引用正文局部，另句改动核实后沿用，否定原句则�
   const second=await accept(one,two);
   save('audit',second,'valid','实读');
   save('resolve',issue,pos(two).version,'票种已修','replacement','--material',second,src,'纸票','--passage','纸票');
+  const brief=()=>run('briefing');
+  run('understand',brief().memoryCursor,'new','handoff','车站','票种已修','核天色','已采纳',
+    '--repair',issue,'--candidate',second,'--choice',second);
+  assert.equal(brief().handoff.notes.length,1);
   const third=await accept(two,three);
+  assert.equal(brief().handoff.outdated.length,1);
+  assert.ok(brief().handoff.choices.some(c=>c.candidate===third && c.acceptedText===three));
   assert.equal(review().acceptedIssues.length,1);
   save('audit',third,'valid','只改天色');
   assert.equal(review().verifiedRepairs[0].carried,true);
-  save('audit',await accept(three,four),'valid','再核');
+  const dream='梦里。他拿纸票。天黑。醒来是电子票。';
+  save('audit',await accept(three,dream),'valid','只核原句');
+  assert.match(review().acceptedIssues[0].reopenedBecause,/梦境/);
+  save('audit',await accept(dream,four),'valid','再核');
   assert.match(review().acceptedIssues[0].reopenedBecause,/语境/);
+});
+
+test('新章反证、明示反驳和作者限定均使旧交接停止生效',async t=>{
+  const {run,filename,thread}=await setup(t);
+  const b=()=>run('briefing'),add=(...args)=>run('understand',b().memoryCursor,...args);
+  const a=add('new','inference','候车','他没看通知','查短信','初读','--watch','改期','--quote',name,thread.version,'父亲');
+  add('new','handoff','候车','按无意记错改','站台','暂定','--uses',a.topic);
+  const d='短信.md';
+  await fs.writeFile(path.join(path.dirname(filename),d),'断电前，已经读完改期通知。');
+  let h=b().handoff;
+  assert.equal(h.notes.length,0);
+  assert.equal(h.leads[0].hits[0].path,d);
+  const v=run('reading',d).version;
+  const k=add('new','knowledge','候车','他看过通知','核对动机','短信','--quote',d,v,'改期通知','--relation','refutes',a.topic);
+  h=b().handoff;
+  assert.equal(h.leads[0].links[0].mode,'refutes');
+  assert.equal(h.outdated.length,1);
+  add(a.topic,'inference','候车','他可能在隐瞒','查听者','已知改期','--uses',k.topic);
+  assert.ok(b().handoff.current.some(i=>i.topic===a.topic));
+  const m=thread.messages[0].id;
+  const pref=add('new','preference','全书','都用代称','找反例','初读','--author',thread.id,m,m);
+  assert.ok(b().handoff.recheck.find(i=>i.topic===pref.topic).reasons.some(x=>x.includes('范围')));
+});
+
+test('任务结案自动隔离旧交接，重开和阅读变化均留可追溯差异',async t=>{
+  const {run,filename}=await setup(t);
+  const d='年表.md',src=path.join(path.dirname(filename),d),b=()=>run('briefing'),read=f=>run('reading',f);
+  await fs.writeFile(src,'十五');
+  run('mark-read',name,read(name).cursor,'checked','1','票面','--condition',d,read(d).version,'验票');
+  await fs.writeFile(src,'十六');
+  const change=status=>{
+    const doc=read(name),inv=b().files.find(f=>f.path===name).reading;
+    const i=[...inv.dependencyChanges,...inv.verifiedChanges][0];
+    run('impact',name,doc.cursor,i.key,status,'笔录与票面分开');
+  };
+  change('revise');
+  const id=b().outstanding[0].issueId;
+  const note=run('understand',b().memoryCursor,'new','handoff','十九章','改票面','验票','日期错','--impact',id,'--reading',name);
+  assert.equal(b().handoff.notes[0].topic,note.topic);
+  change('misread');
+  const h=b().handoff;
+  assert.equal(h.notes.length,0);
+  assert.equal(h.outdated[0].changes[0].now.outcome,'misread');
+  assert.equal(h.live.find(x=>x.id===id).status,'verified');
+  run('understand',b().memoryCursor,note.topic,'handoff','十九章','无需修改','下一章','已核','--impact',id);
+  change('deferred');
+  assert.equal(b().handoff.outdated[0].changes[0].now.status,'pending');
+  assert.equal(b().outstanding[0].outcome,'deferred');
+});
+
+test('笔录不是票面：只凭理由不能关闭，保留误读结论和修正证据',async t=>{
+  const {work,filename,run,thread,reopen,text,from,to}=await setup(t);
+  const source='年表.md',body='票面十六。笔录十五。';
+  await fs.writeFile(path.join(path.dirname(filename),source),'口述十五');
+  const h=await work.respond({id:thread.id,parent:thread.messages[0].id,version:thread.version,
+    kind:'candidate',body,basis:[{path:source,quote:'口述十五'}]});
+  const id=h.messages.at(-1).id;
+  const draft=text.slice(0,from)+body+text.slice(to),pos=positionOf(draft,from,from+body.length);
+  await fs.writeFile(filename,draft);
+  await work.record(await reopen(),{kind:'accept',candidate:id,body,insert:body,original:'父亲',before:positionOf(text,from,to),position:pos});
+  const b=()=>run('briefing'),save=(cmd,key,...args)=>run(cmd,b().revision,thread.id,key,...args);
+  const old=save('audit',id,'invalid','十五有误');
+  const note=run('understand',b().memoryCursor,'new','handoff','验票','改十五','下一句','原判断','--repair',old.id);
+  save('audit',id,'valid','十五是笔录');
+  await assert.rejects(work.annotate(b().revision,'resolve',thread.id,old.id,pos.version,'判断错误','misread'),/反证/);
+  save('resolve',old.id,pos.version,'票面与口述分开','misread','--material',id,source,'口述十五',
+    '--passage','笔录十五','--frame','实际票面','票面十六');
+  const after=b();
+  assert.equal(after.verifiedRepairs[0].outcome,'misread');
+  assert.equal(after.handoff.outdated[0].topic,note.topic);
+  assert.equal(after.handoff.live.find(x=>x.kind==='repair').outcome,'misread');
+  assert.equal(after.verifiedRepairs[0].evidence.frames[0].label,'实际票面');
+});
+
+test('更正作者偏好后能按同一条原话找到受影响的建议',async t=>{
+  const {run,candidate,thread,work}=await setup(t);
+  const h=await candidate('空位'),id=h.messages.at(-1).id,m=thread.messages[0].id;
+  const b=()=>run('briefing');
+  run('links',b().revision,thread.id,id,'linked','从上下文取代称',thread.id,m,id,'位置');
+  const pref=run('understand',b().memoryCursor,'new','preference','本段','用座位代称','找例外','作者原话','--author',thread.id,m,id);
+  await work.reply({id:h.id,parent:id,body:'这一次保留父亲'});
+  const affected=b().handoff.affected;
+  assert.ok(affected.some(a=>a.topic===pref.topic && a.id===id && a.sharedEvidence));
 });

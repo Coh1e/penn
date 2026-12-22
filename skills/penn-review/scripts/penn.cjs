@@ -535,6 +535,11 @@ function decisionFingerprint(d) {
     (k,v)=>k==='path'?undefined:v));
 }
 
+// A matching sentence can switch from narration to a dream, quotation
+// or recollection. Cues are conservative prompts, not an interpretation.
+function sceneCues(text) {
+  return JSON.stringify(text?.match(/梦|醒来|醒后|想象|假如|仿佛|现实|回忆|记忆里|幻觉|曾经|多年后|旁白|换作|转述|dream\w*|woke|imagined|flashback|in reality/giu)??[]);
+}
 function passageContext(text,quote) {
   if(!text || !quote || uniqueOffset(text,quote)<0)return null;
   const start=text.indexOf(quote),end=start+quote.length;
@@ -606,7 +611,9 @@ function openRepairs(t,text,sources,documents) {
       });
     }
     const passageMatches=proof?.passage && passageContext(actual,proof.passage.quote)===proof.passage.context;
-    const carried=!!(passageMatches && active && active.id!==proof.acceptance && replacement?.audit?.status==='valid' &&
+    const changedFrames=(proof?.frames??[]).filter(f=>passageContext(actual,f.quote)!==f.context);
+    const sceneChanged=proof?.passage && sceneCues(actual)!==sceneCues(proof.after);
+    const carried=!!(passageMatches && !sceneChanged && !changedFrames.length && active && active.id!==proof.acceptance && replacement?.audit?.status==='valid' &&
       actions.indexOf(replacement.audit)>actions.findIndex(a=>a.id===active.id) &&
       proof.basis.every(b=>replacement.materials.some(r=>r.path===b.path && r.quote===b.quote)) &&
       proof.decisionRefs.every(d=>replacement.links.some(l=>l.thread===d.thread && l.message===d.message &&
@@ -615,13 +622,13 @@ function openRepairs(t,text,sources,documents) {
       (carried || proof.acceptance===(active?.id??null) && actual===proof.after) && decisionsOK && !selectedWarnings.length :
       proof.signature===signature && (!proof.audit || (replacement?.audit?.status==='valid' &&
         replacement.audit.token===actions.find(a=>a.id===proof.audit)?.token)));
-    const evidence=independent?{materials:proof.basis,decisions:proof.decisionRefs,passage:proof.passage}:undefined;
+    const evidence=independent?{materials:proof.basis,decisions:proof.decisionRefs,passage:proof.passage,frames:proof.frames}:undefined;
     const history=actions.filter(a=>a.issue===failure.id && ['resolve','repair-check'].includes(a.kind))
       .map(a=>({at:a.at,id:a.id,status:a.status??'verified',reason:a.reason,text:a.after}));
     if(ok) {
       (t.verifiedRepairs??=[]).push({thread:t.id,path:t.path,candidate:original.candidate,openedBy:failure.id,
         currentCandidate:active?.candidate,currentText:actual,reason:failure.reason,proof:proof.id,
-        resolution:proof.reason,carried,reviewStatus:'verified',evidence,history});
+        resolution:proof.reason,outcome:proof.mode,carried,reviewStatus:'verified',evidence,history});
       continue;
     }
     const review=actions.findLast(a=>a.kind==='repair-check' && a.issue===failure.id);
@@ -636,7 +643,8 @@ function openRepairs(t,text,sources,documents) {
       reason:failure.reason,openedBy:failure.id,needsReview:state.needsReview,signature,
       currentText:actual,currentCandidate:active?.candidate,previousProof:proof?.id,
       previousResolution:proof && {reason:proof.reason,text:proof.after,at:proof.at},
-      reopenedBecause:proof && (!range?'无法定位':proof.passage && !passageMatches?'本项正文引文或语境变化':actual!==proof.after?'现稿选区变化':
+      reopenedBecause:proof && (!range?'无法定位':changedFrames.length?'语境依据已变：'+changedFrames.map(f=>f.label).join('、'):
+        sceneChanged?'梦境、时间或叙事层次线索变化，请核对语境':proof.passage && !passageMatches?'本项正文引文或语境变化':actual!==proof.after?'现稿选区变化':
         active?.candidate!==proof.currentCandidate?'采纳版本变化':
         !decisionsOK?'本项作者决定发生变化':
         independent && selectedWarnings.length?'本项文稿依据待核对':
@@ -962,11 +970,14 @@ function openWork(root) {
     const state=await reading(file,true),last=state.last;
     check(state.cursor===cursor && last && last.generation===state.generation && last.version===state.version,
       '请先续读本章或重新查询影响');
+    const outcome=status;
+    if(['fixed','misread','kept','withdrawn','superseded'].includes(status))status='verified';
+    if(status==='deferred')status='pending';
     check(['pending','verified','revise'].includes(status),'影响状态无效');
     if(status==='verified')check(item.current && digest(await source(item.path))===item.current,'依据缺失或已变化');
     const checks=(last.checks??[]).filter(c=>c.issueId!==item.issueId && c.key!==item.key &&
       !(c.path===item.path && c.from===item.from && c.condition===item.condition && c.candidate===item.candidate));
-    checks.push({...item,status,reason:value(reason),at:new Date().toISOString()});
+    checks.push({...item,status,outcome,reason:value(reason),at:new Date().toISOString()});
     const inherited=[...last.inherited??[]];
     if(status!=='verified' && item.from!==file && !inherited.some(d=>d.path===item.path &&
       d.version===item.version && d.via===item.from && d.condition===item.condition))
@@ -1186,9 +1197,15 @@ function openWork(root) {
     }
     function selectEvidence(proof,refs) {
       if(!refs.length)return proof;
-      const basis=[],decisionRefs=[];
+      const basis=[],decisionRefs=[],frames=[];
       let passage;
       while(refs.length) {
+        if(refs[0]==='--frame') {
+          refs.shift();
+          const label=value(refs.shift()),quote=value(refs.shift()),context=passageContext(proof.after,quote);
+          check(context,'请唯一引用本选区的语境');
+          frames.push({label,quote,context});continue;
+        }
         if(refs[0]==='--passage') {
           refs.shift();
           const quote=value(refs.shift()),context=passageContext(proof.after,quote);
@@ -1210,7 +1227,8 @@ function openWork(root) {
         }
       }
       check(basis.length || decisionRefs.length,'局部正文还需要材料或作者决定');
-      return {...proof,scoped:true,basis,decisionRefs,passage,acceptance:t.adopted?.id??null};
+      check(!frames.length || passage,'语境依据需要 --passage');
+      return {...proof,scoped:true,basis,decisionRefs,passage,frames,acceptance:t.adopted?.id??null};
     }
     if(kind==='bind') {
       const [version,reason,...refs]=args;
@@ -1220,7 +1238,7 @@ function openWork(root) {
       return record(t,selectEvidence({...prior,version,reason,after:item.currentText,currentCandidate:item.currentCandidate},refs));
     }
     if(kind==='resolve') {
-      const start=args.findIndex((a,i)=>i>=3 && ['--material','--decision','--passage'].includes(a));
+      const start=args.findIndex((a,i)=>i>=3 && ['--material','--decision','--passage','--frame'].includes(a));
       const refs=start<0?[]:args.splice(start);
       const [version,reason,mode='manual',src,msg]=args;
       const matches=t?.repairs?.filter(i=>i.candidate===mid || i.openedBy===mid)??[];
@@ -1239,6 +1257,14 @@ function openWork(root) {
       if(mode==='manual' || mode==='removed') {
         check((args.length===3 || args.length===2) && changed && !t.adopted &&
           (mode==='removed'?current==='':!!current.trim()),'请先核对手改后的新选区，正文未改不能关闭');
+      } else if(mode==='misread') {
+        const verdict=t.reviews[t.adopted?.candidate]?.audit;
+        const failure=t.actions.find(a=>a.id===issue.openedBy);
+        check(args.length===3 && current===issue.acceptedText && t.adopted?.insert===current &&
+          verdict?.status==='valid' && t.actions.indexOf(verdict)>t.actions.indexOf(failure) &&
+          refs.includes('--passage') && (refs.includes('--decision') || refs.includes('--material')),
+          '误读结案须回读未变正文、重新有效复核，并引用局部原句与反证');
+        proof.audit=verdict.id;
       } else if(mode==='replacement') {
         const verdict=t.reviews[t.adopted?.candidate]?.audit;
         check(args.length===3 && changed && t.adopted?.insert===current &&

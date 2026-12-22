@@ -3,6 +3,7 @@
 // Work-local, immutable revisions. No model text is promoted to an author statement.
 const {randomUUID}=require('node:crypto');
 const path=require('node:path');
+const evidence=require('./evidence.cjs');
 const {openWork,digest,revisionOf,withWriter,directory,readText,publish,traceDecision,upstream}=require('./penn.cjs');
 const requireThat=(ok,msg)=>{if(!ok)throw Error(msg);};
 const types=['fact','knowledge','speech','intent','preference','inference','question','handoff'];
@@ -40,11 +41,14 @@ async function understanding(root,inventory,threads) {
   const cursor=digest(JSON.stringify([parent,revisionOf(threads,generation),
     files.map(r=>[r.path,r.reading?.cursor])]));
   const items=[],byId=new Map();
+  const model=evidence.progress(files,threads);
+  model.progress=evidence.hash([...model.index.values()]);
+  model.sources=await evidence.corpus(openWork(root),files,threads);
   // --uses always points to an earlier revision. A revised premise invalidates
   // dependent claims even if the manuscript itself did not change.
   for(const e of events) {
     if(latest.get(e.topic)!==e || e.withdrawn)continue;
-    const reasons=[];
+    const {reasons,...diagnostics}=evidence.inspect(model,e,latest,events);
     if(e.generation!==generation)reasons.push('全库已恢复');
     const passages=e.passages.map(p=>{
       const row=docs.get(p.documentId);
@@ -58,16 +62,29 @@ async function understanding(root,inventory,threads) {
     });
     for(const premise of e.uses)if(byId.get(premise.id)?.status!=='current')
       reasons.push('依据已修订、撤回或待复核 '+premise.topic);
-    const item={...e,passages,authors,status:reasons.length?'recheck':'current',reasons};
+    const {baseline,...visible}=e;
+    const item={...visible,...diagnostics,passages,authors,status:reasons.length?'recheck':'current',reasons};
     byId.set(e.id,item);items.push(item);
   }
-  return {cursor,items,events,parent,latest};
+  const affected=[];
+  for(const i of items)if(i.status==='recheck') {
+    const targets=new Map((i.tracks??[]).filter(x=>x.kind!=='reading').map(x=>[x.id,x]));
+    for(const t of threads)for(const [id,state] of Object.entries(t.reviews??{})) {
+      if(targets.has(id))continue;
+      const shared=state.links.some(l=>i.authors.some(a=>a.thread===l.thread && a.message===l.message)) ||
+        state.materials.some(m=>i.passages.some(p=>p.currentPath===m.path && p.quote===m.quote));
+      if(shared)targets.set(id,{kind:'candidate',id,thread:t.id,sharedEvidence:true});
+    }
+    for(const x of targets.values())affected.push({topic:i.topic,kind:x.kind,id:x.id,thread:x.thread,
+      sharedEvidence:!!x.sharedEvidence,reasons:i.reasons});
+  }
+  return {cursor,items,events,parent,latest,model,affected};
 }
 
 async function change(root,inventory,args) {
   const work=openWork(root);
   return withWriter(root,async generation=>{
-    const {threads,warnings}=await work.list();
+    const {threads,warnings}=await work.list(undefined,{reviewDecisions:true});
     const model=await understanding(root,inventory,threads);
     const [cursor,target,kind,...params]=args;
     requireThat(generation===inventory.generation && cursor===model.cursor &&
@@ -82,9 +99,23 @@ async function change(root,inventory,args) {
     } else {
       const [scope,claim,next,reason,...refs]=params;
       requireThat(types.includes(kind) && [scope,claim,next,reason].every(x=>x?.trim()),'请提供类型、范围、判断、下一处和理由');
+      const tracks=[],relations=[],watch=[];
       const passages=[],authors=[],uses=[],index=new Map(threads.map(t=>[t.id,t]));
       while(refs.length) {
         const flag=refs.shift();
+        if(flag==='--watch') {
+          const term=refs.shift()?.trim().toLowerCase();
+          requireThat(term,'请提供人物、事件、日期或物件');watch.push(term);continue;
+        }
+        if(flag==='--relation') {
+          const mode=refs.shift(),key=refs.shift(),other=model.latest.get(key);
+          requireThat(['supports','refutes','limits','except','replaces','questions'].includes(mode) &&
+            other && !other.withdrawn && key!==topic,'请核对关系和目标主题');
+          relations.push({mode,topic:key,revision:other.id});continue;
+        }
+        if(['--reading','--repair','--candidate','--choice','--impact'].includes(flag)) {
+          tracks.push(evidence.bind(model.model.index,flag.slice(2),refs.shift()));continue;
+        }
         if(flag==='--uses') {
           const key=refs.shift(),premise=model.items.find(i=>i.topic===key);
           requireThat(premise?.status==='current' && key!==topic,'先核实上游理解，不得自引');
@@ -102,10 +133,12 @@ async function change(root,inventory,args) {
           authors.push(ref);
         }
       }
-      requireThat(passages.length+authors.length+uses.length>0,'请引用依据');
+      requireThat(passages.length+authors.length+uses.length+tracks.length>0,'请引用依据');
       if(['intent','preference'].includes(kind))requireThat(authors.length,'作者意图或偏好需要原话，推断请用 inference');
       if(['fact','speech','knowledge'].includes(kind))requireThat(passages.length,'请引用正文');
-      Object.assign(entry,{kind,scope,claim,next,reason,passages,authors,uses});
+      Object.assign(entry,{kind,scope,claim,next,reason,passages,authors,uses,relations,watch,tracks});
+      if(kind==='handoff')entry.progress=model.model.progress;
+      entry.baseline=evidence.scan(entry,model.model.sources).map(h=>h.signature);
     }
     const dir=await directory(root,['.penn','understanding'],true);
     await publish(dir,entry.parent+'.json',entry);

@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.16.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.17.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -210,6 +210,44 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 **Resuming.** A short excerpt helps locate the earlier line. To compare text later, explicitly ask the editor to save a separate full copy in the reading note. Vault history restoration does not roll back these records. Without earlier text the editor must reread.
 
 **Renaming.** Ask for missing paths and files with identical content. Confirm a move or rename before continuing a reading record. Check copies, splits, merges and rewrites separately. Comments and citation paths need separate attention.
+
+## How to keep a misreading out of the next session (0.17.0)
+
+In Empty Seat the inspector circles the 15th in a column. A reviewer assumes the column is on the ticket and asks the next session to change the 15th to the 16th. The author later specifies that the ticket shows the 16th. The circle is on the interview record. Following the old instruction would erase the intended discrepancy.
+
+### Start with live work
+
+With permission to read the entire work and discussions, run `node scripts/review.cjs briefing Work` from penn-review. Check warnings and identity alerts. Read handoff.live for downstream checks and repairs. Compare outstanding and acceptedIssues. Only current notes and questions appear in their active lists. See outdated for reasons and before-and-after changes. Never act on stale instructions in recheck. If there is no current note, rebuild the handoff from the text, author messages, verification reasons and unread material.
+
+As the author you can ask “Which line made you think the date needs editing? Show me the ticket, the interview record and the last review reason.” Point out the passage and exceptions. The reviewer should correct the same topic and identify advice to revisit.
+
+### What would disprove my reading?
+
+A dead phone does not prove he missed the notice. Check matching lines, messages, related claims and links in handoff.leads. Read adjacent sentences. Search aliases, synonyms and the opposite sequence of events. If he read the notice before the battery died, record that knowledge first. Then correct the inference and review dependent advice. Knowledge alone does not prove a lie.
+
+Get permission to save records. Refresh briefing after each write. Use current memoryCursor, cursor and key values. Substitute actual paths, IDs, excerpts and versions.
+
+```sh
+node scripts/review.cjs understand Work memoryCursor new inference Platform "He may have missed the notice" "Check messages" "Dead phone" --quote 17.md version "battery died" --watch delay --watch read
+node scripts/review.cjs understand Work memoryCursor new knowledge "Before shutdown" "He read the notice" "Check dialogue" "Missed the sequence" --quote Messages.md version "read the delay notice" --relation refutes oldTopic
+```
+
+Link new evidence to a specific previous revision with supports, refutes, limits, except, replaces or questions. All except supports request a review. Correct the same topic with all relevant evidence. Text matches can miss paraphrases or find namesakes. Repeat --watch for extra terms. Search existing material before recording a first interpretation. The reviewer must judge meaning.
+
+### How much does one author edit tell you?
+
+Compare proposals, trials, acceptances, undo and actual text in handoff.choices. Record an observation with inference and --choice candidateID. The author may have cut “He was nervous” because his hands already shook. Find a scene where the author kept a thought. Ask “Should this action convey his nerves on its own, or should we avoid his thoughts throughout this chapter?” If the author says “Only on the platform,” cite the message and scope in preference. Link it to the old preference with limits. Check handoff.affected for advice sharing the source message or quote. One acceptance, undo or silence cannot establish a lasting preference. Withdrawing a judgment preserves history and backups. There is no command to erase these records permanently.
+
+### Bind a handoff to the work it requests
+
+```sh
+node scripts/review.cjs understand Work memoryCursor new handoff "Chapter 19" "Distinguish ticket and interview record" "Check the circle" "Ambiguous column" --impact issueId --reading 19.md
+node scripts/review.cjs impact Work 19.md cursor key misread "The interview says 15. The ticket says 16."
+```
+
+Use --impact issueId, --repair openedBy, --candidate candidateID and --reading path as applicable. Changed dependencies remove old instructions from notes. Without direct task links, progress changes across the work trigger conservative review. Update the same topic and refresh briefing. Use understanding for previous evidence and judgments. The system does not write a new literary judgment for you.
+
+For downstream impacts use fixed, misread, kept, withdrawn, superseded or deferred. Give the evidence, successor or missing information. Deferred remains open. For a misread accepted passage, first audit valid again. Use resolve misread with --passage and a cited source or decision. Repeat --frame for context inside the selection, for example `--frame ActualDate "Ticket shows 16"`. Changes to cues such as dreams block automatic carryover. Read across paragraphs for viewpoint shifts, irony and implication.
 
 ## How can a reviewer correct a misreading? (0.16.0)
 
