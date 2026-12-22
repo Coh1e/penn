@@ -11,12 +11,15 @@ const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cj
 
 const memory=require('./understanding.cjs');
 const usage = [
+  'node review.cjs issues <作品根目录> [问题ID]',
+  'node review.cjs issue <作品根目录> <memoryCursor> new open <问题> <候选> [--correction key] [--repair openedBy] [--impact issueId] [--topic 主题]',
+  'node review.cjs issue <作品根目录> <memoryCursor> <问题ID> <carry|defer|resolve|manual|keep|reopen> <理由> <候选>',
   'node review.cjs replacement <作品根目录> <memoryCursor> <新版候选> link <解决事项> <旧候选> <遗留事项>',
   'node review.cjs retain <作品根目录> <memoryCursor> <主题> refresh <核对理由>',
   'node review.cjs retain <作品根目录> <memoryCursor> <主题> reword <等义理由> <新表述>',
-  'node review.cjs premise <作品根目录> <memoryCursor> <候选> <confirmed|uncertain|invalid|pending> <理由> <主题>',
+  'node review.cjs premise <作品根目录> <memoryCursor> <候选> <confirmed|uncertain|invalid|pending|retain> <理由> <主题>',
   'node review.cjs inspect <作品根目录> <memoryCursor> <候选> <partial|checked> <范围与下一步>',
-  'node review.cjs delivery <作品根目录> <memoryCursor> <新版候选> <verified|keep> <理由> [作者末条消息]',
+  'node review.cjs delivery <作品根目录> <memoryCursor> <新版候选> <verified|keep|defer|reject|both|select|clarify> <理由> [作者末条消息] [选中候选]',
   'node review.cjs coverage <作品根目录> [候选ID]',
   'node review.cjs premises <作品根目录> <memoryCursor> <候选ID> <linked|none|uncertain> <理由> [--topic 主题ID 修订ID 说明]... ',
   'node review.cjs corrections <作品根目录>',
@@ -420,14 +423,19 @@ async function main([command,root,...args]) {
   if (!root) throw new Error(usage);
   root=path.resolve(root);
   await assertPennScope(root);
-  if(['replacement','retain','premise','inspect','delivery','premises','coverage','understand','understanding','corrections','correction','lead'].includes(command)) {
-    const writing=['replacement','retain','premise','inspect','delivery','premises','understand','correction','lead'].includes(command);
+  if(['issue','issues','replacement','retain','premise','inspect','delivery','premises','coverage','understand','understanding','corrections','correction','lead'].includes(command)) {
+    const writing=['issue','replacement','retain','premise','inspect','delivery','premises','understand','correction','lead'].includes(command);
     const query=async()=>{
       const inv=await main(['inventory',root,'--reading']);
       if(writing)return memory.change(root,inv,args,command);
       if(args.length>1)throw Error(usage);
       const {threads,warnings}=await openWork(root).list(undefined,{reviewDecisions:true});
       const {cursor,items,events,queue,coverage}=await memory.understanding(root,inv,threads);
+      if(command==='issues') {
+        const issues=coverage.issues.filter(i=>!args.length||i.id===args[0]);
+        if(args.length&&!issues.length)throw Error('找不到写作问题');
+        return {memoryCursor:cursor,issues,history:events.filter(e=>e.operation==='issue'&&(!args.length||e.key===args[0])),warnings:[...inv.warnings,...warnings]};
+      }
       if(command==='coverage') {
         const history=events.filter(e=>['replacement','premises','premise','inspect','delivery'].includes(e.operation) && (!args.length||e.key===args[0]));
         const data=args.length?{candidate:coverage.candidates.find(r=>r.candidate===args[0])}:coverage;
@@ -481,8 +489,9 @@ async function main([command,root,...args]) {
     const impactGroups=[...grouped.values()];
     const priorities=[
       ...model.queue.open.map(j=>({task:j.preview?'核实旧判断':'复核受影响候选',path:j.path,key:j.key,candidate:j.candidate})),
+      ...model.coverage.openIssues.map(i=>({task:'跟进写作问题',...i})),
       ...model.coverage.toInspect.map(candidate=>({task:'清查候选理解依据',candidate})),
-      ...model.coverage.deliveries.filter(d=>!['kept','verified'].includes(d.status)).map(d=>({task:'跟进替代稿',...d})),
+      ...model.coverage.deliveries.filter(d=>!['kept','verified','superseded','rejected'].includes(d.status)).map(d=>({task:'跟进替代稿',...d})),
       ...identityAlerts.map(i=>({...i,task:'核对身份'})),
       ...model.items.filter(i=>i.status==='recheck').map(i=>({topic:i.topic,task:'重审理解',reasons:i.reasons,changes:i.changes})),
       ...missingThreads.map(t=>({path:t.path,task:'核对改名和批注去向',matches:t.matches})),
@@ -498,7 +507,7 @@ async function main([command,root,...args]) {
       outdated:model.items.filter(i=>['question','handoff'].includes(i.kind) && i.status==='recheck')
         .map(i=>({topic:i.topic,reasons:i.reasons,changes:i.changes})),
       live:[...model.model.index.values()].filter(x=>['impact','repair'].includes(x.kind)),
-      corrections:model.queue,coverage:model.coverage,
+      issues:model.coverage.issues,corrections:model.queue,coverage:model.coverage,
       leads:model.items.filter(i=>i.hits.length || i.related.length || i.links.length || i.dismissed.length)
         .map(i=>({topic:i.topic,hits:i.hits,related:i.related,links:i.links,dismissed:i.dismissed})),
       choices:model.model.choices,

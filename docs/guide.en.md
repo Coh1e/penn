@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.20.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.21.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -210,6 +210,18 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 **Resuming.** A short excerpt helps locate the earlier line. To compare text later, explicitly ask the editor to save a separate full copy in the reading note. Vault history restoration does not roll back these records. Without earlier text the editor must reread.
 
 **Renaming.** Ask for missing paths and files with identical content. Confirm a move or rename before continuing a reading record. Check copies, splits, merges and rewrites separately. Comments and citation paths need separate attention.
+
+## Where did the original problem go after three drafts? (0.21.0)
+
+The first draft wrongly says Xu Ning missed a shift change. The next removes the explanation. The author moves a cup to the edge of the desk. A later edit changes enamel to glass. The third draft restores enamel. Whether the gesture should be gentler remains a separate question.
+
+**Track each concern separately.** Start an issue for each problem, naming the first draft and its evidence. Use --replaces in the same thread. Carry each issue forward by ID and consult issues for its history. originalRemaining records the delivery note. Read openIssues and outstanding for current work. Reconstruct older issues by reading the thread.
+
+**Record what the author chose.** Distinguish deferral, rejection, keeping both alternatives, choosing a specific earlier draft and explicitly retaining the original. Cite the reply and ask when ambiguous. Leave adoption to the author.
+
+**Check the text on the page.** Compare original, trial, accepted and current wording under prose. Ask for relocation if the anchor is lost. Verify the replacement and resolve each problem separately. Verified successors retire old delivery reminders while unresolved work stays visible. Recheck changed passages and evidence before declaring a recurrence. For a small gesture edit, reassess each premise and carry over only those still supported.
+
+“Make it gentler” could mean pushing the cup with two fingers. Adding “without a sound” may imply a wish to avoid alerting someone. Check viewpoint, listeners and intent before adding that implication.
 
 ## Does a scenery edit reopen every review? (0.20.0)
 

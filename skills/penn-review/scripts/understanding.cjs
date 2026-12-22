@@ -4,6 +4,7 @@
 const {randomUUID}=require('node:crypto');
 const path=require('node:path');
 const evidence=require('./evidence.cjs');
+const issues=require('./issues.cjs');
 const workflow=require('./workflow.cjs');
 const premises=require('./premises.cjs');
 const corrections=require('./corrections.cjs');
@@ -97,7 +98,7 @@ async function understanding(root,inventory,threads) {
   for(const job of queue.open)if(!affected.some(a=>a.topic===job.topic && a.id===job.candidate))
     affected.push({kind:'candidate',topic:job.topic,id:job.candidate,thread:job.thread,key:job.key,
       reasons:['纠错后仍须核验'],sharedEvidence:job.routes.some(r=>['material','author'].includes(r.kind))});
-  return {cursor,items,events,parent,latest,model,affected,queue,docs,registry,coverage:workflow.enrich(premises.coverage(registry,queue,files,threads),model,events,latest,items,threads,generation)};
+  return {generation,cursor,items,events,parent,latest,model,affected,queue,docs,registry,coverage:workflow.enrich(premises.coverage(registry,queue,files,threads),model,events,latest,items,threads,generation)};
 }
 
 async function change(root,inventory,args,operation='understand') {
@@ -110,10 +111,11 @@ async function change(root,inventory,args,operation='understand') {
       !warnings.length && !inventory.warnings.length,'理解、讨论或文稿已变，请重新 briefing');
     if(!['understand','retain'].includes(operation)) {
       const [reason]=params;
-      requireThat((['replacement','premises','premise','delivery'].includes(operation)||params.length===1) && reason?.trim(),'请提供理由');
+      requireThat((['issue','replacement','premises','premise','delivery'].includes(operation)||params.length===1) && reason?.trim(),'请提供理由');
       const id=randomUUID(),entry={id,topic:id,parent:model.parent,generation,at:new Date().toISOString(),
         operation,key:target,status:kind,reason};
-      if(['replacement','premise','inspect','delivery'].includes(operation))workflow.annotate(entry,params,model);
+      if(operation==='issue')issues.change(entry,params,model);
+      else if(['replacement','premise','inspect','delivery'].includes(operation))workflow.annotate(entry,params,model);
       else if(operation==='premises') {
         const existing=premises.amend(entry,params.slice(1),model);
         if(existing)return existing;

@@ -14,6 +14,15 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 区分任务目标和读取权限。从 0.9.0 起，`list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
 
 
+## 0.21.0 追踪同一个写作问题
+
+先确认全作、材料和讨论读取权限。只读时只报告。获准写记录才用下列命令，前缀 node scripts/review.cjs，每次写前重取 briefing 的 memoryCursor。
+
+1. 按作者想达到的效果拆分问题。事实、动机、物件、动作各自核对。作者说“轻一点”，可通过动作幅度、句长或停顿实现。检查视角和潜台词，不要擅自加怕被听见的动机。每件事一次 `issue 作品 memoryCursor new open 问题 起始候选ID`，按需重复加 --topic 主题ID、--correction key、--repair openedBy、--impact issueId。返回 key 是问题ID。旧稿先读 originalRemaining，按需补记。
+2. 查 `issues 作品 [问题ID]`、handoff.issues、coverage.openIssues、候选的 prose、lineage 和 issueIds。用 --replaces 或 replacement 连上同卡旧稿，再用 `issue 作品 memoryCursor 问题ID carry 理由 新候选ID` 逐件继承。暂缓用 defer。交稿说明保留历史，当前未决看 outstanding。旧稿 superseded 仅表示后稿已核验，不能替其他问题结案。
+3. `delivery 作品 memoryCursor 新候选ID defer 理由 作者末条消息ID` 可改用 reject、both、keep、clarify。select 末尾另附具体选中的同卡候选ID。暂缓、拒绝、并存、明确保留原稿、待澄清和选定版本要分开。先核整条作者原话，字面校验无法理解反讽或混合选择。沉默不登记，选定后仍等实际采纳。新回复重新核对。
+4. 比较 prose.original、trial、accepted、current。定位丢失不猜。局部试改核对前后文字，canRetain 为真且该项含义不变才用 `premise 作品 memoryCursor 候选ID retain 理由 主题ID`，逐项处理。新版完成 inspect、audit、待修和 delivery verified 后，按 refs 查原纠错、修复和下游影响，各自核实处理。用 `issue 作品 memoryCursor 问题ID resolve 核验理由 新候选ID`。作者明确保留用 keep，手改并重新定位用 manual。每次只结一件。对照 verifiedText 与 current，recheck 先查是否复发，复发用 reopen，再交替代稿。切勿代为采纳或撤销。
+
 ## 0.20.0 续查、沿用结论与替代稿
 
 以下命令接在 node scripts/review.cjs 后。确认可读全作、讨论和引用，获准写判断、引文和进度后才登记。每次写前重新取 briefing 的 memoryCursor。只读时列出建议、证据和未决，不写。

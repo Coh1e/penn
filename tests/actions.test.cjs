@@ -844,3 +844,38 @@ for(const choice of ['keep','accept'])test('替代稿跟踪 '+choice,async t=>{
   await fs.writeFile(filename,phrase('家人'));
   assert.equal(delivery().status,'verify');
 });
+
+test('夜班：跨三稿继承、逐项关闭、手改复发和选择',async t=>{
+  const {work,run,candidate,text,from,to,filename,reopen}=await setup(t);
+  const h=await candidate('空位'),old=h.messages.at(-1).id,b=()=>run('briefing'),cmd=(c,...a)=>run(c,b().memoryCursor,...a);
+  const reply=async body=>(await work.reply({id:h.id,parent:(await reopen()).messages.at(-1).id,body})).messages.at(-1).id;
+  const send=async (prev,body)=>{const id=await reply('再写一个');return run('respond',h.id,id,h.version,'candidate',body,
+    '--decision',h.id,id,id,'称呼','--replaces',prev,'称呼','待试读').message.id};
+  const a=cmd('issue','new','open','父亲称呼',old).key,z=cmd('issue','new','open','动作轻重',old).key;
+  const second=await send(old,'爸爸');
+  cmd('issue',a,'carry','保留称呼问题',second);
+  const wait=await reply('先等等，我明天再看。');
+  assert.throws(()=>cmd('delivery',second,'keep','误判',wait));
+  cmd('delivery',second,'defer','明天',wait);
+  assert.equal(b().handoff.coverage.deliveries[0].status,'deferred');
+  const third=await send(second,'阿爸');
+  cmd('issue',a,'carry','第三稿',third);
+  assert.throws(()=>cmd('issue',a,'resolve','提前',third));
+  const phrase=s=>text.slice(0,from)+s+text.slice(to),pos=s=>positionOf(phrase(s),from,from+s.length);
+  const current=await reopen();
+  await fs.writeFile(filename,phrase('阿爸'));
+  await work.record(current,{kind:'accept',candidate:third,body:'阿爸',insert:'阿爸',original:'父亲',before:pos('父亲'),position:pos('阿爸')});
+  cmd('premises',third,'none','称呼');
+  cmd('inspect',third,'checked','已查');
+  run('audit',b().revision,h.id,third,'valid','落稿已核');
+  cmd('delivery',third,'verified','落稿');
+  cmd('issue',a,'resolve','称呼已定',third);
+  const c=b().handoff.coverage;
+  assert.deepEqual(c.deliveries.map(d=>d.status),['superseded','verified']);
+  assert.deepEqual(c.openIssues.map(i=>i.id),[z]);
+  assert.equal(run('issues',a).history.length,4);
+  assert.equal(c.deliveries[1].originalRemaining,'待试读');
+  await fs.writeFile(filename,phrase('空位'));
+  assert.equal(run('issues',a).issues[0].status,'recheck');
+  assert.equal(b().handoff.coverage.deliveries[1].status,'verify');
+});
