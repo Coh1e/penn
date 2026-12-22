@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.13.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.14.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -210,6 +210,41 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 **Resuming.** A short excerpt helps locate the earlier line. To compare text later, explicitly ask the editor to save a separate full copy in the reading note. Vault history restoration does not roll back these records. Without earlier text the editor must reread.
 
 **Renaming.** Ask for missing paths and files with identical content. Confirm a move or rename before continuing a reading record. Check copies, splits, merges and rewrites separately. Comments and citation paths need separate attention.
+
+### How to resume after a rename in Empty Seat (0.14.0)
+
+Confirm access to the work and its discussions. Run these commands from penn-review. Get separate permission to write. Skip writes in a read-only review. Replace placeholders with query results.
+
+```sh
+node scripts/review.cjs inventory Work --reading
+node scripts/review.cjs move-file Work 18.md Seat.md newVersion "Author confirmed a rename"
+node scripts/review.cjs list Work Seat.md --all
+node scripts/review.cjs impacts Work --all
+```
+
+Check missingThreads, missingReadings, matches and the old excerpt with the author. The old path must be gone. Content must match. The target must have no independent history. Back up the vault including hidden folders. Finish active writes and close the vault. move-file leaves the manuscript in place. It continues reading progress and appends moves. Thread and message IDs, trials, acceptances, undo and review records stay connected. It updates citations, decision references and reading dependencies. Check threads and readings in the output. Verify current, author messages and citations at the new path. After interruption keep files unchanged and retry the same command. resume-reading transfers only progress. For duplicates, edits during a move, splits, merges or insufficient evidence, stop and ask. Read and locate each passage again.
+
+With vault history permission run `node scripts/review.cjs timeline Vault newVaultPath --follow` or use points. Check segments against thread IDs and times in moves. Use at with the snapshot ID and the path at that time. Old snapshots keep their names. A reused path can contain unrelated entries. Without threads, follow origin in reading --text and query old paths separately. Check generation after restore.
+
+### What remains in chapter 19 after you check chapter 18?
+
+Chapter 17 moves departure to the 16th. A character in 18 may lie about the 15th. Compare the chronology, narrator observations and character knowledge with the action in 19. Record the old reading, new evidence, exceptions and next passage to check. Ask about conflicts with author decisions. Preserve deliberate lies.
+
+Use --depends for direct sources in each chapter. New records retain indirect versions. Check dependencyChanges in inventory --reading. Ordinary mark-read keeps earlier impacts. After checking each chapter, list all remaining direct sources with --settle. Without sources this clears that chapter's dependencies. Check inventory and impacts --all again. Clearing 18 cannot clear 19. For missing legacy dependencies or unrecorded clues, search for names, dates, objects and consequences. Record each link.
+
+```sh
+node scripts/review.cjs mark-read Work 19.md cursor checked 42 "Ticket verified. Character still believes old date." --depends Seat.md version --settle
+```
+
+### How to check one of two repairs in a passage
+
+Read openedBy, reason, previousResolution, reopenedBecause and currentText in acceptedIssues. A new negation can reverse an intact quote. Check context, speaker and time limits. Only after verifying no effect on this issue, use path, version, currentVersion and quote from materialWarnings. Refresh revision before each write.
+
+```sh
+node scripts/review.cjs context Work revision threadID candidateID Dates.md oldVersion currentVersion "Evening of the 15th" unrelated "New station name does not affect ticket date" openedBy
+```
+
+Omit openedBy only for the whole candidate. Use recheck with the same scope to revoke. A new version triggers a check. An issue exception leaves the candidate warning visible. For changed or missing quotes or new meanings, check materials and decisions again. Verify each accepted passage. Repeating audit valid on identical wording and evidence preserves the repair. impacts --file filters candidates and related repairs by source. Use the full query at handoff. Say which line stays, why, and which chapter still needs attention.
 
 ## Pick up a new session
 

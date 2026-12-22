@@ -302,6 +302,29 @@ function applyAction(thread,a) {
     Number.isFinite(Date.parse(a.at)),'动作顺序或标识无效');
   const candidate = thread.messages.find(m=>m.kind==='candidate' && m.id===a.candidate);
   switch (a.kind) {
+    case 'relocate': {
+      note(a.from); note(a.to); value(a.reason);
+      check(a.from!==a.to && rev.test(a.version) && Array.isArray(a.messages),'迁移记录无效');
+      // Replay only references that existed at the move. Old snapshots remain immutable.
+      const translate=row=>{
+        if(!row.basis && !row.decisions && row.kind!=='context')return row;
+        const copy={...row};
+        if(row.kind==='context' && row.file===a.from)copy.file=a.to;
+        for(const key of ['basis','decisions']) if(row[key])
+          copy[key]=row[key].map(b=>b.path===a.from?{...b,path:a.to}:b);
+        return copy;
+      };
+      if(a.owner && thread.path===a.from) thread.path=a.to;
+      const ids=new Set(a.messages);
+      thread.messages=thread.messages.map(m=>ids.has(m.id)?translate(m):m);
+      thread.actions=(thread.actions??[]).map(translate);
+      break;
+    }
+    case 'context':
+      check(candidate && rev.test(a.version) && rev.test(a.current) &&
+        ['unrelated','recheck'].includes(a.mode),'语境判断无效');
+      note(a.file); value(a.quote); value(a.reason);
+      break;
     case 'materials':
       check(candidate && Array.isArray(a.basis),'文稿依据无效');
       for(const b of a.basis) { note(b.path); value(b.quote); check(rev.test(b.version),'缺少文稿版本'); }
@@ -476,7 +499,13 @@ function inspectCandidate(t,m,sources,materialWarnings=[]) {
   const accepted=t.adopted?.candidate===m.id ? t.adopted : null;
   const wording=accepted?.body??trial??m.body;
   const rebound=actions.findLast(a=>a.kind==='materials');
-  const inputs=[m.id,correction?.id,links];
+  // The location displayed to readers can change without changing the author's words.
+  const stableLinks=JSON.parse(JSON.stringify(links,(key,v)=>{
+    if(!v?.thread || !v.path)return v;
+    const first=sources.get(v.thread)?.actions?.find(a=>a.kind==='relocate' && a.owner);
+    return first?{...v,path:first.from}:v;
+  }));
+  const inputs=[m.id,correction?.id,stableLinks];
   if(rebound || materialWarnings.length) inputs.push(rebound?.id,materialWarnings);
   const evidence=digest(JSON.stringify(inputs));
   const token=digest(JSON.stringify([evidence,wording]));
@@ -522,12 +551,23 @@ function openRepairs(t,text,sources) {
     const original=lineage.findLast(a=>a.candidate===failure.candidate);
     if(!original) continue;
     const proof=proofs.get(failure.id);
-    const state=t.reviews[original.candidate], replacement=t.reviews[active?.candidate];
+    // A context exception for one repair must not clear the candidate or its siblings.
+    const scoped=id=>{
+      const review=t.reviews[id];
+      if(!review?.materialWarnings.length)return review;
+      const remaining=review.materialWarnings.filter(b=>!b.intact || actions.findLast(a=>
+        a.kind==='context' && a.issue===failure.id && a.candidate===id && a.file===b.path &&
+        a.version===b.version && a.current===b.currentVersion && a.quote===b.quote)?.mode!=='unrelated');
+      return remaining.length===review.materialWarnings.length?review:
+        inspectCandidate(t,t.messages.find(m=>m.id===id),sources,remaining);
+    };
+    const state=scoped(original.candidate), replacement=active?.candidate===original.candidate?state:scoped(active?.candidate);
     const signature=digest(JSON.stringify([state.evidence,replacement?.evidence,
       active?.candidate,active?.id,actual]));
     if(proof && range && proof.signature===signature &&
       (!proof.author || sources.get(proof.author.thread)?.messages.find(m=>m.id===proof.author.message)?.body===proof.author.quote) &&
-      (!proof.audit || replacement?.audit?.id===proof.audit)) continue;
+      (!proof.audit || (replacement?.audit?.status==='valid' &&
+        replacement.audit.token===actions.find(a=>a.id===proof.audit)?.token))) continue;
     const replaced=detached || active?.id!==original.id;
     const proposed=t.messages.some(m=>m.kind==='candidate' && m.basis[0].quote===original.insert &&
       m.id!==original.candidate);
@@ -535,6 +575,10 @@ function openRepairs(t,text,sources) {
       materialWarnings:[...state.materialWarnings,...(state===replacement?[]:replacement?.materialWarnings??[])],
       reason:failure.reason,openedBy:failure.id,needsReview:state.needsReview,signature,
       currentText:actual,currentCandidate:active?.candidate,previousProof:proof?.id,
+      previousResolution:proof && {reason:proof.reason,text:proof.after,at:proof.at},
+      reopenedBecause:proof && (!range?'无法定位':actual!==proof.after?'现稿选区变化':
+        active?.candidate!==proof.currentCandidate?'采纳版本变化':
+        state.materialWarnings.length || replacement?.materialWarnings.length?'文稿依据待核对':'决定、复核或采纳证据变化'),
       status:!range?'check-location':replaced?'verify':proposed?'proposed':'open'});
   }
   return issues;
@@ -637,7 +681,10 @@ function openWork(root) {
           a.before.version===b.version && a.position.version===doc?.version;
         const reason=!doc?'无法读取参考材料':!doc.text.includes(b.quote)?'原引文已改变或移除':
           doc.version!==b.version && !ownEdit?'引文仍在，文稿已改，请核对语境':null;
-        if(reason)warnings.push({...b,currentVersion:doc?.version??null,reason});
+        const context=t.actions?.findLast(x=>x.kind==='context' && !x.issue && x.candidate===m.id &&
+          x.file===b.path && x.quote===b.quote && x.version===b.version && x.current===doc?.version);
+        if(context?.mode==='unrelated' && doc?.text.includes(b.quote))continue;
+        if(reason)warnings.push({...b,intact:!!doc?.text.includes(b.quote),currentVersion:doc?.version??null,reason});
       }
       return warnings;
     }
@@ -651,7 +698,7 @@ function openWork(root) {
       }
       if(t.actions?.some(a=>a.kind==='audit' && a.status==='invalid')) {
         let text;
-        try {text=await source(t.path);} catch(e) {warnings.push(t.path+' · '+e.message);}
+        try {text=await source(t.path);} catch(e) {t.locationWarning=t.path+' · '+e.message;}
         t.repairs=openRepairs(t,text,sources);
         if(t.repairs.length)t.repair=t.repairs[0];
       }
@@ -788,18 +835,50 @@ function openWork(root) {
     await publish(dir,entry.parent+'.json',entry);
     return entry;
   }
-  async function markRead(file,cursor,stage,line,reason,dependencies=[],snapshot=false) {
+  async function markRead(file,cursor,stage,line,reason,dependencies=[],snapshot=false,settle=false) {
     const state=await reading(file,true);
     check(state.cursor===cursor,'文稿或阅读进度已变，请重新 reading');
     check(['skim','partial','close','checked'].includes(stage) && Number.isInteger(line) &&
       line>=1 && line<=state.lines,'请核对阅读阶段和行号');
-    for(const d of dependencies) {
+    const prior=state.last?.dependencies??[];
+    const continuing=!dependencies.length && !settle;
+    if(continuing)dependencies=prior;
+    const inherited=new Map();
+    const retain=d=>{if(d.path!==file)inherited.set(JSON.stringify([d.path,d.version]),d);};
+    if(!settle) for(const d of [...prior,...state.last?.inherited??[]])retain(d);
+    if(!continuing)for(const d of dependencies) {
       check(d.path!==file && digest(await source(d.path))===d.version,'阅读依据已变或引用自身');
     }
+    // Pin the upstream versions seen by this chapter, independently of later reads.
+    const queue=dependencies.map(d=>d.path),seen=new Set([file]);
+    const accepted=new Map();
+    if(queue.length) {
+      const {threads,warnings}=await list();
+      check(!warnings.length,'请先核对无法读取的讨论');
+      for(const t of threads)if(t.adopted) {
+        const m=t.messages.find(m=>m.id===t.adopted.candidate);
+        if(!accepted.has(t.path))accepted.set(t.path,[]);
+        for(const b of materials(t,m)) {
+          const ctx=t.actions.findLast(a=>a.kind==='context' && !a.issue && a.candidate===m.id &&
+            a.file===b.path && a.version===b.version && a.quote===b.quote);
+          if(b.path!==t.path)accepted.get(t.path).push({path:b.path,version:ctx?.mode==='unrelated'?ctx.current:b.version});
+        }
+      }
+    }
+    for(const upstream of queue) {
+      if(seen.has(upstream))continue;
+      seen.add(upstream);
+      const last=(await readingLog(upstream)).at(-1);
+      for(const d of [...last?.dependencies??[],...last?.inherited??[],...accepted.get(upstream)??[]]) {
+        retain({...d,via:d.via??upstream});
+        queue.push(d.path);
+      }
+    }
+    for(const d of dependencies)inherited.delete(JSON.stringify([d.path,d.version]));
     const rows=state.text.split('\n'),i=line-1;
     const anchor={hash:digest(rows[i]),excerpt:rows[i].slice(0,180),
       before:i?digest(rows[i-1]):null,after:i+1<rows.length?digest(rows[i+1]):null};
-    return saveReading(state,{stage,line,anchor,reason:value(reason),dependencies,snapshot:snapshot?state.text:undefined});
+    return saveReading(state,{stage,line,anchor,reason:value(reason),dependencies,inherited:[...inherited.values()],settle,snapshot:snapshot?state.text:undefined});
   }
   async function resumeReading(from,to,cursor,previous,reason) {
     const state=await reading(to);
@@ -810,7 +889,46 @@ function openWork(root) {
     try {await source(from); throw Error('原路径仍存在，请区分副本和移动');}
     catch(e) {if(e.code!=='ENOENT')throw e;}
     return saveReading(state,{stage:last.stage,line:last.line,anchor:last.anchor,reason:last.reason,
-      snapshot:last.snapshot,dependencies:last.dependencies,origin:{from,previous,reason:value(reason),history}});
+      snapshot:last.snapshot,inherited:last.inherited,dependencies:last.dependencies,origin:{from,previous,reason:value(reason),history}});
+  }
+  async function moveFile(files,from,to,version,reason) {
+    note(from);note(to);value(reason);
+    const state=await reading(to);
+    check(files.includes(to) && state.version===version,'目标已变，请重新 inventory');
+    try {await source(from);throw Error('原路径仍存在，请区分副本和移动');}
+    catch(e) {if(e.code!=='ENOENT')throw e;}
+    const {threads,warnings}=await list();
+    check(!warnings.length,'请先核对无法读取的讨论');
+    const last=(await readingLog(from)).at(-1);
+    const moved=t=>t.actions?.some(a=>a.kind==='relocate' && a.owner &&
+      a.from===from && a.to===to && a.version===version);
+    const owners=threads.filter(t=>t.path===from);
+    check(!threads.some(t=>t.path===to && !moved(t)) &&
+      (!state.last || last && state.last.origin?.previous===last.id),'目标已有独立历史');
+    check(last ? last.version===version && last.generation===state.generation :
+      owners.some(t=>(t.position?.version??t.version)===version) || threads.some(moved),
+      '旧记录与现稿不符，不可自动迁移');
+    const reads=[];
+    for(const file of files) {
+      if(file!==to && digest(await source(file))===version)throw Error('多个同内容文件，请先确认副本');
+      const entry=(await readingLog(file)).at(-1);
+      if(entry && [...entry.dependencies??[],...entry.inherited??[]].some(d=>d.path===from || d.via===from))
+        reads.push(entry);
+    }
+    const refs=r=>[...r.basis??[],...r.decisions??[]].some(b=>b.path===from) ||
+      r.kind==='context' && r.file===from;
+    const affected=threads.filter(t=>t.path===from || t.messages.some(refs) || t.actions?.some(refs));
+    // Each append is exclusive and independently replayable. Retry the same move after interruption.
+    if(last && !state.last)await resumeReading(from,to,state.cursor,last.id,reason);
+    for(const t of affected)await record(t,{kind:'relocate',owner:t.path===from,from,to,version,reason,
+      messages:t.messages.map(m=>m.id)});
+    const translate=ds=>ds?.map(d=>({...d,path:d.path===from?to:d.path,via:d.via===from?to:d.via}));
+    for(const entry of reads) {
+      const dir=await directory(root,['.penn','reading',digest(entry.file)]);
+      await publish(dir,entry.id+'.json',{...entry,parent:entry.id,id:randomUUID(),at:new Date().toISOString(),
+        dependencies:translate(entry.dependencies),inherited:translate(entry.inherited),migration:{from,to,reason}});
+    }
+    return {from,to,threads:affected.map(t=>t.id),readings:reads.map(e=>e.file),continued:!!last};
   }
   async function missingReadings(rows) {
     let dir;
@@ -834,6 +952,15 @@ function openWork(root) {
     check(!warnings.length && revision===revisionOf(threads,await generation(root)),'讨论已变化或无法读取，请重新 impacts');
     const t=threads.find(t=>t.id===id);
     const author=(src,key)=>src?.messages.find(m=>m.id===key && m.role==='author');
+    if(kind==='context') {
+      const [file,version,current,quote,mode,reason,issue]=args;
+      if(issue)check(t?.actions?.some(a=>a.id===issue && a.kind==='audit' && a.status==='invalid'),'问题标识无效');
+      check((args.length===6 || args.length===7 && issue) && t?.reviews?.[mid]?.materials.some(b=>b.path===file &&
+        b.version===version && b.quote===quote),'请指定候选的确切引文和原版本');
+      const text=await source(file);
+      check(version!==current && digest(text)===current && text.includes(quote),'语境已变或引文不在，请核对文稿');
+      return record(t,{kind,candidate:mid,file,version,current,quote,mode,reason,issue});
+    }
     if(kind==='materials') {
       const [reason,...refs]=args;
       check(t?.reviews?.[mid] && refs.length%3===0,'请指定候选、修订理由和完整文稿依据');
@@ -843,6 +970,8 @@ function openWork(root) {
         check(digest(text)===version && text.includes(value(quote)),'参考文稿版本或引文不符，请重新 reading');
         basis.push({path:file,version,quote});
       }
+      const prev=t.actions?.findLast(a=>a.kind===kind && a.candidate===mid);
+      if(prev && JSON.stringify(prev.basis)===JSON.stringify(basis))return prev;
       return record(t,{kind,candidate:mid,reason,basis});
     }
     if(kind==='scope') {
@@ -879,7 +1008,7 @@ function openWork(root) {
       } else if(mode==='replacement') {
         const verdict=t.reviews[t.adopted?.candidate]?.audit;
         check(args.length===3 && changed && t.adopted?.insert===current &&
-          verdict?.status==='valid' && t.actions.indexOf(verdict)>t.actions.indexOf(t.adopted),
+          verdict?.status==='valid' && t.actions.indexOf(verdict)>t.actions.findIndex(a=>a.id===t.adopted.id),
           '请在采纳后复核实际替代稿，正文须变化且复核有效');
         proof.audit=verdict.id;
       } else {
@@ -920,6 +1049,7 @@ function openWork(root) {
         const items=d.change?.changes??(d.change?[d.change]:[]);
         return items.every(item=>item.later);
       }),'无法验证来源，请标为 pending');
+      if(status==='invalid' && state.audit?.status===status && state.audit.reason===reason)return state.audit;
       return record(t,{kind,candidate:mid,status,reason,token:state.token,evidence:state.evidence,wording:state.wording,links:state.links.map(d=>
         ({thread:d.thread,message:d.message,through:threads.find(s=>s.id===d.thread)?.messages.at(-1).id,change:d.change}))});
     }
@@ -931,10 +1061,12 @@ function openWork(root) {
       check(a && src.messages.at(-1).id===through && !decisions.some(d=>d.thread===thread && d.message===message),'请核对来源作者、末条消息及重复引用');
       decisions.push({thread,message,through,reason:why,path:src.path,quote:a.body,at:a.at});
     }
+    const previous=t.actions?.findLast(a=>a.kind==='links' && a.candidate===mid);
+    if(previous?.status===status && JSON.stringify(previous.decisions)===JSON.stringify(decisions))return previous;
     return record(t,{kind,candidate:mid,status,reason,decisions});
   }
   const write=fn=>(...args)=>withWriter(root,()=>fn(...args));
-  return {reading,missingReadings,resumeReading:write(resumeReading),markRead:write(markRead),annotate:write(annotate),create:write(create),list,get,reply:write(reply),locate,source,record:write(record),
+  return {moveFile:write(moveFile),reading,missingReadings,resumeReading:write(resumeReading),markRead:write(markRead),annotate:write(annotate),create:write(create),list,get,reply:write(reply),locate,source,record:write(record),
     generation:()=>generation(root),
     respond:opts=>withWriter(root,run=>{
       check((opts.generation??'0')===run,'全库已恢复，请重新 list 核对原稿与讨论，使用新 generation 写回。');

@@ -394,6 +394,12 @@ test('续读定位、可选版本比较、跨章理解重查、改名接续且�
   const info=inv();
   for(const file of [b,c]) assert.equal(info.files.find(r=>r.path===file).reading.understanding,'recheck');
   assert.ok(!JSON.stringify(info).includes('灯亮'));
+  mark(b,1,'--depends',a,changed.version,'--settle');
+  assert.equal(inv().files.find(r=>r.path===c).reading.understanding,'recheck');
+  mark(c,1);
+  assert.equal(inv().files.find(r=>r.path===c).reading.understanding,'recheck');
+  mark(c,1,'--depends',b,read(b).version,'--settle');
+  assert.equal(inv().files.find(r=>r.path===c).reading.dependencyChanges.length,0);
   await put(n,'开门\n纸袋\n等钟');
   const cursor=read(n).cursor,old=changed.last.id;
   await assert.rejects(work.resumeReading(a,n,cursor,old,'疑似副本'),/副本/);

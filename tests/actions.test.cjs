@@ -277,6 +277,19 @@ test('背光：两项独立问题、参考改写、已修重开、修订引文�
   await assert.rejects(work.annotate(q().revision,'resolve',h.id,old,pos('等钟').version,'误关','replacement'),/openedBy/);
   resolve();
   assert.equal(q().acceptedIssues.length,0);
+  save('audit',id,'valid','另一会话核实同一依据');
+  assert.equal(q().acceptedIssues.length,0);
+  const version=run('reading',doc).version;
+  await fs.writeFile(file,'十五晚班，另增票号');
+  const issue=q().acceptedIssues[0];
+  assert.ok(issue.previousResolution.reason);
+  const context=(mode,...only)=>save('context',id,doc,version,run('reading',doc).version,'十五晚班',mode,'日期不变',...only);
+  context('unrelated',issue.openedBy);
+  assert.equal(q().acceptedIssues.length,1);
+  context('recheck',issue.openedBy);
+  assert.equal(q().acceptedIssues.length,2);
+  context('unrelated');
+  assert.equal(q().acceptedIssues.length,0);
   await fs.writeFile(file,'不是十五晚班');
   assert.equal(q().acceptedIssues.length,2);
   assert.match(run('impacts','--file',doc).results[0].materialWarnings[0].reason,/语境/);
@@ -291,7 +304,37 @@ test('背光：两项独立问题、参考改写、已修重开、修订引文�
   assert.equal((await reopen()).messages.at(-1).basis[1].quote,'十五晚班');
   save('audit',id,'valid','确认修复');resolve();
   assert.equal(q().acceptedIssues.length,0);
+  await fs.rename(filename,path.join(path.dirname(filename),'新章.md'));
+  run('move-file',name,'新章.md',pos('等钟').version,'只改章名');
+  assert.equal(q().acceptedIssues.length,0);
+  assert.equal((await reopen()).adopted.candidate,id);
   await fs.rename(file,file+'.old');
   assert.match(run('impacts').results.find(r=>r.candidate===id).materialWarnings[0].reason,/无法读取/);
   assert.equal(q().acceptedIssues.length,2);
+});
+
+test('空座：改名后批注、跨章候选和进度一起续接，重复执行不重复追加',async t=>{
+  const {work,thread,text,filename,run,reopen}=await setup(t);
+  const next='入座.md',other='下车.md',root=path.dirname(filename);
+  await fs.writeFile(path.join(root,other),'站台');
+  const target=await work.create({path:other,text:'站台',from:0,to:2,body:'接上章'});
+  await work.respond({id:target.id,parent:target.messages[0].id,version:target.version,
+    kind:'candidate',body:'空座',basis:[{path:name,quote:'父亲'}]});
+  const mark=(f,...opts)=>run('mark-read',f,run('reading',f).cursor,'partial','1','座位',...opts);
+  mark(name);mark(other,'--depends',name,thread.version);
+  const history=require('../skills/penn-review/scripts/history.cjs').openHistory(root,openWork);
+  await history.capture();
+  await fs.rename(filename,path.join(root,next));
+  const move=()=>run('move-file',name,next,thread.version,'作者确认');
+  assert.equal(move().threads.length,2);
+  assert.equal(move().threads.length,0);
+  await history.capture();
+  const trail=run('timeline',next,'--follow');
+  assert.equal(trail.moves[0].from,name);
+  assert.equal(trail.segments[1].snapshots[0].exists,true);
+  assert.equal((await reopen()).path,next);
+  assert.equal((await work.get(target.id)).messages.at(-1).basis[1].path,next);
+  assert.equal(run('reading',other).last.dependencies[0].path,next);
+  assert.equal(run('reading',next).last.origin.from,name);
+  assert.equal(run('impacts','--file',next).results[0].materialWarnings.length,0);
 });

@@ -14,6 +14,43 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 区分任务目标和读取权限。从 0.9.0 起，`list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
 
 
+## 0.14.0 迁移与逐项核验
+
+### 改名后怎样接着读《空座》（0.14.0）
+
+先确认能读全作正文与讨论。在 penn-review 目录运行下列命令。只读时只查不记。写入前另取授权。以下参数用查询结果替换。
+
+```sh
+node scripts/review.cjs inventory 作品目录 --reading
+node scripts/review.cjs move-file 作品目录 十八.md 入座.md 新文件version "作者确认只改名"
+node scripts/review.cjs list 作品目录 入座.md --all
+node scripts/review.cjs impacts 作品目录 --all
+```
+
+对照 missingThreads、missingReadings、matches、旧摘录和作者确认。仅文件已移动、旧名消失、内容一致且目标没有独立历史时迁移。先备份含隐藏目录的库，结束写入轮次，关闭库。move-file 不动正文。它延续阅读记录，追加迁移动作，保留批注与消息 ID、试改、采纳、撤销和复核链，更新跨章引文、决定引用和阅读依赖。核对返回的 threads、readings，再查新路径的 current、原话和引用。中断后保持文件不变，重跑同一命令核对。resume-reading 只接进度。多个副本、改写后移动、拆合章或证据不足时停下，向作者核实，分别重读和重新定位。
+
+获准查全库历史后运行 `node scripts/review.cjs timeline 库根 库内新路径 --follow`，也可用 points。按 moves 的批注 ID 和时间核对 segments。旧快照保留旧名，用 at 加快照 ID 和当时路径回读。旧名可能被复用，不能整段认作同一篇。无批注时沿 reading --text 的 origin 找旧名分别查。恢复全库后重新核对 generation。
+
+### 第十八章读完了，第十九章还欠什么？
+
+十七章把发车改到十六日。十八章的“十五日”可能是人物说谎。对照年表、叙述者所见、人物当时知道什么，再看十九章据此作出的行动。写下旧判断、新证据、仍成立的例外和下一处要查的句子。正文和作者口径冲突先问。不要把谎话直接改成事实。
+
+每章用 --depends 登记直接依据。新记录会保存间接版本。inventory --reading 查 dependencyChanges。普通 mark-read 可续读并保留旧影响。逐章核完后才用下例，列全仍有效的直接依赖。--settle 不带依赖会清空本章依赖。再查目录和 impacts --all。十八章结案不代替十九章。旧版没有保存的间接关系、未登记的伏笔，要先搜索人名、日期、物件和后果，逐章补记。
+
+```sh
+node scripts/review.cjs mark-read 作品目录 十九.md cursor checked 42 "票面日期已核，人物仍误信旧日" --depends 入座.md 版本 --settle
+```
+
+### 同一段修过两处，怎样只复核相关的一处？
+
+先查 acceptedIssues 中的 openedBy、reason、previousResolution、reopenedBecause 和 currentText。引文仍在也可能多了一个“不”。查上下文、说话人和时间范围。只有确认这次变化与该问题无关，才按 materialWarnings 的 path、version、currentVersion、quote 登记。每次写入前重新取 revision。
+
+```sh
+node scripts/review.cjs context 作品目录 revision 批注ID 候选ID 年表.md 原版本 现版本 "十五日晚班" unrelated "新增站名不影响票面日期" openedBy
+```
+
+省略 openedBy 会作用于整条候选。用相同范围的 recheck 撤回。新版本重新检查。单项豁免仍保留候选警告。引文改变、丢失或含义变化时重查 materials 和决定链，逐项核验实际采纳文字。相同证据和措辞重复 audit valid 不重开。impacts --file 只查引用该材料的候选及相关待修，交接用全量查询。告诉作者哪句话保留、为什么、哪一章还欠核验。
+
 ## 0.13.0 作品本身改了，怎样更新理解
 
 以下从 penn-review 运行，省略前缀 `node scripts/review.cjs`。先确认可读取的作品、讨论、正文和引用文件，以及能否保存阅读笔记、引文或旧稿。impacts、list 可能读取全作讨论、引用文件和待修正文。单篇过滤不隔离读取。只读任务不登记。需要维护记录时避开单篇写作会话，每次动作前重新取 revision。正文 version、阅读 cursor 和讨论 revision 不可互换。
