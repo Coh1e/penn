@@ -168,8 +168,27 @@ class EditorThreads {
     this.drafts = new Map();
     this.writes = Promise.resolve();
     this.version = 0;
+    // Live Preview can replace the marked line while moving the caret.
+    // A matching press/release then has no native click target.
+    this.press = e => {
+      clearTimeout(this.clickFallback);
+      const mark=e.target.closest?.('.penn-anchor');
+      this.pressed=mark&&e.button===0&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey?
+        {id:mark.dataset.id,x:e.clientX,y:e.clientY,file:this.file()}:null;
+    };
+    this.release = e => {
+      const start=this.pressed;
+      this.pressed=null;
+      if(!start||e.button!==0||e.target.closest?.('.penn-anchor')?.dataset.id!==start.id||
+        Math.hypot(e.clientX-start.x,e.clientY-start.y)>3)return;
+      this.clickFallback=setTimeout(()=>{
+        if(!this.dead&&this.file()===start.file&&!this.panel?.busy&&
+          view.state.selection.main.empty&&this.items.some(i=>i.id===start.id))this.open(start.id);
+      },50);
+    };
     this.click = event => {
       const mark = event.target.closest?.('.penn-anchor,.penn-point');
+      if (mark) clearTimeout(this.clickFallback);
       if (mark?.classList.contains('penn-anchor') && !view.state.selection.main.empty) return;
       if (mark && !this.panel?.busy) this.open(mark.dataset.id);
     };
@@ -179,6 +198,8 @@ class EditorThreads {
         this.act('close');
       }
     };
+    view.dom.addEventListener('mousedown',this.press,true);
+    view.dom.addEventListener('mouseup',this.release,true);
     view.dom.addEventListener('click',this.click);
     view.dom.addEventListener('keydown',this.escape);
     plugin.editors.add(this);
@@ -188,6 +209,9 @@ class EditorThreads {
   destroy() {
     this.dead = true;
     this.flush();
+    clearTimeout(this.clickFallback);
+    this.view.dom.removeEventListener('mousedown',this.press,true);
+    this.view.dom.removeEventListener('mouseup',this.release,true);
     this.view.dom.removeEventListener('click',this.click);
     this.view.dom.removeEventListener('keydown',this.escape);
     this.plugin.editors.delete(this);

@@ -287,6 +287,41 @@ async function adoption(work, thread, expected) {
   assert.fail('Adoption state did not follow the editor for ' + thread.id);
 }
 
+async function longChapter(win,work) {
+  await closeCard(win);
+  const name='Long.md',quote='earlier this morning',filler='The garden lay still.\n\n'.repeat(100);
+  const text=filler+'She left '+quote+'.\n\n'+filler;
+  await win.evaluate(async ({name,text})=>{
+    await window.app.vault.create(name,text);
+  },{name,text});
+  const from=text.indexOf(quote);
+  const thread=await work.create({path:name,text,from,to:from+quote.length,body:'Check the time.'});
+  await win.evaluate(async name=>{
+    const app=window.app,leaf=app.workspace.getLeaf();
+    await leaf.openFile(app.vault.getAbstractFileByPath(name),{active:true,state:{mode:'source'}});
+    await app.workspace.revealLeaf(leaf);
+  },name);
+  await command(win,'refresh');
+  await win.evaluate(from=>{
+    const ed=window.app.workspace.activeLeaf.view.editor,pos=ed.offsetToPos(from);
+    ed.scrollIntoView({from:pos,to:pos},true);
+  },from);
+  const mark=win.locator('.markdown-source-view .penn-anchor').filter({hasText:quote});
+  await mark.click();
+  await discussion(win,thread);
+  await closeCard(win);
+  const box=await mark.boundingBox();
+  const y=box.y+box.height/2;
+  await win.mouse.move(box.x+2,y);
+  await win.mouse.down();
+  await win.mouse.move(box.x+box.width-2,y,{steps:8});
+  await win.mouse.up();
+  await sleep(150);
+  assert.ok(await win.evaluate(()=>window.app.workspace.activeLeaf.view.editor.somethingSelected()));
+  assert.equal(await win.locator(card).count(),0);
+  console.log('Verified scrolled anchor and drag selection');
+}
+
 async function main() {
   const dirs = prepare();
   const {vault} = dirs;
@@ -494,6 +529,7 @@ async function main() {
           }
         }
       }
+      if(launch===2&&!external&&!probe)await longChapter(win,work);
       assert.deepEqual(errors,[]);
     } catch(err) {
       console.log('Isolated test dialogs',await win.locator('.modal button,.notice-message,.penn-error').allTextContents());

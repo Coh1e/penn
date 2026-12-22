@@ -6,11 +6,11 @@
 
 **Discuss a passage with AI in Obsidian. Your draft changes only when you accept an edit.**
 
-[![Penn 0.21.12](https://img.shields.io/badge/Penn-0.21.12-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.21.12)
+[![Penn 0.21.13](https://img.shields.io/badge/Penn-0.21.13-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.21.13)
 ![Obsidian Desktop 1.12.7+](https://img.shields.io/badge/Obsidian_desktop-1.12.7%2B-7252ba)
 ![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-44546a)
 
-**[Download Penn](https://github.com/Coh1e/penn/releases/download/v0.21.12/penn-0.21.12.zip)**　·　[Illustrated guide](docs/guide.en.md)　·　[Why Penn (中文)](https://blog.coh1e.com/zh/writing/penn/)　·　[Oracle for AI](https://blog.coh1e.com/llms.txt)
+**[Download Penn](https://github.com/Coh1e/penn/releases/download/v0.21.13/penn-0.21.13.zip)**　·　[Illustrated guide](docs/guide.en.md)　·　[Why Penn (中文)](https://blog.coh1e.com/zh/writing/penn/)　·　[Oracle for AI](https://blog.coh1e.com/llms.txt)
 
 </div>
 
@@ -42,7 +42,7 @@ Read the note and its guide. Explain how to try an edit without changing my draf
 For installation, check the release and use its matching full bundle. Ask for my vault, allowed folder and file.
 Inspect first. Explain the impact and wait for my approval and a closed vault before installing.
 Help me check the Penn project folder first. On my first review, confirm the quote and its location.
-From 0.21.12, with permission to read the work, run `briefing WORK --summary` at takeover and before reporting. Check outstanding inspections and repairs, and tell the author which decisions remain.
+From 0.21.13, with permission to read the work, run `briefing WORK --summary` at takeover and before reporting. Check outstanding inspections and repairs, and tell the author which decisions remain.
 
 If the online guide lags, verify Wiki main by commit. On a mismatch use the bundled GUIDE and skills for the installed version. Say which source you could verify.
 With permission, compare closeReading with the chapter list. Resume in order. A search hit or a spot check does not mean you read a chapter.
@@ -54,4 +54,4 @@ Leave vault history alone. Wait for me to request a review. Reply in the thread 
 
 Your AI provider may receive the text and comments it reads. Limit access to the project folder. Time Machine is off by default. Both recording and restoration cover the entire vault.
 
-[Plugin only](https://github.com/Coh1e/penn/releases/download/v0.21.12/penn-obsidian-0.21.12.zip) · For manual installation. AI replies also require `penn-review` from the full bundle.
+[Plugin only](https://github.com/Coh1e/penn/releases/download/v0.21.13/penn-obsidian-0.21.13.zip) · For manual installation. AI replies also require `penn-review` from the full bundle.
