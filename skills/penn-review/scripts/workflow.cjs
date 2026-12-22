@@ -146,6 +146,9 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
       changed:!!tried&&currentText!==tried.insert};
     r.prose.canVerifyPart=!!active&&actual===active.insert&&state.audit?.status==='invalid'&&
       actions.indexOf(state.audit)>actions.indexOf(active)&&r.inspection.status==='checked'&&r.canFinish;
+    // Silence is neither adoption nor a request for a second version.
+    r.awaitingChoice=last.id===m.id&&!tried&&currentText===m.basis[0].quote&&
+      !state.needsReview&&state.audit?.status!=='invalid';
     if(!replaces&&!active)continue;
     const authorMessage=last.role==='author'&&t.messages.indexOf(last)>t.messages.indexOf(m)?last.id:undefined;
     const repairs=(t.repairs??[]).filter(i=>[m.id,replaces?.candidate].some(id=>[i.candidate,i.currentCandidate].includes(id)));

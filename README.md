@@ -6,11 +6,11 @@
 
 **在 Obsidian 里圈一句话，和 AI 在原处讨论。你点「采纳」，正文才会变。**
 
-[![Penn 0.21.11](https://img.shields.io/badge/Penn-0.21.11-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.21.11)
+[![Penn 0.21.12](https://img.shields.io/badge/Penn-0.21.12-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.21.12)
 ![Obsidian Desktop 1.12.7+](https://img.shields.io/badge/Obsidian_desktop-1.12.7%2B-7252ba)
 ![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-44546a)
 
-**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.21.11/penn-0.21.11.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
+**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.21.12/penn-0.21.12.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
 
 </div>
 
@@ -32,15 +32,21 @@
 
 把下面这段话交给能读写本地文件、运行 Node.js 的 AI。首次使用请选完整包。已有 Hole 数据时先备份。
 
+[神谕操作说明](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn.md) · [长篇接手与复核](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn-resume.md)
+
 ```text
-请先读 https://blog.coh1e.com/llms.txt 取神谕，从中文索引找到 Penn。长篇接手同时读 [续写与复核专题](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn-resume.md)。
+从 https://blog.coh1e.com/llms.txt 取神谕。它是总索引，请沿中文索引读完以下两篇。
+https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn.md
+https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn-resume.md
 读完条目和它引用的手册，先告诉我怎样试改而不动正文。
 如果我需要安装，请核对发行版本，使用同版完整包。先问库根、可读作品目录和目标文稿。
 只做检查，说明影响，等我同意并关闭目标库再安装。不要自行查看全库历史。
 先带我核对 Penn 设置里的作品目录。第一条批注请复述选中的原文和位置，确认我们看到的是同一处。
-0.21.11 起，获准读取全作后，接手和收尾都运行 `briefing 作品目录 --summary`。逐项核对遗留清查和正文修复，报告待作者决定的部分。
+0.21.12 起，获准读取全作后，接手和收尾都运行 `briefing 作品目录 --summary`。逐项核对遗留清查和正文修复，报告待作者决定的部分。
 
-若神谕版本落后于完整包，核对 Wiki main 的最新提交，按提交读取同版说明并对照包内技能。一条回复涉及不同章节时，先按技能用 relate --part 分清各项决定，再逐项引用。0.21.0 起，查 handoff.issues 和 coverage.openIssues，跨稿逐项跟进，核对作者选择和当前正文。0.20.0 起，查 coverage.toInspect 和 deliveries，逐项核对依据并跟进替代稿。无关改动回读后用 retain 沿用结论。0.19.0 起，先查 handoff.coverage，用 premises 补记或修正依据，分别报告未检查的候选和未处理的事项。0.18.0 起，用 --topic 绑定候选依据的判断版本，纠错后逐项检查 handoff.corrections.open。0.17.0 起，先查 briefing 中的 handoff.live、outdated 和 leads，核对实际进度与反证后再用当前交接，用 understanding 追溯旧判断。保存原话和引文要另获授权。使用 0.15.0 以上且获准读全作时，先用 briefing 核对改名、下游影响和逐项修复。旧版先查 inbox 和 acceptedIssues，按授权查 inventory --reading。用 trace 追溯作者决定，交稿时引用原话和文稿依据。0.14.0 起，即使没有新批注，也请按授权用 impacts --file 查旧建议和已修正文，核对前因后果，逐项报告还没解决的问题。
+线上版本滞后时，按 Wiki main 提交核对。版本仍不符就读同版完整包的 GUIDE 和技能，说明实际核实的来源。
+获准逐章精读时，按目录核对 closeReading 并顺读。关键词命中或专项核查不算读完全章。
+分清作者决定和作品理解，获准后才保存原话和引文。即使没有新回复，也核对改名、正文变化和受影响的旧建议，逐项回到现稿验收。
 我会在 Obsidian 写批注，等我叫你再处理。只回复原讨论，采纳留给我。
 ```
 
@@ -48,4 +54,4 @@
 
 AI 服务可能收到它读取的稿件和批注。只授权需要讨论的作品目录。全库时光机默认关闭，开启后会记录整个库，恢复也会影响整个库。
 
-[仅下载 Obsidian 插件](https://github.com/Coh1e/penn/releases/download/v0.21.11/penn-obsidian-0.21.11.zip) · 适合手动安装。让 AI 回复批注还需要完整包里的 `penn-review`。
+[仅下载 Obsidian 插件](https://github.com/Coh1e/penn/releases/download/v0.21.12/penn-obsidian-0.21.12.zip) · 适合手动安装。让 AI 回复批注还需要完整包里的 `penn-review`。

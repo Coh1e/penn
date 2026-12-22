@@ -936,7 +936,19 @@ function openWork(root) {
     check(run===await generation(root),'恢复后请重新 reading');
     const status=!last?'unread':last.generation!==run?'recheck':last.version!==version?'changed':last.stage;
     const rows=text.split('\n');
-    const result={file,status,version,generation:run,documentId:identity(file,history),
+    // Keep the last sequential bookmark apart from a later spot check.
+    // A close marker is a reader's declaration, never proof of comprehension.
+    const endLine=rows.findLastIndex(s=>s.trim())+1;
+    let log=history,bookmark;
+    while(log?.length) {
+      bookmark=log.findLast(e=>e.version===version&&e.generation===run&&
+        ['partial','close'].includes(e.stage));
+      if(bookmark)break;
+      log=log[0].origin?.history;
+    }
+    const closeReading={endLine,through:bookmark?.line??0,stage:bookmark?.stage,
+      complete:!!endLine&&bookmark?.stage==='close'&&bookmark.line>=endLine};
+    const result={file,status,version,generation:run,documentId:identity(file,history),closeReading,
       moves:lineage(history).moves,reusedPath:history.departed,tail:history.tail,
       cursor:digest(JSON.stringify([file,run,history.tail,version])),
       historyOrigin:history[0]?.origin?.previous,last,lines:rows.length,...(includeText?{text,history}:{})};

@@ -1070,3 +1070,39 @@ test('盐路：理解已清查不能掩盖漏查的作者决定，引用判断�
   run('links',b().revision,h.id,second,'linked','作者说',h.id,h.messages[0].id,second,'指代');
   assert.deepEqual(b().summary.authorChecks,[]);
 });
+
+test('花园：浏览、局部精读和专项查证不冒充读完，保留同版本连续进度',async t=>{
+  const {run,filename}=await setup(t);
+  const manuscript='初到庄园\n走廊哭声\n上锁的门\n\n';
+  await fs.writeFile(filename,manuscript);
+  const read=()=>run('reading',name),mark=(stage,line)=>run('mark-read',name,read().cursor,stage,String(line),'读至场景'),
+    summary=()=>run('briefing','--summary').summary.closeReading;
+  assert.equal(summary().remaining[0].endLine,3);
+  mark('skim',3);mark('checked',3);
+  assert.equal(summary().complete,0);
+  mark('close',1);mark('checked',3);
+  assert.equal(summary().remaining[0].through,1);
+  mark('close',3);mark('checked',1);
+  assert.deepEqual(summary(),{total:1,complete:1,remaining:[]});
+  await fs.appendFile(filename,'新章尾');
+  assert.equal(summary().remaining[0].through,0);
+  assert.equal(summary().remaining[0].status,'changed');
+});
+
+test('花园：首稿沉默单列待选，回复、改写或采纳后不再催选',async t=>{
+  const {run,work,filename,text,from,to,candidate,reopen}=await setup(t);
+  const h=await candidate('先前'),m=h.messages.at(-1).id;
+  const summary=()=>run('briefing','--summary').summary;
+  assert.deepEqual(summary().awaitingChoice,[{path:name,thread:h.id,candidate:m}]);
+  assert.deepEqual(summary().pending,[]);
+  const next=text.slice(0,from)+'先前'+text.slice(to);
+  await fs.writeFile(filename,next);
+  assert.deepEqual(summary().awaitingChoice,[]);
+  await work.record(await reopen(),{kind:'accept',candidate:m,body:'先前',insert:'先前',original:'父亲',before:positionOf(text,from,to),position:positionOf(next,from,to)});
+  assert.deepEqual(summary().awaitingChoice,[]);
+  const h2=await work.create({path:name,text:next,from,to,body:'再试'});
+  const c=await work.respond({id:h2.id,parent:h2.messages[0].id,version:h2.version,kind:'candidate',body:'后来'});
+  assert.equal(summary().awaitingChoice.length,1);
+  await work.reply({id:h2.id,parent:c.messages.at(-1).id,body:'不用改'});
+  assert.deepEqual(summary().awaitingChoice,[]);
+});

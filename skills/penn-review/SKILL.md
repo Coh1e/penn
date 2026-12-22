@@ -9,6 +9,16 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 作品批注位于 `.penn/threads/`，全库历史位于库根的 `.penn/history/`。遇到旧版 Hole 的 `.hole/`、旧插件仍启用或迁移未完成时，停止处理并说明需要关闭该库后用 `penn-setup` 核对迁移。禁止自行新建一份空记录、拼接两套数据或更改旧稿中的文字。迁移完成后重新读取批注和恢复标识。
 
+### 逐章精读（0.21.12）
+
+逐章精读前后都查 `briefing 作品 --summary` 的 closeReading。total 是可见文稿数，含附录，按授权目录核对缺章。remaining 中 through 指最近一次同版本连续阅读自报位置，endLine 是最后一个非空行。依次读完全文，输出被截断要从断点补齐。标记 partial 留下读到的行号，读至章末才标 close。浏览 skim、专项核查 checked 和关键词命中不代替精读。checked 不覆盖同版精读记录。作品改动或恢复后重新核对。complete 只统计记录，不能证明读懂。
+
+收尾另看 summary.awaitingChoice。它列出原卡末条仍与选区一致、未采纳且没有待复核警示的候选，包括第一稿。等作者选择，勿当作漏答再写一稿。遇到改口、手改或失效，先看原讨论和最新正文。
+
+每章记下开场建立的预期、中段让它动摇的细节、章末发生了什么变化。回读旧章时，把当时能知道的事和后来才得到的解释分开。人物说错话，先查他当时见过什么、怕什么、在向谁说话。伏笔兑现要回指最初的场景。判断叙述习惯至少比较两处和一个反例。把文本中的写法、推测的创作意图、这次修订者明说的要求分别记录，别把其中一种写成另一种。
+
+### 改稿与交接
+
 0.21.7 · 接手和收尾都运行 `briefing 作品 --summary`。只缩短输出，仍需全作读取权限。用完整 briefing 按 ID 回查。逐条查 priorities、toInspect 和 audit，旧稿 superseded 也可能漏检。unlinked 里的 unchecked 要核对作者决定，确无关联才记 none。pending、inbox、missingRelations、openIssues、repairs 和 warnings 分开看。各项可能重叠。说明仍待作者选择或重新定位的部分，未读篇目另报。不要只凭收件箱空就说全部完成。
 
 0.21.8 · 收尾查 summary.authorChecks。它列出漏查的作者决定，包括已引用作品判断的候选。作者决定看 authorDecisionStatus 和 links。作品理解看 premises 和 inspect。两者独立，理解为 none 且 checked 时，作者决定仍可能 unchecked。回看原话及改口，使用 `links 作品 revision 讨论 候选 linked 理由 来源讨论 作者消息 讨论末条 影响`，可重复来源组。确实无关用 `links 作品 revision 讨论 候选 none 理由`。随后重查 audit 和 toInspect。

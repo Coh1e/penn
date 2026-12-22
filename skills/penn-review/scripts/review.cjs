@@ -518,7 +518,12 @@ async function main([command,root,...args]) {
       unread:files.filter(f=>f.reading?.status==='unread').map(f=>f.path)};
     // Counts overlap. A superseded delivery may still need an evidence check.
     const candidates=review.results.filter(r=>r.needsReview);
+    const closePending=files.filter(f=>!f.reading?.closeReading?.complete);
     const summary={
+      awaitingChoice:model.coverage.candidates.filter(r=>r.awaitingChoice)
+        .map(({path,thread,candidate})=>({path,thread,candidate})),
+      closeReading:{total:files.length,complete:files.length-closePending.length,
+        remaining:closePending.map(f=>({path:f.path,status:f.reading?.status??'unavailable',...f.reading?.closeReading}))},
       priorities:priorities.length,toInspect:model.coverage.toInspect,
       openIssues:model.coverage.openIssues.map(i=>i.id),
       repairs:review.acceptedIssues.map(i=>i.openedBy),

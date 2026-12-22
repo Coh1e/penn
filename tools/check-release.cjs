@@ -34,6 +34,9 @@ async function check(){
     assert.deepEqual(fs.readFileSync(path.join(plugin,name)),fs.readFileSync(path.join(vault,'.obsidian/plugins/penn',name)));
   }
   const {openWork}=require(path.join(review,'scripts/penn.cjs'));
+  const closeCoverage=run(review,'review','briefing',work,'--summary').summary.closeReading;
+  assert.equal(closeCoverage.complete,0);
+  assert.equal(closeCoverage.remaining[0].path,note);
   const from=original.lastIndexOf('chair');
   await openWork(work).create({path:note,text:original,from,to:from+5,body:'Try another noun'});
   const list=()=>run(review,'review','list',work,note,'--all');
