@@ -47,7 +47,7 @@ function bind(index,kind,id) {
 }
 function terms(entry) {
   const result=new Set(entry.watch?.map(x=>x.toLowerCase()));
-  const text=[entry.claim,entry.scope,entry.next,...entry.authors.map(a=>a.part??a.quote)].join(' ').toLowerCase();
+  const text=[entry.claim,entry.scope,...entry.authors.map(a=>a.part??a.quote)].join(' ').toLowerCase();
   for(const word of text.match(/[\p{Script=Han}]+|[a-z0-9]{3,}/gu)??[]) {
     if(/[a-z0-9]/.test(word))result.add(word);
     else for(let i=1;i<word.length;i++)result.add(word.slice(i-1,i+1));
@@ -94,20 +94,20 @@ function inspect(model,e,latest,events) {
     reasons.push('未绑定的交接缺少基线或全作进度已变，请重新交接');
   for(const other of latest.values()) {
     if(other.withdrawn || other.topic===e.topic)continue;
-    for(const rel of other.relations??[])if(rel.topic===e.topic && rel.revision===e.id) {
+    for(const rel of other.relations??[])if(rel.topic===e.topic && (model.registry.aliases.get(rel.revision)??rel.revision)===(e.basisId??e.id)) {
       links.push({mode:rel.mode,topic:other.topic,claim:other.claim,reason:other.reason});
       if(rel.mode!=='supports')reasons.push('有新关系 '+rel.mode+' '+other.topic);
     }
     if(!['inference','preference','intent','knowledge'].includes(e.kind) ||
       !['fact','speech','knowledge','intent','preference','inference'].includes(other.kind) ||
-      events.indexOf(other)<=events.indexOf(e) || other.uses.some(u=>u.topic===e.topic) ||
+      events.findIndex(x=>x.id===(other.basisId??other.id))<=events.findIndex(x=>x.id===(e.basisId??e.id)) || other.uses.some(u=>u.topic===e.topic) ||
       other.relations?.some(r=>r.topic===e.topic))continue;
     const overlap=terms(e).filter(w=>other.claim.toLowerCase().includes(w));
     if(overlap.length)related.push({topic:other.topic,claim:other.claim,terms:overlap,signature:hash([other.topic,other.claim,other.scope])});
   }
   const dismissed=[];
   const rank=lead=>{
-    lead.key=hash([e.id,lead.signature]);
+    lead.key=hash([e.basisId??e.id,lead.signature]);
     const ruling=model.rulings.get(lead.key);
     if(ruling?.status==='unrelated') {dismissed.push({...lead,reason:ruling.reason});return false;}
     const watched=lead.terms.some(t=>e.watch?.some(w=>w.toLowerCase()===t));
@@ -123,4 +123,4 @@ function inspect(model,e,latest,events) {
     reasons.push('原话未明确全局范围，请核实或改记推断');
   return {reasons,changes,links,related:suggestions,hits,dismissed};
 }
-module.exports={hash,progress,bind,corpus,scan,inspect};
+module.exports={terms,hash,progress,bind,corpus,scan,inspect};

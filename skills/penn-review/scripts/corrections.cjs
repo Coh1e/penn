@@ -1,4 +1,5 @@
 'use strict';
+const {basis,eligible}=require('./premises.cjs');
 const {hash}=require('./evidence.cjs');
 
 // Character overlap gives a lead, not a verdict. Prefer offsets when the
@@ -17,11 +18,13 @@ function overlap(a,b,text) {
   return null;
 }
 
-function find(root,events,threads,docs,sources,until) {
-  const via=new Map([[root.id,[root.id]]]);
+function find(root,events,threads,docs,sources,until,registry) {
+  const canonical=id=>registry?.aliases.get(id)??id;
+  const via=new Map([[basis(root),[basis(root)]]]);
   for(const e of events) {
-    const parent=e.uses?.find(u=>via.has(u.id));
-    if(parent)via.set(e.id,[...via.get(parent.id),e.id]);
+    if(e.basisId)continue;
+    const parent=e.uses?.find(u=>via.has(canonical(u.id)));
+    if(parent)via.set(e.id,[...via.get(canonical(parent.id)),e.id]);
   }
   const nodes=events.filter(e=>via.has(e.id)),results=[];
   const texts=new Map(sources.map(s=>[s.id,s.original]));
@@ -30,7 +33,7 @@ function find(root,events,threads,docs,sources,until) {
     const state=t.reviews[m.id],routes=[];
     for(const node of nodes) {
       const chain=via.get(node.id);
-      if(m.topics?.some(r=>r.id===node.id))routes.push({kind:'topic',chain});
+      if((registry?.rows.get(m.id)?.topics??m.topics)?.some(r=>canonical(r.id)===node.id))routes.push({kind:'topic',chain});
       if(node.tracks?.some(r=>['choice','candidate'].includes(r.kind)&&r.id===m.id))
         routes.push({kind:'tracked',chain});
       for(const d of [...state.links,...(m.decisions??[]).filter(d=>!state.links.some(l=>l.message===d.message && l.part===d.part))])for(const a of node.authors) {
@@ -47,7 +50,7 @@ function find(root,events,threads,docs,sources,until) {
         }
       }
     }
-    if(routes.length)results.push({key:hash([root.id,m.id]),topic:root.topic,revision:root.id,
+    if(routes.length)results.push({key:hash([basis(root),m.id]),topic:root.topic,revision:basis(root),
       claim:root.claim,thread:t.id,candidate:m.id,routes});
   }
   return results;
@@ -65,10 +68,45 @@ function build(events,latest,items,threads,docs,model,generation) {
     }
     for(const job of batch??[])jobs.set(job.key,{...job,since:event.at,legacy:!event.followups});
   }
+  // Reconcile explicit links against historical revisions. Keep independent
+  // material/author routes even when a mistaken interpretation link is removed.
+  const superseded=[];
+  if(model.registry.patches.size) {
+    const departed=events.filter(e=>eligible(e)&&!e.basisId&&basis(latest.get(e.topic))!==e.id);
+    for(const root of departed) {
+      const changed=events.find(e=>e.topic===root.topic && e.previous &&
+        basis(events.find(x=>x.id===e.previous))===root.id && !e.basisId);
+      if(!changed)continue;
+      const via=new Map([[root.id,[root.id]]]);
+      for(const e of events)if(!e.basisId)for(const u of e.uses??[]) {
+        const path=via.get(model.registry.aliases.get(u.id)??u.id);
+        if(path){via.set(e.id,[...path,e.id]);break;}
+      }
+      for(const patch of events.slice(events.indexOf(changed)+1)) {
+        if(patch.operation!=='premises')continue;
+        const candidate=patch.key;
+        const row=model.registry.rows.get(candidate);
+        if(!row)continue;
+        const key=hash([root.id,candidate]),old=jobs.get(key);
+        const routes=(old?.routes??[]).filter(r=>r.kind!=='topic');
+        for(const ref of patch.topics) {
+          const chain=via.get(model.registry.aliases.get(ref.id)??ref.id);
+          if(chain)routes.push({kind:'topic',chain});
+        }
+        if(!routes.length) {
+          if(old)superseded.push({...old,reason:patch.reason,previous:records.get(key)});
+          jobs.delete(key);
+        } else if(!old || hash(routes.map(r=>hash(r)).sort())!==hash(old.routes.map(r=>hash(r)).sort())) {
+          jobs.set(key,{key,topic:root.topic,revision:root.id,claim:root.claim,thread:row.thread,
+            candidate,routes,since:patch.at,amended:true});
+        }
+      }
+    }
+  }
   // Before the premise is corrected, preview the same routes that will be
   // committed alongside its replacement. A read never writes to the vault.
   for(const item of items)if(item.status==='recheck')
-    for(const job of find(item,events,threads,docs,model.sources))
+    for(const job of find(item,events,threads,docs,model.sources,undefined,model.registry))
       if(!jobs.has(job.key) && ![...jobs.values()].some(other=>!other.preview &&
         other.candidate===job.candidate && other.routes.some(r=>r.chain.includes(item.id))))
         jobs.set(job.key,{...job,preview:true});
@@ -78,19 +116,26 @@ function build(events,latest,items,threads,docs,model,generation) {
     const last=records.get(job.key),adopted=t?.adopted?.candidate===job.candidate;
     const repairs=t?.repairs?.filter(i=>i.candidate===job.candidate||i.currentCandidate===job.candidate)??[];
     const verified=t?.verifiedRepairs?.filter(i=>i.candidate===job.candidate||i.currentCandidate===job.candidate)??[];
-    const signature=hash([generation,now?.id,state?.token,state?.audit?.status,state?.audit?.at>=job.since,
+    const current=events.find(e=>e.id===basis(now));
+    const since=current?.at>job.since?current.at:job.since;
+    const fresh=!!since && !!state?.audit && state.audit.at>=since;
+    const signatureFor=id=>hash([generation,id,state?.token,state?.audit?.status,fresh,
       adopted?t.adopted.id:null,repairs.map(i=>i.openedBy),verified.map(i=>i.openedBy)]);
-    const relevance=hash([generation,now?.id,state?.token,job.routes]);
-    const same=last?.status==='unrelated'?last.relevance===relevance:last?.signature===signature;
+    const relevanceFor=id=>hash([generation,id,state?.token,job.routes]);
+    const signature=signatureFor(basis(now)),relevance=relevanceFor(basis(now));
+    // A 0.18 review saved after a plan edit used its literal revision ID.
+    // Match only aliases of this premise, with identical evidence and freshness.
+    const matches=id=>last?.status==='unrelated'?last.relevance===relevanceFor(id):last?.signature===signatureFor(id);
+    const same=matches(basis(now)) || !!last && events.some(e=>e.basisId===basis(now) && matches(e.id));
     const status=same?last.status:'pending';
     const info={...job,path:t?.path,wording:state?.wording,adopted,missing:!state,
-      correction:now?.claim??now?.reason,signature,relevance,status,audit:state?.audit?.status,fresh:state?.audit?.at>=job.since,
-      repairs:repairs.map(i=>i.openedBy),verified:verified.map(i=>i.openedBy),proofUpdated:verified.length>0 && verified.every(i=>i.history.some(h=>h.id===i.proof && h.at>=job.since)),
+      correction:now?.claim??now?.reason,signature,relevance,status,audit:state?.audit?.status,fresh,since,
+      repairs:repairs.map(i=>i.openedBy),verified:verified.map(i=>i.openedBy),proofUpdated:verified.length>0 && verified.every(i=>i.history.some(h=>h.id===i.proof && h.at>=since)),
       previous:last && {status:last.status,at:last.at,reason:last.reason},reopened:!!last&&!same};
     (['valid','invalid','repaired','unrelated'].includes(status)?closed:open).push(info);
     model.index.set('correction/'+job.key,{kind:'correction',id:job.key,status,signature:status==='unrelated'?relevance:signature,reason:last?.reason});
   }
-  return {open,closed};
+  return {open,closed,superseded:superseded.filter(j=>!jobs.has(j.key))};
 }
 function check(job,status) {
   if(!job || job.preview || job.missing)throw Error('请先纠正或撤回原判断，核对候选后再逐项处理');

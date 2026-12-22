@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.18.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.19.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -210,6 +210,18 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 **Resuming.** A short excerpt helps locate the earlier line. To compare text later, explicitly ask the editor to save a separate full copy in the reading note. Vault history restoration does not roll back these records. Without earlier text the editor must reread.
 
 **Renaming.** Ask for missing paths and files with identical content. Confirm a move or rename before continuing a reading record. Check copies, splits, merges and rewrites separately. Comments and citation paths need separate attention.
+
+## Can an empty queue hide an old mistake? (0.19.0)
+
+A broken radio led the editor to assume the brother had missed the ferry cancellation. “She believed him. He was in the dark too.” A signed receipt overturns the assumption. If the draft lacked a citation, the queue could be empty while that line survived.
+
+**Check scope first.** With permission to read the whole work, threads and sources, inspect briefing warnings, identity alerts, inbox, unread chapters and handoff.coverage. Run `coverage WORK`. Compare original drafts, current wording and accepted text. linked records citations, none records an explicit finding of no interpretation dependency, unchecked means unexamined and uncertain needs evidence. possible contains word matches. Paraphrases may have none. Check even linked drafts for missing premises.
+
+**Recover the original interpretation.** Use `understanding WORK TOPIC` to locate the historical revision. With permission to write, use premises to cite the earlier assumption. To correct a link, restate the complete intended set and explain why. Use none for punctuation alone and uncertain when evidence is missing. Check `coverage WORK CANDIDATE` for original links, current links and history. This preserves the author’s words and manuscript.
+
+**Read once and decide each dependency.** “He sincerely hoped she would catch the ferry” depends on both knowledge and motive. The receipt changes what he knew. His motive remains open. Reading plans, notes and watch terms alone leave verdicts intact. Recheck substantive changes to claims, scope or evidence. Check viewpoint, timing, positions and possession before drafting. If she has pocketed the ticket, he cannot hand it back without an intervening action.
+
+**Report separate counts.** For example, six drafts include three linked, one explicitly independent and two awaiting inspection. One draft still has two unresolved premises. Chapter three remains unread and one accepted passage awaits verification. Check downstream effects, repairs and messages separately. Report gaps without writing in read-only mode.
 
 ## What happens to drafts after a misreading? (0.18.0)
 

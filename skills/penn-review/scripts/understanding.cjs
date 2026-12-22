@@ -4,6 +4,7 @@
 const {randomUUID}=require('node:crypto');
 const path=require('node:path');
 const evidence=require('./evidence.cjs');
+const premises=require('./premises.cjs');
 const corrections=require('./corrections.cjs');
 const {openWork,digest,revisionOf,withWriter,directory,readText,publish,traceDecision,upstream}=require('./penn.cjs');
 const requireThat=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -21,6 +22,13 @@ async function journal(root) {
     requireThat(event.parent===parent && /^[a-f0-9-]{36}$/.test(event.id) && !ids.has(event.id) &&
       (latest.has(event.topic)?event.previous===latest.get(event.topic).id:event.topic===event.id),
       '理解记录不连续');
+    // Normalize old plan-only revisions in memory without rewriting the journal.
+    const prior=latest.get(event.topic);
+    if(!event.basisId && premises.eligible(prior) && premises.eligible(event) &&
+       premises.substance(prior,events)===premises.substance(event,events)) {
+      event.basisId=premises.basis(prior);
+      event.followups=[];
+    }
     events.push(event);if(!event.operation)latest.set(event.topic,event);ids.add(event.id);parent=event.id;
   }
   return {events,latest,parent};
@@ -43,14 +51,19 @@ async function understanding(root,inventory,threads) {
     files.map(r=>[r.path,r.reading?.cursor])]));
   const items=[],byId=new Map();
   const model=evidence.progress(files,threads);
+  const registry=model.registry=premises.prepare(events,threads);
+  for(const [id,patch] of registry.patches) {
+    const item=model.index.get('candidate/'+id);
+    if(item)item.premises=[patch.status,...patch.topics.map(t=>registry.aliases.get(t.id)??t.id)];
+  }
   model.sources=await evidence.corpus(openWork(root),files,threads);
   model.rulings=new Map(events.filter(e=>e.operation==='lead').map(e=>[e.key,e]));
   corrections.build(events,latest,[],threads,docs,model,generation);
   model.progress=evidence.hash([...model.index.values()]);
   // --uses always points to an earlier revision. A revised premise invalidates
   // dependent claims even if the manuscript itself did not change.
-  for(const e of events) {
-    if(latest.get(e.topic)!==e || e.withdrawn)continue;
+  const order=new Map(events.map((e,i)=>[e.id,i]));
+  for(const e of [...latest.values()].filter(e=>!e.withdrawn).sort((a,b)=>order.get(premises.basis(a))-order.get(premises.basis(b)))) {
     const {reasons,...diagnostics}=evidence.inspect(model,e,latest,events);
     if(e.generation!==generation)reasons.push('全库已恢复');
     const passages=e.passages.map(p=>{
@@ -63,11 +76,11 @@ async function understanding(root,inventory,threads) {
       if(live?.fingerprint!==a.fingerprint)reasons.push('作者原话、后续消息或决定关系变化 '+a.message);
       return {...a,currentPath:live?.path??null};
     });
-    for(const premise of e.uses)if(byId.get(premise.id)?.status!=='current')
+    for(const premise of e.uses)if(byId.get(registry.aliases.get(premise.id)??premise.id)?.status!=='current')
       reasons.push('依据已修订、撤回或待复核 '+premise.topic);
     const {baseline,...visible}=e;
     const item={...visible,...diagnostics,passages,authors,status:reasons.length?'recheck':'current',reasons};
-    byId.set(e.id,item);items.push(item);
+    byId.set(premises.basis(e),item);items.push(item);
   }
   const affected=[];
   for(const i of items)if(i.status==='recheck') {
@@ -79,7 +92,7 @@ async function understanding(root,inventory,threads) {
   for(const job of queue.open)if(!affected.some(a=>a.topic===job.topic && a.id===job.candidate))
     affected.push({kind:'candidate',topic:job.topic,id:job.candidate,thread:job.thread,key:job.key,
       reasons:['纠错后仍须核验'],sharedEvidence:job.routes.some(r=>['material','author'].includes(r.kind))});
-  return {cursor,items,events,parent,latest,model,affected,queue,docs};
+  return {cursor,items,events,parent,latest,model,affected,queue,docs,registry,coverage:premises.coverage(registry,queue,files,threads)};
 }
 
 async function change(root,inventory,args,operation='understand') {
@@ -92,10 +105,13 @@ async function change(root,inventory,args,operation='understand') {
       !warnings.length && !inventory.warnings.length,'理解、讨论或文稿已变，请重新 briefing');
     if(operation!=='understand') {
       const [reason]=params;
-      requireThat(params.length===1 && reason?.trim(),'请提供理由');
+      requireThat((operation==='premises'||params.length===1) && reason?.trim(),'请提供理由');
       const id=randomUUID(),entry={id,topic:id,parent:model.parent,generation,at:new Date().toISOString(),
         operation,key:target,status:kind,reason};
-      if(operation==='lead') {
+      if(operation==='premises') {
+        const existing=premises.amend(entry,params.slice(1),model);
+        if(existing)return existing;
+      } else if(operation==='lead') {
         const item=model.items.find(i=>[...i.hits,...i.related,...i.dismissed].some(h=>h.key===target));
         requireThat(item && ['unrelated','recheck'].includes(kind),'线索已变化，请重新 briefing');
         entry.subject=item.topic;
@@ -105,7 +121,7 @@ async function change(root,inventory,args,operation='understand') {
         entry.signature=job.signature;entry.relevance=job.relevance;entry.subject=job.topic;
       }
       const last=model.events.findLast(e=>e.operation===operation && e.key===target);
-      if(last?.status===kind && last.signature===entry.signature && last.relevance===entry.relevance && last.reason===reason)return last;
+      if(operation!=='premises' && last?.status===kind && last.signature===entry.signature && last.relevance===entry.relevance && last.reason===reason)return last;
       const dir=await directory(root,['.penn','understanding'],true);
       await publish(dir,entry.parent+'.json',entry);
       return entry;
@@ -175,17 +191,23 @@ async function change(root,inventory,args,operation='understand') {
       if(['intent','preference'].includes(kind))requireThat(authors.length,'作者意图或偏好需要原话，推断请用 inference');
       if(['fact','speech','knowledge'].includes(kind))requireThat(passages.length,'请引用正文');
       Object.assign(entry,{kind,scope,claim,next,reason,passages,authors,uses,relations,watch,tracks,entities,observations});
-      if(prior && !prior.withdrawn && model.items.find(i=>i.id===prior.id)?.status==='current' &&
+      if(prior && !prior.withdrawn && prior.reason===reason && model.items.find(i=>i.id===prior.id)?.status==='current' &&
         ['kind','scope','claim','next','passages','authors','uses','relations','watch','tracks','entities','observations']
           .every(k=>JSON.stringify(entry[k])===JSON.stringify(prior[k]??[])))return prior;
+      if(premises.eligible(prior) && premises.substance(entry,model.events)===premises.substance(prior,model.events))entry.basisId=premises.basis(prior);
       if(kind==='handoff')entry.progress=model.model.progress;
       entry.baseline=evidence.scan(entry,model.model.sources).map(h=>h.signature);
     }
-    if(prior && !prior.withdrawn && !['question','handoff'].includes(prior.kind))
-      entry.followups=corrections.find(prior,model.events,threads,model.docs,model.model.sources);
+    if(entry.basisId)entry.followups=[];
+    else if(premises.eligible(prior))
+      entry.followups=corrections.find(prior,model.events,threads,model.docs,model.model.sources,undefined,model.registry);
     const dir=await directory(root,['.penn','understanding'],true);
     await publish(dir,entry.parent+'.json',entry);
     return entry;
   });
 }
-module.exports={understanding,change};
+async function linked(root,candidate) {
+  const {events}=await journal(root);
+  return events.findLast(e=>e.operation==='premises' && e.key===candidate)?.status==='linked';
+}
+module.exports={understanding,change,linked};

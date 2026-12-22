@@ -11,6 +11,8 @@ const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cj
 
 const memory=require('./understanding.cjs');
 const usage = [
+  'node review.cjs coverage <作品根目录> [候选ID]',
+  'node review.cjs premises <作品根目录> <memoryCursor> <候选ID> <linked|none|uncertain> <理由> [--topic 主题ID 修订ID 说明]... ',
   'node review.cjs corrections <作品根目录>',
   'node review.cjs correction <作品根目录> <memoryCursor> <key> <pending|revise|valid|invalid|unrelated|repaired> <理由>',
   'node review.cjs lead <作品根目录> <memoryCursor> <key> <unrelated|recheck> <理由>',
@@ -412,14 +414,20 @@ async function main([command,root,...args]) {
   if (!root) throw new Error(usage);
   root=path.resolve(root);
   await assertPennScope(root);
-  if(['understand','understanding','corrections','correction','lead'].includes(command)) {
-    const writing=['understand','correction','lead'].includes(command);
+  if(['premises','coverage','understand','understanding','corrections','correction','lead'].includes(command)) {
+    const writing=['premises','understand','correction','lead'].includes(command);
     const query=async()=>{
       const inv=await main(['inventory',root,'--reading']);
       if(writing)return memory.change(root,inv,args,command);
       if(args.length>1)throw Error(usage);
       const {threads,warnings}=await openWork(root).list(undefined,{reviewDecisions:true});
-      const {cursor,items,events,queue}=await memory.understanding(root,inv,threads);
+      const {cursor,items,events,queue,coverage}=await memory.understanding(root,inv,threads);
+      if(command==='coverage') {
+        const history=events.filter(e=>e.operation==='premises' && (!args.length||e.key===args[0]));
+        const data=args.length?{candidate:coverage.candidates.find(r=>r.candidate===args[0])}:coverage;
+        if(args.length&&!data.candidate)throw Error('找不到候选');
+        return {memoryCursor:cursor,...data,history,warnings:[...inv.warnings,...warnings]};
+      }
       if(command==='corrections')return {memoryCursor:cursor,...queue,history:events.filter(e=>e.operation==='correction'),warnings:[...inv.warnings,...warnings]};
       const selected=x=>!args.length || x.topic===args[0] || x.subject===args[0];
       return {memoryCursor:cursor,items:items.filter(selected),history:events.filter(selected),warnings:[...inv.warnings,...warnings]};
@@ -467,6 +475,7 @@ async function main([command,root,...args]) {
     const impactGroups=[...grouped.values()];
     const priorities=[
       ...model.queue.open.map(j=>({task:j.preview?'核实旧判断':'复核受影响候选',path:j.path,key:j.key,candidate:j.candidate})),
+      ...model.coverage.unchecked.map(candidate=>({task:'清查候选理解依据',candidate})),
       ...identityAlerts.map(i=>({...i,task:'核对身份'})),
       ...model.items.filter(i=>i.status==='recheck').map(i=>({topic:i.topic,task:'重审理解',reasons:i.reasons,changes:i.changes})),
       ...missingThreads.map(t=>({path:t.path,task:'核对改名和批注去向',matches:t.matches})),
@@ -482,7 +491,7 @@ async function main([command,root,...args]) {
       outdated:model.items.filter(i=>['question','handoff'].includes(i.kind) && i.status==='recheck')
         .map(i=>({topic:i.topic,reasons:i.reasons,changes:i.changes})),
       live:[...model.model.index.values()].filter(x=>['impact','repair'].includes(x.kind)),
-      corrections:model.queue,
+      corrections:model.queue,coverage:model.coverage,
       leads:model.items.filter(i=>i.hits.length || i.related.length || i.links.length || i.dismissed.length)
         .map(i=>({topic:i.topic,hits:i.hits,related:i.related,links:i.links,dismissed:i.dismissed})),
       choices:model.model.choices,
@@ -643,6 +652,7 @@ async function main([command,root,...args]) {
   if(['bind','repair-check','context','materials','scope','progress','resolve','relate','links','audit'].includes(command)) {
     const [revision,...params]=args;
     const work=openWork(root);
+    if(command==='audit' && params.length===4)params.push(memory.linked);
     return annotateFile(root,()=>work.annotate(revision,command,...params));
   }
   if (!['list','respond','impacts'].includes(command)) throw new Error(usage);

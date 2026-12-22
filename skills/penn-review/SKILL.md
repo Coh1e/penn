@@ -14,6 +14,23 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 区分任务目标和读取权限。从 0.9.0 起，`list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
 
 
+## 0.19.0 清查、补记与修正候选依据
+
+先确认可读全作品文稿、讨论和引用。以下命令接在 node scripts/review.cjs 后。只读时报告，不写记录。获准保存判断、引用和处理理由才写。每次写前重查游标。
+
+1. briefing 作品目录。先核 warnings、身份、inbox、文件阅读进度、handoff.current 和 recheck。交候选前逐项自问：用了哪些事实、人物所知、叙述视角、推断和作者约定？用 --topic 绑定每个当前判断，另列 --basis 和 --decision。判断事实、推断、偏好分开核。检查旧候选用 coverage，impacts --all 的 topics 保存交稿时快照，后补依据以 coverage 为准。
+2. `coverage 作品目录` 与 handoff.coverage 按候选列出 original、wording、originalTopics、topics、open、closed。查全部 candidates，包括已采纳、已修改、未采纳和已有关联的。unchecked 列表合并未查与存疑，counts 分开计数。possible 只供取线索。逐句回读原讨论、现稿及前后章，用别名、动作、因果和同义表述找漏项。没有命中也要查。核对未读消息、缺失文稿和版本，不能用 open 为空证明已查完。
+3. 用 understanding 作品目录 主题ID 的 history 找当时的判断，允许引用已撤回或已替代的历史修订。用以下命令之一。linked 每次完整替换候选的理解引用，每主题一个版本。保留仍适用的其他 --topic。none 与 uncertain 清空显式引用，独立的引文和作者消息线索仍可能存在。先查 coverage 作品目录 候选ID，写后复查 history、corrections 的 open、closed 和 superseded。修订记录不改原稿。作者决定用 links，文稿引文用 materials。
+
+```text
+premises 作品目录 memoryCursor 候选ID linked "当初漏记不知情" --topic 主题ID 历史修订ID "决定了这句叙述"
+premises 作品目录 memoryCursor 候选ID none "只改标点，不依赖人物判断"
+premises 作品目录 memoryCursor 候选ID uncertain "需回读遗失的信件"
+```
+
+4. 同一候选的多个 key 可以共读一次现稿。若结论一致且新 audit 覆盖每项变化，可逐 key 记 correction 并说明各自理由。不得把局部失效推广到所有依据。需要改稿或问作者就保留 revise 或 pending。发生实质修订后核对 since、fresh 和实际证据。相同 invalid 理由可能复用旧记录，重核时写清新证据。变更阅读计划时保留判断、适用范围和完整证据。basisId 标识沿用的实质版本。修改引文版本、决定或依赖需要重核。
+5. 纠正后试写前核对时序、场面位置、物件去向、视角、前后文和新增事实。交接分别报 counts、unfinished 候选数、unfinishedItems 依据项数、reading、downstream、repairs，以及未读消息和权限缺口。用 --correction 逐项绑定，重查 briefing。
+
 ## 0.18.0 从判断追到每一条旧建议
 
 以下命令接在 node scripts/review.cjs 后。须获准读全作品、讨论和已引材料。写判断、原话、别名、候选快照、处置理由均须另获授权。每次写前刷新相应游标，遇警告或恢复先停下核对。
