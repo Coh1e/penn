@@ -95,7 +95,7 @@ AI 服务可能接收它读取的稿件和批注。请先检查作品目录里�
 
 新会话可以这样开场，换成你自己的路径。跨客户端无需复制聊天记录。
 
-> 完整包在「工具/penn-0.21.9」。请读包内 GUIDE.zh.md 和 penn-review/SKILL.md。库是「我的笔记」，只允许读「小说/渡口」，今天处理「正文/第二章.md」。先核对原批注和最后一条回复，不查全库历史。
+> 完整包在「工具/penn-0.21.10」。请读包内 GUIDE.zh.md 和 penn-review/SKILL.md。库是「我的笔记」，只允许读「小说/渡口」，今天处理「正文/第二章.md」。先核对原批注和最后一条回复，不查全库历史。
 
 | 你可以说 | 接下来会怎样 |
 | --- | --- |
@@ -221,19 +221,23 @@ AI 要读完整部作品的讨论才能查全。它会将两条作者发言连�
 
 0.21.4 · 一条作者消息可能同时要求二章改稿、三章只讨论。先按章拆出唯一原话，跨卡修订用 relate --part 限定新决定。候选用 --decision-part，判断用 --author-part。旧候选用 links 重列完整依据并标明片段。两边都限定且片段不相交，才排除无关上游。按 missingDecisions 逐条核对，交稿前查准材料的原文件名。
 
-0.21.9 · 引文还在也要核对材料版本。先查 impacts --all 的 materialWarnings 和 missing，用 links 补齐实际相关的上游，用 materials 更新整套引用或 context 记录核过的无关变化，最后重新取 revision 做 audit。valid 和 invalid 都要求证据完整，未齐先 pending。
+0.21.10 · 引文还在也要核对材料版本。先查 impacts --all 的 materialWarnings 和 missing，用 links 补齐实际相关的上游，用 materials 更新整套引用或 context 记录核过的无关变化，最后重新取 revision 做 audit。valid 和 invalid 都要求证据完整，未齐先 pending。
 
-0.21.9 · 交一条同时依赖物件和人物所知的候选时，两项都要写全。用 `--topic 物件主题ID 物件修订ID "辨认手电" --topic 知情主题ID 知情修订ID "控制视角"`。每项前两个值取自 briefing 的 handoff.current 中同一条记录的 topic、id。参数不全时改命令，判断过期时先重读。
+0.21.10 · 交一条同时依赖物件和人物所知的候选时，两项都要写全。用 `--topic 物件主题ID 物件修订ID "辨认手电" --topic 知情主题ID 知情修订ID "控制视角"`。每项前两个值取自 briefing 的 handoff.current 中同一条记录的 topic、id。参数不全时改命令，判断过期时先重读。
 
 ## 三次改稿后，原来的问题去了哪里？（0.21.0）
 
-0.21.9 · 接手和收尾都运行 `briefing 作品 --summary`。只缩短输出，仍需全作读取权限。用完整 briefing 按 ID 回查。逐条查 priorities、toInspect 和 audit，旧稿 superseded 也可能漏检。unlinked 里的 unchecked 要核对作者决定，确无关联才记 none。pending、inbox、missingRelations、openIssues、repairs 和 warnings 分开看。各项可能重叠。说明仍待作者选择或重新定位的部分，未读篇目另报。不要只凭收件箱空就说全部完成。
+0.21.10 · 接手和收尾都运行 `briefing 作品 --summary`。只缩短输出，仍需全作读取权限。用完整 briefing 按 ID 回查。逐条查 priorities、toInspect 和 audit，旧稿 superseded 也可能漏检。unlinked 里的 unchecked 要核对作者决定，确无关联才记 none。pending、inbox、missingRelations、openIssues、repairs 和 warnings 分开看。各项可能重叠。说明仍待作者选择或重新定位的部分，未读篇目另报。不要只凭收件箱空就说全部完成。
 
-0.21.9 · 收尾查 summary.authorChecks。它列出漏查的作者决定，包括已引用作品判断的候选。作者决定看 authorDecisionStatus 和 links。作品理解看 premises 和 inspect。两者独立，理解为 none 且 checked 时，作者决定仍可能 unchecked。回看原话及改口，使用 `links 作品 revision 讨论 候选 linked 理由 来源讨论 作者消息 讨论末条 影响`，可重复来源组。确实无关用 `links 作品 revision 讨论 候选 none 理由`。随后重查 audit 和 toInspect。\n\n手改后旧候选的选区与现稿不符就不能直接点采纳。原卡没有待答消息时，只在对话中给建议。请作者在原卡回复后，再基于现稿交替代稿。
+0.21.10 · 收尾查 summary.authorChecks。它列出漏查的作者决定，包括已引用作品判断的候选。作者决定看 authorDecisionStatus 和 links。作品理解看 premises 和 inspect。两者独立，理解为 none 且 checked 时，作者决定仍可能 unchecked。回看原话及改口，使用 `links 作品 revision 讨论 候选 linked 理由 来源讨论 作者消息 讨论末条 影响`，可重复来源组。确实无关用 `links 作品 revision 讨论 候选 none 理由`。随后重查 audit 和 toInspect。
 
-0.21.9 · 重审已经采纳过的失效稿，先查 acceptedIssues 和 verifiedRepairs。补依据、改措辞或复发仍是同一问题时用 `audit 作品 revision 讨论 候选 invalid 理由 --recheck openedBy`。沿用该候选的原修复记录，保留本轮理由。只有确实独立的新问题才加 `--new`。不要用同一条失效理由重复建单。旧版已有多条记录仍逐条核实，不自动合并。\n\n作者手改并重新定位后，issues 中 canManual 列出可供核对的候选。对照原稿、现稿和最新要求，用 `issue 作品 memoryCursor 问题ID manual 理由 候选ID` 单独核实仍成立的一项，其他项可继续等待替代稿。canResolve 为空也要查 canManual。
+手改后旧候选的选区与现稿不符就不能直接点采纳。原卡没有待答消息时，只在对话中给建议。请作者在原卡回复后，再基于现稿交替代稿。
 
-0.21.9 · 交稿后立刻查 briefing，按候选逐项补齐 premises、inspect 和 issue。比如钟已坏、屋里无人，分两项登记。同一张卡再写时沿用原问题 ID。哪怕没有新消息，也要比较 original、trial、accepted 和 current。作者删掉了屋里的人，仍写着钟在响，整稿应在采纳后 audit invalid。清查完成、另有同稿问题待修、prose.canVerifyPart 为真时，用 `issue 作品 memoryCursor 问题ID partial 理由 候选ID "空屋里"`，引用现稿选区内唯一的已修片段。只结这一项，另一项 carry 到替代稿。下一次先查 recheck，回读两处，复发才 reopen。正文位置丢失请作者重新定位。手改后，逐件核对原卡和当前选区，先处理已采纳正文的待修记录。曾采纳的替代稿经重新定位、清查、全部关联问题在该稿上逐项 issue manual 后，delivery 显示 manual，旧稿停止催办。再次改动后比较 verifiedText 和 current，不能靠旧记录认定修好。
+0.21.10 · 重审已经采纳过的失效稿，先查 acceptedIssues 和 verifiedRepairs。补依据、改措辞或复发仍是同一问题时用 `audit 作品 revision 讨论 候选 invalid 理由 --recheck openedBy`。沿用该候选的原修复记录，保留本轮理由。只有确实独立的新问题才加 `--new`。不要用同一条失效理由重复建单。旧版已有多条记录仍逐条核实，不自动合并。
+
+作者手改并重新定位后，issues 中 canManual 列出可供核对的候选。对照原稿、现稿和最新要求，用 `issue 作品 memoryCursor 问题ID manual 理由 候选ID` 单独核实仍成立的一项，其他项可继续等待替代稿。canResolve 为空也要查 canManual。
+
+0.21.10 · 交稿后立刻查 briefing，按候选逐项补齐 premises、inspect 和 issue。比如钟已坏、屋里无人，分两项登记。同一张卡再写时沿用原问题 ID。哪怕没有新消息，也要比较 original、trial、accepted 和 current。作者删掉了屋里的人，仍写着钟在响，整稿应在采纳后 audit invalid。清查完成、另有同稿问题待修、prose.canVerifyPart 为真时，用 `issue 作品 memoryCursor 问题ID partial 理由 候选ID "空屋里"`，引用现稿选区内唯一的已修片段。只结这一项，另一项 carry 到替代稿。下一次先查 recheck，回读两处，复发才 reopen。正文位置丢失请作者重新定位。手改后，逐件核对原卡和当前选区，先处理已采纳正文的待修记录。曾采纳的替代稿经重新定位、清查、全部关联问题在该稿上逐项 issue manual 后，delivery 显示 manual，旧稿停止催办。再次改动后比较 verifiedText 和 current，不能靠旧记录认定修好。
 
 《夜班》的第一稿误写许宁不知道换班。第二稿删去解释，作者把推杯子的动作改到桌角。后来正文把搪瓷杯写成了玻璃杯。第三稿换回搪瓷杯，动作还要不要放轻，得分开判断。
 

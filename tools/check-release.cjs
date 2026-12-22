@@ -17,6 +17,9 @@ const file = path.join(work,note);
 const version = fs.readFileSync(path.join(full,'VERSION'),'utf8').trim();
 async function check(){
   assert.equal(require(path.join(plugin,'manifest.json')).version,version);
+  for(const file of ['GUIDE.zh.md','GUIDE.en.md','penn-review/SKILL.md']) {
+    assert.ok(!fs.readFileSync(path.join(full,file),'utf8').includes('\\n\\n'),'Escaped paragraph break in '+file);
+  }
   for (const lang of ['zh','en']) assert.ok(fs.readFileSync(path.join(full,'GUIDE.'+lang+'.md'),'utf8').startsWith('# Penn '+version+' '));
   fs.mkdirSync(work);
   fs.mkdirSync(path.join(vault,'.obsidian'));

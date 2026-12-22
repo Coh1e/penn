@@ -11,9 +11,13 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 0.21.7 · 接手和收尾都运行 `briefing 作品 --summary`。只缩短输出，仍需全作读取权限。用完整 briefing 按 ID 回查。逐条查 priorities、toInspect 和 audit，旧稿 superseded 也可能漏检。unlinked 里的 unchecked 要核对作者决定，确无关联才记 none。pending、inbox、missingRelations、openIssues、repairs 和 warnings 分开看。各项可能重叠。说明仍待作者选择或重新定位的部分，未读篇目另报。不要只凭收件箱空就说全部完成。
 
-0.21.8 · 收尾查 summary.authorChecks。它列出漏查的作者决定，包括已引用作品判断的候选。作者决定看 authorDecisionStatus 和 links。作品理解看 premises 和 inspect。两者独立，理解为 none 且 checked 时，作者决定仍可能 unchecked。回看原话及改口，使用 `links 作品 revision 讨论 候选 linked 理由 来源讨论 作者消息 讨论末条 影响`，可重复来源组。确实无关用 `links 作品 revision 讨论 候选 none 理由`。随后重查 audit 和 toInspect。\n\n手改后旧候选的选区与现稿不符就不能直接点采纳。原卡没有待答消息时，只在对话中给建议。请作者在原卡回复后，再基于现稿交替代稿。
+0.21.8 · 收尾查 summary.authorChecks。它列出漏查的作者决定，包括已引用作品判断的候选。作者决定看 authorDecisionStatus 和 links。作品理解看 premises 和 inspect。两者独立，理解为 none 且 checked 时，作者决定仍可能 unchecked。回看原话及改口，使用 `links 作品 revision 讨论 候选 linked 理由 来源讨论 作者消息 讨论末条 影响`，可重复来源组。确实无关用 `links 作品 revision 讨论 候选 none 理由`。随后重查 audit 和 toInspect。
 
-0.21.9 · 重审已经采纳过的失效稿，先查 acceptedIssues 和 verifiedRepairs。补依据、改措辞或复发仍是同一问题时用 `audit 作品 revision 讨论 候选 invalid 理由 --recheck openedBy`。沿用该候选的原修复记录，保留本轮理由。只有确实独立的新问题才加 `--new`。不要用同一条失效理由重复建单。旧版已有多条记录仍逐条核实，不自动合并。\n\n作者手改并重新定位后，issues 中 canManual 列出可供核对的候选。对照原稿、现稿和最新要求，用 `issue 作品 memoryCursor 问题ID manual 理由 候选ID` 单独核实仍成立的一项，其他项可继续等待替代稿。canResolve 为空也要查 canManual。
+手改后旧候选的选区与现稿不符就不能直接点采纳。原卡没有待答消息时，只在对话中给建议。请作者在原卡回复后，再基于现稿交替代稿。
+
+0.21.10 · 重审已经采纳过的失效稿，先查 acceptedIssues 和 verifiedRepairs。补依据、改措辞或复发仍是同一问题时用 `audit 作品 revision 讨论 候选 invalid 理由 --recheck openedBy`。沿用该候选的原修复记录，保留本轮理由。只有确实独立的新问题才加 `--new`。不要用同一条失效理由重复建单。旧版已有多条记录仍逐条核实，不自动合并。
+
+作者手改并重新定位后，issues 中 canManual 列出可供核对的候选。对照原稿、现稿和最新要求，用 `issue 作品 memoryCursor 问题ID manual 理由 候选ID` 单独核实仍成立的一项，其他项可继续等待替代稿。canResolve 为空也要查 canManual。
 
 0.21.6 · 交稿后立刻查 briefing，按候选逐项补齐 premises、inspect 和 issue。比如钟已坏、屋里无人，分两项登记。同一张卡再写时沿用原问题 ID。哪怕没有新消息，也要比较 original、trial、accepted 和 current。作者删掉了屋里的人，仍写着钟在响，整稿应在采纳后 audit invalid。清查完成、另有同稿问题待修、prose.canVerifyPart 为真时，用 `issue 作品 memoryCursor 问题ID partial 理由 候选ID "空屋里"`，引用现稿选区内唯一的已修片段。只结这一项，另一项 carry 到替代稿。下一次先查 recheck，回读两处，复发才 reopen。正文位置丢失请作者重新定位。手改后，逐件核对原卡和当前选区，先处理已采纳正文的待修记录。曾采纳的替代稿经重新定位、清查、全部关联问题在该稿上逐项 issue manual 后，delivery 显示 manual，旧稿停止催办。再次改动后比较 verifiedText 和 current，不能靠旧记录认定修好。
 
