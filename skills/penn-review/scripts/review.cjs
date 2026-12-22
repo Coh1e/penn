@@ -48,7 +48,7 @@ const usage = [
   'node review.cjs repair-check <作品根目录> <revision> <讨论> <openedBy> <signature> <pending|invalid|revise> <理由>',
   'node review.cjs relate <作品根目录> <revision> <旧讨论> <旧消息> <新讨论> <新消息> <replace|amend|limit|retract> <范围和理由> [--part 新消息唯一原话]',
   'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响 [--part 唯一原话]]...',
-  'node review.cjs audit <作品根目录> <revision> <讨论> <候选> <valid|invalid|pending> <理由> [--recheck openedBy|--new]',
+  'node review.cjs audit <作品根目录> <revision> <讨论> <候选> <valid|invalid|pending> <理由> [--recheck openedBy|--new|--draft 候选全文]',
   'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID] | --file 路径] [--all]',
   'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--reviewed revision] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]... [--decision-part 讨论 作者消息 末条 原话片段 说明] [--topic 主题ID 修订ID 影响说明] [--creation polish|narrative|proposal] [--replaces 旧候选 解决事项 遗留事项]',
   'node review.cjs begin <库根目录> <库内路径.md> --generation 标识',

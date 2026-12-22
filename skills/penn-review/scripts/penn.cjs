@@ -1330,6 +1330,7 @@ function openWork(root) {
       const flag=args[2],recheckOf=flag==='--recheck'?args[3]:undefined;
       check(args.length===2||status==='invalid'&&(
         flag==='--new'&&args.length===3||
+        flag==='--draft'&&args.length===4&&!prior.length&&args[3]===state.wording||
         flag==='--recheck'&&args.length===4&&prior.some(i=>i.openedBy===recheckOf)),
         '重审同一问题用 --recheck 本候选的openedBy，独立问题用 --new');
       check((state.links.length || state.materials.length || t.messages.find(m=>m.id===mid)?.topics?.length || state.classification==='none' || linked && await linked(root,mid)),'请先补齐候选依据');
@@ -1342,6 +1343,11 @@ function openWork(root) {
       if(status==='invalid') {
         if(state.audit?.status===status && state.audit.reason===reason &&
            (!flag || (recheckOf??state.audit.id)===(state.audit.recheckOf??state.audit.id)))return state.audit;
+        const last=t.actions?.findLast(a=>['accept','redo','undo','reanchor','detach'].includes(a.kind));
+        if(!prior.length&&last?.kind==='reanchor'&&last.position.anchor.quote!==state.wording&&
+          ['accept','redo'].includes(t.actions.findLast(a=>a.candidate===mid&&['accept','redo','undo'].includes(a.kind))?.kind)) {
+          check(flag==='--draft','手改正文与候选不同。只在现稿复发请 issue reopen，勿把正确旧稿判为失效。若候选本身也错，追加 --draft 并逐字引用候选 wording：'+state.wording);
+        }
         check(!prior.length||flag,'本候选已有修复记录。同一问题用 --recheck openedBy，独立问题用 --new。请核对 '+prior.map(i=>i.openedBy+' '+i.reason).join('；'));
       }
       return record(t,{kind,candidate:mid,status,reason,...(recheckOf?{recheckOf}:{}),token:state.token,evidence:state.evidence,wording:state.wording,links:state.links.map(d=>

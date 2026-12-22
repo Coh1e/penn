@@ -15,7 +15,9 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 手改后旧候选的选区与现稿不符就不能直接点采纳。原卡没有待答消息时，只在对话中给建议。请作者在原卡回复后，再基于现稿交替代稿。
 
-0.21.10 · 重审已经采纳过的失效稿，先查 acceptedIssues 和 verifiedRepairs。补依据、改措辞或复发仍是同一问题时用 `audit 作品 revision 讨论 候选 invalid 理由 --recheck openedBy`。沿用该候选的原修复记录，保留本轮理由。只有确实独立的新问题才加 `--new`。不要用同一条失效理由重复建单。旧版已有多条记录仍逐条核实，不自动合并。
+0.21.11 · 复发先比较候选 wording、实际采纳文字和现稿 current。作者手改才引入的问题，用 issue reopen 跟踪，原候选仍正确就保留原判。不要用 audit invalid 评价现稿。只有旧候选本身也错，才按提示追加 `--draft "候选 wording 全文"`。已有修复记录按下面的 --recheck 或 --new 区分。
+
+0.21.11 · 重审已经采纳过的失效稿，先查 acceptedIssues 和 verifiedRepairs。补依据、改措辞或复发仍是同一问题时用 `audit 作品 revision 讨论 候选 invalid 理由 --recheck openedBy`。沿用该候选的原修复记录，保留本轮理由。只有确实独立的新问题才加 `--new`。不要用同一条失效理由重复建单。旧版已有多条记录仍逐条核实，不自动合并。
 
 作者手改并重新定位后，issues 中 canManual 列出可供核对的候选。对照原稿、现稿和最新要求，用 `issue 作品 memoryCursor 问题ID manual 理由 候选ID` 单独核实仍成立的一项，其他项可继续等待替代稿。canResolve 为空也要查 canManual。
 

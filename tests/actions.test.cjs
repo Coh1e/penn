@@ -881,6 +881,11 @@ test('夜班：跨三稿继承、逐项关闭、手改复发和选择',async t=>
   assert.equal(run('issues',a).issues[0].status,'recheck');
   assert.equal(b().handoff.coverage.deliveries[1].status,'verify');
   await work.record(await reopen(),{kind:'reanchor',position:pos('空位')});
+  const verdict=(...args)=>run('audit',b().revision,h.id,third,'invalid','手改有问题',...args);
+  assert.throws(()=>verdict(),/issue reopen/);
+  assert.throws(()=>verdict('--new'),/issue reopen/);
+  assert.throws(()=>verdict('--draft','空位'));
+  assert.equal(b().acceptedIssues.length,0);
   assert.ok(b().handoff.issues.find(i=>i.id===a).canManual.includes(third));
   cmd('issue',a,'manual','称呼已删除',third);
   assert.equal(b().handoff.coverage.deliveries[1].status,'recheck');
@@ -888,6 +893,8 @@ test('夜班：跨三稿继承、逐项关闭、手改复发和选择',async t=>
   assert.deepEqual(b().handoff.coverage.deliveries.map(d=>d.status),['superseded','manual']);
   await fs.writeFile(filename,phrase('父亲'));
   assert.equal(b().handoff.coverage.deliveries[1].status,'recheck');
+  verdict('--draft','阿爸');
+  assert.equal(b().acceptedIssues.length,1);
 });
 
 test('雾港：否定、暂缓、选上一版，采纳核验后收束后稿提醒',async t=>{
