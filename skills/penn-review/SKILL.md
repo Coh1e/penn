@@ -24,6 +24,10 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 0.21.4 · 处理一条消息中的多章要求，先读原卡和跨卡修订，再分别摘唯一原话。先登记 relate 作品 revision 旧讨论 旧消息 新讨论 新消息 amend 理由 --part "第三章现在可以讨论，先不交替换稿。"。二章候选引用 --decision-part 新讨论 新消息 末条 "动作收着点" 理由。旧稿用 links 作品 revision 讨论 候选 linked 理由 来源讨论 作者消息 末条 影响 --part "动作收着点" 重列全部，按需重复来源组。没明确引用片段按全文核对。查 missingDecisions，不能为了通过检查而略掉真实适用的上游。交接前核对材料的准确文件名。
 
+0.21.5 · 引文还在也要核对材料版本。先查 impacts --all 的 materialWarnings 和 missing，用 links 补齐实际相关的上游，用 materials 更新整套引用或 context 记录核过的无关变化，最后重新取 revision 做 audit。valid 和 invalid 都要求证据完整，未齐先 pending。
+
+0.21.5 · respond 每个 --topic 后紧跟三个值，示例 `--topic 物件主题ID 物件修订ID "辨认手电" --topic 知情主题ID 知情修订ID "控制视角"`。逐条对应 handoff.current 的 topic、id 与自己写的理由。不使用 memoryCursor 代替修订 ID。参数错误未交稿，先 list 核对再修正。
+
 ## 0.21.0 追踪同一个写作问题
 
 先确认全作、材料和讨论读取权限。只读时只报告。获准写记录才用下列命令，前缀 node scripts/review.cjs，每次写前重取 briefing 的 memoryCursor。

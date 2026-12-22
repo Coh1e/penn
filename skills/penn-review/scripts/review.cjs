@@ -701,10 +701,24 @@ async function main([command,root,...args]) {
   }
   const [id,parent,version,kind,body,...extra] = args;
   if (!body) throw new Error('缺少回复内容');
+  const fields={
+    '--topic':'主题ID 修订ID 理由','--basis':'路径 引文','--decision':'讨论 作者消息 末条 说明',
+    '--decision-part':'讨论 作者消息 末条 唯一原话片段 说明','--replaces':'旧候选ID 解决事项 遗留事项',
+    '--reviewed':'revision','--generation':'本轮标识','--creation':'创作范围','--file':'路径',
+    '--defer-candidate':''
+  };
+  const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
   const basis=[],decisions=[],topics=[];
   let deferCandidate=false,generation,file,reviewed,creation,replaces;
   for(let i=0;i<extra.length;) {
     const flag=extra[i++];
+    if(!Object.hasOwn(fields,flag))throw Error('未知的 respond 参数 '+flag+'，请检查上一组选项');
+    const n=fields[flag]?fields[flag].split(' ').length:0;
+    const values=extra.slice(i,i+n);
+    if(values.length!==n || values.some(v=>!v.trim()||Object.hasOwn(fields,v)) ||
+        (flag==='--topic' && (!uuid.test(values[0])||!uuid.test(values[1]))))
+      throw Error('respond 参数缺失或格式不符：'+flag+' '+fields[flag]+
+        (flag==='--topic'?'。每项从 briefing 的 handoff.current 取 topic 和 id，分别写理由。':''));
     if (flag==='--generation' && i<extra.length && generation===undefined) {
       generation=extra[i++];
     } else if(flag==='--file' && i<extra.length && file===undefined) {

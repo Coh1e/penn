@@ -973,3 +973,28 @@ test('潮线：跨卡改口只影响同一消息里的对应片段，整条引�
   assert.equal(row().missingDecisions.length,1);
   assert.equal(row().findings[0].blocked,true);
 });
+
+test('试写参数不能吞掉下一组引用，真正过期另报',async t=>{
+  const {run,thread,reopen}=await setup(t),b=()=>run('briefing');
+  const a=run('understand',b().memoryCursor,'new','fact','开头','除夕','继续读','日期','--quote',name,thread.version,'除夕');
+  const send=(...rest)=>run('respond',thread.id,thread.messages[0].id,thread.version,'candidate','空位',...rest);
+  for(const tail of [[],['--topic',a.topic],[a.id,'--creation','polish'],['没有修订ID','理由']])
+    assert.throws(()=>send('--topic',a.topic,...tail),/--topic.*主题ID.*修订ID.*理由/);
+  assert.throws(()=>send('--basis',name,'--topic',a.topic,a.id,'理由'),/--basis.*引文/);
+  assert.equal((await reopen()).messages.length,1);
+  run('understand',b().memoryCursor,a.topic,'withdraw','撤回测试');
+  assert.throws(()=>send('--topic',a.topic,a.id,'测试'),/过期/);
+});
+
+test('潮线：引文仍在但版本变化，禁止留下立即失效的复核',async t=>{
+  const {run,filename,thread}=await setup(t),file='灯.md',p=path.join(path.dirname(filename),file);
+  await fs.writeFile(p,'两盏灯。');
+  const m=run('respond',thread.id,thread.messages[0].id,thread.version,'candidate','灯还亮着','--basis',file,'灯。').message;
+  const save=(c,...args)=>run(c,run('impacts','--all').revision,thread.id,m.id,...args);
+  await fs.writeFile(p,'三盏灯。');
+  assert.throws(()=>save('audit','invalid','盏数变了'),/materials.*灯.md/);
+  save('audit','pending','等核');
+  save('materials','核对数量',file,run('reading',file).version,'三盏灯。');
+  save('audit','invalid','原来盏数不成立');
+  assert.equal(run('impacts','--all').results[0].audit.status,'invalid');
+});

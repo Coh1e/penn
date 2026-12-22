@@ -1323,8 +1323,8 @@ function openWork(root) {
     if(kind==='audit') {
       const linked=typeof args.at(-1)==='function'?args.pop():null;
       check(args.length===2 && (state.links.length || state.materials.length || t.messages.find(m=>m.id===mid)?.topics?.length || state.classification==='none' || linked && await linked(root,mid)),'请先补齐候选依据');
-      check(status!=='valid' || !state.materialWarnings.length,'文稿依据已变化，请先核对并更新 materials');
-      check(status!=='valid' || !state.missing.length,'请用 links 补齐上游决定再确认有效');
+      check(status==='pending' || !state.materialWarnings.length,'文稿依据已变化，请先核对并更新 materials，或用 context 核实无关变化。证据未齐先 pending：'+state.materialWarnings.map(x=>x.path).join('、'));
+      check(status==='pending' || !state.missing.length,'请用 links 补齐上游决定再确认有效或失效，证据未齐先 pending');
       check(status==='pending' || state.links.every(d=>{
         const items=d.change?.changes??(d.change?[d.change]:[]);
         return items.every(item=>item.later);

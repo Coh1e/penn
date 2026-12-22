@@ -128,7 +128,7 @@ function build(events,latest,items,threads,docs,model,generation) {
     const matches=id=>['unrelated','revise'].includes(last?.status)?last.relevance===relevanceFor(id):last?.signature===signatureFor(id);
     const same=matches(basis(now)) || !!last && events.some(e=>e.basisId===basis(now) && matches(e.id));
     const status=same?last.status:'pending';
-    const next=job.preview?'核实旧判断':!fresh||state.audit.status==='pending'?'复核受影响候选':
+    const next=job.preview?'核实旧判断':state?.materialWarnings?.length?'核对文稿引用和语境':state?.missing?.length?'核对作者上游决定':!fresh||state.audit.status==='pending'?'复核受影响候选':
       repairs.length?'核对已采纳正文':status==='revise'?'跟进待改事项':'登记纠错处理结论';
     const info={...job,next,path:t?.path,wording:state?.wording,adopted,missing:!state,
       correction:now?.claim??now?.reason,signature,relevance,status,audit:state?.audit?.status,fresh,since,
