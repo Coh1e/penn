@@ -1,0 +1,37 @@
+param([string]$Wiki = "$PSScriptRoot/../../llm-wiki")
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$root = Split-Path $PSScriptRoot
+node "$PSScriptRoot/build.cjs"
+if ($LASTEXITCODE) { throw 'Build failed' }
+$version = (Get-Content "$root/plugin/manifest.json" -Raw | ConvertFrom-Json).version
+$stage = Join-Path "$root/dist" ([guid]::NewGuid().ToString())
+$bundle = "$stage/full/penn-$version"
+$plugin = "$stage/standalone/penn"
+New-Item -ItemType Directory -Path $bundle,$plugin | Out-Null
+foreach ($file in 'main.js','manifest.json','styles.css') {
+    Copy-Item "$root/dist/penn/$file" $plugin
+}
+foreach ($skill in 'penn-review','penn-setup') {
+    $dest = "$bundle/$skill"
+    New-Item -ItemType Directory "$dest/scripts" | Out-Null
+    Copy-Item "$root/skills/$skill/SKILL.md" $dest
+    Copy-Item "$root/skills/$skill/scripts/*.cjs" "$dest/scripts"
+}
+New-Item -ItemType Directory "$bundle/penn-setup/assets","$bundle/penn-setup/agents" | Out-Null
+Copy-Item "$root/skills/penn-setup/agents/openai.yaml" "$bundle/penn-setup/agents"
+Copy-Item $plugin "$bundle/penn-setup/assets" -Recurse
+Set-Content "$bundle/VERSION" $version -Encoding ascii
+foreach ($lang in 'zh','en') {
+    $guide = Get-Content "$Wiki/$lang/penn.md" -Raw -Encoding utf8
+    if (!$guide.Contains("## Penn $version ")) { throw "Guide version mismatch ($lang)" }
+    $guide = ($guide -split '(?m)^## Penn ',2)[1]
+    $guide = ($guide -split '(?m)^## ',2)[0]
+    [IO.File]::WriteAllText("$bundle/GUIDE.$lang.md","# Penn " + $guide.TrimEnd() + "`n")
+}
+foreach ($kind in 'full','standalone') {
+    $name = if ($kind -eq 'full') {"penn-$version"} else {"penn-obsidian-$version"}
+    [IO.Compression.ZipFile]::CreateFromDirectory("$stage/$kind","$stage/$name.zip")
+    Copy-Item "$stage/$name.zip" "$root/dist/$name.zip" -Force
+    Write-Output "$root/dist/$name.zip"
+}

@@ -1,0 +1,437 @@
+'use strict';
+
+// Shared by the desktop plugin and the skill. Only the sidecar is writable.
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { randomUUID, createHash } = require('node:crypto');
+
+const schema = 1;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const rev = /^[0-9a-f]{64}$/;
+const normalize = text => text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+const digest = text => createHash('sha256').update(normalize(text), 'utf8').digest('hex');
+
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+function value(body) {
+  check(typeof body === 'string' && body.trim().length > 0, '内容不能为空');
+  return body;
+}
+function note(file) {
+  check(typeof file === 'string' && /\.md$/i.test(file) &&
+    file.split('/').every(s => s && !s.startsWith('.') && !/[\\:\x00-\x1f]/.test(s) && !/[. ]$/.test(s)),
+    '需要作品目录内的相对 Markdown 路径');
+  return file;
+}
+function uniqueOffset(text, fragment) {
+  if (!fragment) return -1;
+  const offset = text.indexOf(fragment);
+  return offset >= 0 && text.indexOf(fragment, offset + 1) < 0 ? offset : -1;
+}
+function anchorOf(text, from, to) {
+  check(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from <= to && to <= text.length, '批注位置无效');
+  const start = normalize(text.slice(0, from)).length;
+  const end = normalize(text.slice(0, to)).length;
+  text = normalize(text);
+  // Keep a complete character at each edge of the saved context.
+  const before = text.slice(Math.max(0, start - 40), start).replace(/^[\uDC00-\uDFFF]/, '');
+  const after = text.slice(end, end + 40).replace(/[\uD800-\uDBFF]$/, '');
+  const quote = text.slice(start,end);
+  return {from:start, to:end, quote, before, after,
+    unique:uniqueOffset(text,before+quote+after) >= 0,
+    line:text.slice(0,start).split('\n').length};
+}
+function locate(thread, text) {
+  if (thread.position === null) return null;
+  thread = thread.position ?? thread;
+  const {from,to,quote,before,after} = thread.anchor;
+  const normalized = normalize(text);
+  let start = from, end = to;
+  if (digest(text) !== thread.version) {
+    // If the original context occurred twice, one of the copies might have
+    // been deleted. A unique match in the new text alone cannot tell us which.
+    if (thread.anchor.unique !== true) return null;
+    const pos = uniqueOffset(normalized, before + quote + after);
+    if (pos < 0) return null;
+    start = pos + before.length;
+    end = start + quote.length;
+  }
+  if (end > normalized.length || normalized.slice(start,end) !== quote ||
+      !normalized.startsWith(before + quote + after,start - before.length) ||
+      start < before.length) return null;
+  if (normalized === text) return {from:start, to:end};
+  // Convert normalized indices back for an editor exposing CRLF or a BOM.
+  let raw = Number(text.startsWith('\uFEFF')), a;
+  for (let i=0; i<=end; i++) {
+    if (i === start) a = raw;
+    if (i === end) return {from:a, to:raw};
+    raw += text.slice(raw,raw+2) === '\r\n' ? 2 : 1;
+  }
+}
+
+// Walk path components before touching them, including existing sidecar dirs.
+async function directory(root, parts, create = false) {
+  let dir = root;
+  for (const part of parts) {
+    dir = path.join(dir, part);
+    if (create) {
+      try { await fs.mkdir(dir); }
+      catch (err) { if (err.code !== 'EEXIST') throw err; }
+    }
+    const st = await fs.lstat(dir);
+    check(st.isDirectory() && !st.isSymbolicLink(), '请使用作品目录内的真实文件夹');
+  }
+  return dir;
+}
+async function readText(filename) {
+  const st = await fs.lstat(filename);
+  check(st.isFile() && !st.isSymbolicLink(), '只读取普通文件');
+  return fs.readFile(filename,'utf8');
+}
+
+const setupNeeded='请关闭该库后用 penn-setup 检查迁移。';
+async function optionalStat(file) {
+  try {return await fs.lstat(file);}
+  catch(e) {if(e.code!=='ENOENT')throw e;}
+}
+
+// The requested work can be nested below the vault. Check its ancestors
+// even when a partially migrated work already has a .penn/history of its own.
+async function assertPennScope(root) {
+  for(let dir=path.resolve(root);;dir=path.dirname(dir)) {
+    const current=await fs.lstat(dir);
+    check(current.isDirectory() && !current.isSymbolicLink(),'请使用真实作品目录。');
+    const [lock,old,data,config]=await Promise.all(
+      ['.penn-migration.lock','.hole','.penn','.obsidian'].map(p=>optionalStat(path.join(dir,p))));
+    check(!lock,'迁移尚未完成。'+setupNeeded);
+    check(!old,'发现旧版 Hole 数据。'+setupNeeded);
+    check(!data || (data.isDirectory() && !data.isSymbolicLink()),'请使用真实的 .penn 目录。');
+    if(config) {
+      check(config.isDirectory() && !config.isSymbolicLink(),'请使用真实的 .obsidian 目录。');
+      const plugins=path.join(dir,'.obsidian','community-plugins.json');
+      if(await optionalStat(plugins)) {
+        const active=JSON.parse((await readText(plugins)).replace(/^\uFEFF/,''));
+        check(Array.isArray(active),'请检查 Obsidian 的插件清单。');
+        check(!active.includes('hole'),'旧版 Hole 插件仍启用。'+setupNeeded);
+      }
+      return;
+    }
+    if(path.dirname(dir)===dir)return;
+  }
+}
+
+// A work may live below the vault root. Stop at the first vault boundary.
+async function historyDir(root) {
+  for(let dir=path.resolve(root);;dir=path.dirname(dir)) {
+    try { return await directory(dir,['.penn','history']); }
+    catch(e) { if(e.code!=='ENOENT') throw e; }
+    if(path.dirname(dir)===dir) return null;
+    try { await fs.lstat(path.join(dir,'.obsidian')); return null; }
+    catch(e) { if(e.code!=='ENOENT') throw e; }
+  }
+}
+async function writable(dir) {
+  for(const name of ['restore.lock','restore.json']) {
+    try { await fs.lstat(path.join(dir,name)); }
+    catch(e) { if(e.code==='ENOENT') continue; throw e; }
+    throw Error('全库恢复尚未结束，请在 Obsidian 中完成恢复后重新读取。');
+  }
+}
+async function revision(dir) {
+  try {
+    const id=(await readText(path.join(dir,'generation'))).trim();
+    check(uuid.test(id),'恢复记录标识无效，请核对时光机。');
+    return id;
+  } catch(e) { if(e.code==='ENOENT') return '0'; throw e; }
+}
+async function generation(root) {
+  const dir=await historyDir(root);
+  if(!dir) return '0';
+  await writable(dir);
+  return revision(dir);
+}
+async function withWriter(root,fn) {
+  await assertPennScope(root);
+  const dir=await historyDir(root);
+  if(!dir) return fn('0');
+  await writable(dir);
+  const writers=await directory(dir,['writers'],true);
+  const name=path.join(writers,process.pid+'-'+randomUUID());
+  await fs.writeFile(name,'',{flag:'wx'});
+  try {
+    await writable(dir);
+    return await fn(await revision(dir));
+  } finally { await fs.unlink(name); }
+}
+
+// Writers for the same parent compete for the same pending file. Once we
+// own it, check for a completed reply before publishing with one rename.
+async function publish(dir, name, record) {
+  const temp = path.join(dir, '.' + name + '.pending');
+  const final = path.join(dir,name);
+  let file;
+  try { file = await fs.open(temp,'wx'); }
+  catch (err) {
+    if (err.code === 'EEXIST') throw new Error('有未完成的写入，请稍后刷新。若持续出现，请关闭两端后按说明备份并检查 ' + path.basename(dir) + '/' + path.basename(temp));
+    throw err;
+  }
+  try {
+    try {
+      const old = await fs.lstat(final).catch(e => {
+        if (e.code !== 'ENOENT') throw e;
+      });
+      check(!old,'已有新回复，请刷新后再试');
+      await file.writeFile(JSON.stringify(record,null,2) + '\n');
+      await file.sync();
+    } finally { await file.close(); }
+    await fs.rename(temp,final);
+  } catch (error) {
+    await fs.unlink(temp).catch(()=>{});
+    throw error;
+  }
+}
+function message(role,kind,body,parent) {
+  return {id:randomUUID(), parent, at:new Date().toISOString(), role, kind, body:value(body)};
+}
+function isPending(thread) {
+  const last = thread.messages.at(-1);
+  return last.role === 'author' || last.deferCandidate === true;
+}
+
+// basis[0] is the target, checked separately by locate() and the editor.
+// A change elsewhere in the reference document does not invalidate the quote.
+async function checkBasis(work, thread, candidate, liveText) {
+  const warnings = [], documents = new Map();
+  if (liveText !== undefined) documents.set(thread.path,normalize(liveText));
+  for (const {path:file,quote} of candidate.basis.slice(1)) {
+    if (!documents.has(file)) {
+      try { documents.set(file,await work.source(file)); }
+      catch { documents.set(file,null); }
+    }
+    const text = documents.get(file);
+    if (text === null || !text.includes(quote)) {
+      warnings.push({path:file,quote,reason:text === null ? '无法读取参考材料' : '原引文已改变或移除'});
+    }
+  }
+  return warnings;
+}
+function validateMessage(m,parent) {
+  check(m && uuid.test(m.id) && m.parent === parent && typeof m.at === 'string' &&
+    Number.isFinite(Date.parse(m.at)), '消息标识、时间或回复关系无效');
+  value(m.body);
+  check(m.deferCandidate === undefined ||
+    (m.role === 'ai' && m.kind === 'answer' && m.deferCandidate === true),
+    '只有回答可以保留试写请求');
+  if (parent === null) check(m.role === 'author' && m.kind === 'comment', '缺少作者批注');
+  else if (m.role === 'author') check(m.kind === 'reply','无效的作者回复');
+  else {
+    check(m.role === 'ai' && ['question','answer','candidate'].includes(m.kind) &&
+      rev.test(m.version) && Array.isArray(m.basis), '无效的技能结果');
+    for (const src of m.basis) {
+      note(src.path);
+      check(rev.test(src.version) && typeof src.quote === 'string','候选依据无效');
+    }
+  }
+}
+function validateStart(head,id) {
+  check(head.schema === schema && head.id === id && rev.test(head.version),'不支持的格式或标识');
+  note(head.path);
+  validateAnchor(head.anchor);
+  validateMessage(head.comment,null);
+}
+
+function validateAnchor(a) {
+  check(a && Number.isInteger(a.from) && Number.isInteger(a.to) && a.from >= 0 &&
+    Number.isInteger(a.line) && a.line > 0 && typeof a.quote === 'string' && a.quote.length === a.to-a.from &&
+    typeof a.before === 'string' && typeof a.after === 'string' &&
+    (a.unique === undefined || typeof a.unique === 'boolean'),'批注位置损坏');
+}
+
+function positionOf(text,from,to) {
+  return {version:digest(text),anchor:anchorOf(text,from,to)};
+}
+function validatePosition(p) {
+  check(p && rev.test(p.version),'动作缺少稿件版本');
+  validateAnchor(p.anchor);
+}
+
+// Editing and conversation have independent append-only chains. Moving a
+// selection must never consume an unanswered author message.
+function applyAction(thread,a) {
+  check(uuid.test(a.id) && a.parent === (thread.actions?.at(-1)?.id ?? null) &&
+    Number.isFinite(Date.parse(a.at)),'动作顺序或标识无效');
+  const candidate = thread.messages.find(m=>m.kind==='candidate' && m.id===a.candidate);
+  switch (a.kind) {
+    case 'detach':
+      check(a.position === null,'未分离位置');
+      thread.position = null;
+      break;
+    case 'move':
+    case 'reanchor':
+      validatePosition(a.position);
+      if (a.kind === 'move' && thread.position !== null)
+        check(a.position.anchor.quote === (thread.position ?? thread).anchor.quote,'移动时原文已变化');
+      if (a.kind === 'reanchor' && thread.adopted && a.position.anchor.quote !== thread.adopted.insert)
+        delete thread.adopted;
+      thread.position = a.position;
+      break;
+    case 'edit':
+      check(candidate,'试改的候选不存在');
+      (thread.trials ??= {})[a.candidate] = value(a.body);
+      break;
+    case 'accept':
+    case 'undo':
+    case 'redo': {
+      validatePosition(a.before);
+      validatePosition(a.position);
+      const undo = a.kind === 'undo';
+      check(candidate && typeof a.original === 'string' && typeof a.insert === 'string' &&
+        a.before.anchor.quote === (undo ? a.insert : a.original) &&
+        a.position.anchor.quote === (undo ? a.original : a.insert) &&
+        a.before.anchor.from === a.position.anchor.from, '采纳动作与位置不符');
+      value(a.body);
+      if (undo) {
+        check(thread.adopted?.candidate === a.candidate && thread.adopted.insert === a.insert &&
+          thread.adopted.original === a.original,'撤销与采纳不符');
+        delete thread.adopted;
+      } else {
+        check(!thread.adopted,'已采纳，请先撤销');
+        thread.adopted = a;
+      }
+      thread.position = a.position;
+      break;
+    }
+    default: throw new Error('未知的批注动作');
+  }
+  (thread.actions ??= []).push(a);
+}
+
+function openWork(root) {
+  check(path.isAbsolute(root),'需要绝对作品路径');
+  root = path.resolve(root);
+  const base = ['.penn','threads'];
+  async function source(file) {
+    const parts = note(file).split('/');
+    const name = parts.pop();
+    const dir = await directory(root,parts);
+    return normalize(await readText(path.join(dir,name)));
+  }
+  async function create({path:file,text,from,to,body}) {
+    note(file);
+    check(typeof text === 'string','缺少原稿');
+    const id = randomUUID();
+    const record = {schema,id,path:file,version:digest(text),anchor:anchorOf(text,from,to),
+      comment:message('author','comment',body,null)};
+    const dir = await directory(root,[...base,id],true);
+    await publish(dir,'start.json',record);
+    return get(id);
+  }
+  async function get(id) {
+    check(uuid.test(id),'批注标识无效');
+    const dir = await directory(root,[...base,id]);
+    const start = JSON.parse(await readText(path.join(dir,'start.json')));
+    validateStart(start,id);
+    const {comment,...thread} = start;
+    thread.messages = [comment];
+    const seen = new Set([comment.id]);
+    for (;;) {
+      const parent = thread.messages.at(-1).id;
+      let data;
+      try { data = await readText(path.join(dir,parent+'.json')); }
+      catch (e) { if (e.code === 'ENOENT') break; throw e; }
+      const {schema:v,threadId,message:m} = JSON.parse(data);
+      check(v === schema && threadId === id,'回复与原批注不匹配');
+      validateMessage(m,parent);
+      check(!seen.has(m.id),'重复的消息标识');
+      seen.add(m.id);
+      thread.messages.push(m);
+    }
+    for (;;) {
+      const parent = thread.actions?.at(-1)?.id ?? 'start';
+      let data;
+      try { data = await readText(path.join(dir,'action-'+parent+'.json')); }
+      catch (e) { if (e.code === 'ENOENT') break; throw e; }
+      const {schema:v,threadId,action} = JSON.parse(data);
+      check(v===schema && threadId===id && !seen.has(action.id),'动作与原批注不匹配');
+      applyAction(thread,action);
+      seen.add(action.id);
+    }
+    return thread;
+  }
+  async function record(thread,data) {
+    check(uuid.test(thread.id),'批注标识无效');
+    const parent = thread.actions?.at(-1)?.id ?? null;
+    const action = {...data,id:randomUUID(),parent,at:new Date().toISOString()};
+    // Validate before publishing, without mutating the live record on failure.
+    const next = {...thread,actions:[...thread.actions ?? []],trials:{...thread.trials}};
+    applyAction(next,action);
+    const dir = await directory(root,[...base,thread.id]);
+    await publish(dir,'action-'+(parent ?? 'start')+'.json',{schema,threadId:thread.id,action});
+    applyAction(thread,action);
+    return action;
+  }
+  async function list(file) {
+    if (file !== undefined) note(file);
+    check((await fs.stat(root)).isDirectory(),'请确认作品根目录');
+    const threads = [], warnings = [];
+    let ids;
+    try { ids = await fs.readdir(await directory(root,base)); }
+    catch (e) { if (e.code === 'ENOENT') return {threads,warnings}; throw e; }
+    for (const id of ids.filter(x=>uuid.test(x))) {
+      try {
+        const t = await get(id);
+        if (file === undefined || t.path === file) threads.push(t);
+      } catch(e) { warnings.push(id+' · '+e.message); }
+    }
+    threads.sort((a,b)=>a.path.localeCompare(b.path) || a.anchor.from-b.anchor.from ||
+      a.messages[0].at.localeCompare(b.messages[0].at));
+    return {threads,warnings};
+  }
+  async function append(thread,m) {
+    const last=thread.messages.at(-1);
+    check(last.id===m.parent,'已有新回复，请刷新后再试');
+    validateMessage(m,last.id);
+    const dir=await directory(root,[...base,thread.id]);
+    await publish(dir,last.id+'.json',{schema,threadId:thread.id,message:m});
+    return get(thread.id);
+  }
+  async function reply({id,parent,body}) {
+    return append(await get(id),message('author','reply',body,parent));
+  }
+  async function respond({id,parent,version,kind,body,basis=[],deferCandidate=false}) {
+    check(typeof deferCandidate === 'boolean' && (!deferCandidate || kind === 'answer'),
+      '只有回答可以保留试写请求');
+    const thread = await get(id);
+    const last = thread.messages.at(-1);
+    if (last.parent===parent && last.role==='ai' && last.kind===kind &&
+      (last.deferCandidate === true) === deferCandidate &&
+      last.body===body && last.version===version && last.basis.length===basis.length+1 &&
+      basis.every((b,i)=>last.basis[i+1].path===b.path && last.basis[i+1].quote===b.quote)) return thread;
+    check(isPending(thread) && last.id===parent,'该消息已被处理或有新回复，请刷新');
+    if (last.deferCandidate) check(kind==='candidate' || kind==='question','已回答，请继续试写或追问');
+    const text = await source(thread.path);
+    check(digest(text)===version,'原稿已变化，请重新读取后再处理');
+    const m = message('ai',kind,body,parent);
+    if (deferCandidate) m.deferCandidate = true;
+    m.version = version;
+    const position = thread.position?.anchor ? thread.position : thread;
+    m.basis = [{path:thread.path,quote:position.anchor.quote,version:position.version}];
+    if (kind!=='question') check(locate(thread,text),'位置待确认，请先在批注下追问');
+    for (const b of basis) {
+      const material = b.path===thread.path ? text : await source(b.path);
+      check(material.includes(value(b.quote)), '引用片段与原文不符');
+      m.basis.push({path:b.path,quote:b.quote,version:digest(material)});
+    }
+    return append(thread,m);
+  }
+  const write=fn=>(...args)=>withWriter(root,()=>fn(...args));
+  return {create:write(create),list,get,reply:write(reply),locate,source,record:write(record),
+    generation:()=>generation(root),
+    respond:opts=>withWriter(root,run=>{
+      check((opts.generation??'0')===run,'全库已恢复，请重新 list 核对原稿与讨论，使用新 generation 写回。');
+      return respond(opts);
+    })};
+}
+
+module.exports = {openWork,digest,locate,isPending,positionOf,anchorOf,checkBasis,normalize,note,withWriter,historyDir,assertPennScope};

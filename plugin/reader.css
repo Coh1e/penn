@@ -1,0 +1,166 @@
+/* Only historical snapshots are rendered here, never the live editor. */
+.htm-reader {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-text-size,16px);
+  line-height: 1.9;
+  user-select: text;
+  overflow-wrap: anywhere;
+  --htm-note: var(--text-accent);
+  --htm-pivot: var(--interactive-accent);
+  --htm-add: #145e40;
+  --htm-addbg: #dff5e7;
+  --htm-remove: #9e4142;
+  --htm-removebg: #fce9e8;
+}
+.theme-dark .htm-reader {
+  --htm-add: #a1e8bf;
+  --htm-addbg: #1a4636;
+  --htm-remove: #ffb4b1;
+  --htm-removebg: #533238;
+}
+.htm-reader :is(.htm-line,.htm-omitted) {
+  position: relative;
+  min-height: 1lh;
+  white-space: pre-wrap;
+}
+.htm-reader .htm-line:empty { min-height: .78em; }
+.htm-reader .htm-omitted { margin-bottom: .78em; }
+.htm-reader :is(.htm-h1,.htm-h2,.htm-h3,.htm-h4,.htm-h5,.htm-h6) {
+  font-weight: var(--font-semibold);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.htm-reader .htm-h1 { font-size: 1.48em; font-weight: 650; }
+.htm-reader .htm-title { margin-bottom: 1em; user-select: none; }
+.htm-reader .htm-h2 { font-size: 1.3em; }
+.htm-reader .htm-h3 { font-size: 1.12em; }
+.htm-reader .htm-sigil { display: none; }
+.htm-reader :is(.htm-link,.htm-fold,.htm-refs summary) {
+  color: var(--text-accent);
+  cursor: pointer;
+}
+.htm-reader :is(.htm-link,.htm-fold,.htm-refs summary):hover {
+  color: var(--text-accent-hover);
+}
+.htm-reader .htm-accepted { --htm-note: var(--color-green); }
+.htm-reader .htm-mark {
+  cursor: pointer;
+  box-shadow: inset 0 -1.5px var(--htm-note);
+  background-color: color-mix(in srgb,var(--htm-note) 7%, transparent);
+}
+.htm-reader .htm-mark:is(.is-current,:hover) {
+  background-color: color-mix(in srgb,var(--htm-note) 18%, transparent);
+}
+.htm-reader .htm-past {
+  --htm-note: var(--text-muted);
+  box-shadow: inset 0 -1px var(--htm-note);
+}
+.htm-reader .htm-point {
+  display: inline-block;
+  vertical-align: -.1em;
+  width: 1.25em;
+  height: 1.2em;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  position: relative;
+}
+.htm-reader .htm-point::before {
+  content: "";
+  position: absolute;
+  inset: .14em .19em .28em;
+  border: 1.5px solid var(--htm-note);
+  border-radius: .18em .18em .18em 0;
+}
+.htm-reader .htm-point::after {
+  content: "";
+  position: absolute;
+  inset: .87em auto auto .19em;
+  border: .16em solid transparent;
+  border-left-color: var(--htm-note);
+}
+.htm-reader .htm-detached {
+  display: block;
+  margin-block: .5em;
+  width: fit-content;
+  --htm-note: var(--color-orange);
+}
+
+.htm-reader :is(.htm-touched,.htm-card) { scroll-margin-block: 2em; }
+.htm-reader .htm-touched.htm-focused::before {
+  content: "";
+  position: absolute;
+  top: .17em;
+  bottom: .17em;
+  left: -19px;
+  width: 3px;
+  border-radius: 3px;
+  background-color: var(--htm-pivot);
+}
+.htm-reader :is(.htm-ins,.htm-del) {
+  padding: .08em .17em;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.htm-reader .htm-ins {
+  color: var(--htm-add);
+  background: var(--htm-addbg);
+  text-decoration: none;
+}
+.htm-reader .htm-del {
+  color: var(--htm-remove);
+  background: var(--htm-removebg);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  user-select: none;
+}
+.htm-reader .htm-del + .htm-ins { margin-left: 5px; }
+.htm-reader .htm-mark .htm-ins { box-shadow: inset 0 -1.5px var(--htm-note); }
+.htm-reader .htm-sentence::after { content: ""; display: block; }
+.htm-reader .htm-break::before { content: "↵"; }
+.htm-reader .htm-touched:not(.htm-focused) :is(.htm-ins,.htm-del) {
+  background: color-mix(in srgb,currentColor 8%,var(--background-primary));
+}
+.htm-reader .htm-card {
+  margin: 13px 0 16px;
+  padding: 11px 15px;
+  border-inline-start: 3px solid color-mix(in srgb,var(--htm-note) 55%,transparent);
+  border-radius: 2px 7px 7px 2px;
+  background: var(--background-secondary);
+  font-size: .92em;
+  line-height: 1.8;
+}
+.htm-reader .htm-card.htm-focused { border-inline-start-color: var(--htm-pivot); }
+.htm-reader :is(.htm-head,.htm-meta,.htm-refs) {
+  color: var(--text-muted);
+  font: var(--font-ui-smaller,12px)/1.6 var(--font-interface);
+}
+.htm-reader :is(.htm-head,.htm-meta) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 4px;
+}
+.htm-reader .htm-head { justify-content: space-between; }
+.htm-reader .htm-meta b {
+  font-weight: 600;
+  color: var(--htm-note);
+}
+.htm-reader .htm-card > * + *, .htm-reader .htm-refs { margin-top: 8px; }
+.htm-reader :is(.htm-body,.htm-trial,.htm-adopted,.htm-ref-text) { white-space: pre-wrap; }
+.htm-reader del.htm-body { color: var(--htm-remove); }
+.htm-reader :is(.htm-trial,.htm-adopted) {
+  padding: 6px 10px;
+  background-color: var(--background-primary);
+  border-radius: var(--radius-s);
+}
+.htm-reader .htm-adopted { background-color: var(--htm-addbg); color: var(--htm-add); }
+.htm-reader .htm-ref-name { margin-top: 4px; font-weight: var(--font-semibold); }
+@media (prefers-reduced-motion:no-preference) {
+  .htm-reader .htm-focused { animation: htm-reader-focus 360ms ease-out; }
+  @keyframes htm-reader-focus {
+    from { background-color: color-mix(in srgb,var(--htm-pivot) 10%,var(--background-primary)); }
+  }
+}

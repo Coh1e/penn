@@ -1,0 +1,138 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
+const {openWork,positionOf} = require('../skills/penn-review/scripts/penn.cjs');
+const cli = path.resolve(__dirname,'../skills/penn-review/scripts/review.cjs');
+const name = '公筷.md';
+
+async function setup(t,caret=false) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(),'penn-actions-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const text = (await fs.readFile(path.resolve(__dirname,'../fixtures',name),'utf8')).replace(/\r\n?/g,'\n');
+  const filename = path.join(root,name);
+  await fs.writeFile(filename,text);
+  const work = openWork(root);
+  const from = caret ? text.indexOf('\n\n刚')+1 : text.lastIndexOf('父亲');
+  const to = caret ? from : from+2;
+  const thread = await work.create({path:name,text,from,to,
+    body:caret ? '只补一句我摆筷子的动作。' : '用他常坐的地方指代父亲。'});
+  const reopen = ()=>openWork(root).get(thread.id);
+  const candidate = body=>work.respond({id:thread.id,parent:thread.messages[0].id,
+    version:thread.version,kind:'candidate',body});
+  const run = (cmd,...args)=>JSON.parse(execFileSync(process.execPath,[cli,cmd,root,...args],{encoding:'utf8'}));
+  return {work,thread,text,from,to,filename,reopen,candidate,run};
+}
+
+test('试改、采纳、撤销和重做可重开恢复，原词和 AI 候选始终保留',async t=>{
+  const {work,text,from,to,filename,reopen,candidate}=await setup(t);
+  const initial=await candidate('靠窗');
+  const id=initial.messages.at(-1).id, body='窗边';
+  const edit=await work.record(initial,{kind:'edit',candidate:id,body});
+  assert.equal(initial.trials[id],body);
+  assert.deepEqual(initial.actions,[edit]);
+  const trial=await reopen();
+  assert.equal(trial.trials[id],body);
+  assert.equal(await fs.readFile(filename,'utf8'),text);
+  const changed=text.slice(0,from)+body+text.slice(to);
+  const before=positionOf(text,from,to), position=positionOf(changed,from,from+body.length);
+  const decision={candidate:id,body,original:'父亲',insert:body,before,position};
+  await fs.writeFile(filename,changed);
+  const accept=await work.record(trial,{kind:'accept',...decision});
+  assert.deepEqual(trial.adopted,accept);
+  const accepted=await reopen();
+  assert.deepEqual(accepted.adopted,accept);
+  assert.deepEqual(accepted.position,position);
+  assert.equal(accepted.anchor.quote,'父亲');
+  assert.equal(accepted.messages.at(-1).body,'靠窗');
+  assert.deepEqual(work.locate(accepted,changed),{from,to:from+body.length});
+
+  await fs.writeFile(filename,text);
+  const undo=await work.record(accepted,{kind:'undo',...decision,before:position,position:before});
+  assert.equal(accepted.adopted,undefined);
+  const restored=await reopen();
+  assert.equal(restored.adopted,undefined);
+  assert.deepEqual(restored.position,before);
+  assert.equal(restored.trials[id],body);
+  assert.deepEqual(work.locate(restored,text),{from,to});
+
+  await fs.writeFile(filename,changed);
+  const redo=await work.record(restored,{kind:'redo',...decision});
+  const final=await reopen();
+  assert.deepEqual(final.actions,[edit,accept,undo,redo]);
+  assert.equal(final.adopted.body,body);
+  assert.equal(final.adopted.candidate,id);
+  assert.deepEqual(final.position,position);
+  assert.deepEqual(final.anchor,before.anchor);
+  assert.deepEqual(final.messages,initial.messages);
+});
+
+test('前文插入一段后移动光标批注，重开并采纳时保留原插入点和实际插入范围',async t=>{
+  const {work,thread,text,from,filename,reopen,run}=await setup(t,true);
+  const prefix='今年的年夜饭比往年早。\n\n';
+  const moved=prefix+text, start=prefix.length+from;
+  const before=positionOf(moved,start,start);
+  await fs.writeFile(filename,moved);
+  const move=await work.record(thread,{kind:'move',position:before});
+  const item=run('list',name).threads[0];
+  assert.deepEqual(item.current,{from:start,to:start});
+  const body='我把三双筷子摆好，一双双对齐了筷头。';
+  const {message}=run('respond',item.id,item.messages.at(-1).id,item.version,'candidate',body);
+  const ready=await reopen();
+  const insert=body+'\n', changed=moved.slice(0,start)+insert+moved.slice(start);
+  const position=positionOf(changed,start,start+insert.length);
+  await fs.writeFile(filename,changed);
+  const accept=await work.record(ready,{kind:'accept',candidate:message.id,body,original:'',insert,before,position});
+  const final=await reopen();
+  assert.deepEqual(final.actions,[move,accept]);
+  assert.equal(final.anchor.from,from);
+  assert.equal(final.anchor.quote,'');
+  assert.equal(final.adopted.insert,insert);
+  assert.deepEqual(work.locate(final,changed),{from:start,to:start+insert.length});
+});
+
+test('分离后即使原文完全恢复也不自动找回，重新定位后技能使用新引文与版本',async t=>{
+  const {work,thread,text,from,to,filename,reopen,run}=await setup(t);
+  const changed=text.slice(0,from)+'他'+text.slice(to);
+  await fs.writeFile(filename,changed);
+  const detach=await work.record(thread,{kind:'detach',position:null});
+  const detached=await reopen();
+  assert.equal(work.locate(detached,changed),null);
+  assert.equal(work.locate(detached,text),null);
+  assert.equal(run('list',name).threads[0].current,null);
+  await assert.rejects(work.respond({id:thread.id,parent:thread.messages[0].id,
+    version:positionOf(changed,from,from+1).version,kind:'candidate',body:'靠窗'}),/位置待确认/);
+  const position=positionOf(changed,from,from+1);
+  const reanchor=await work.record(detached,{kind:'reanchor',position});
+  const item=run('list',name).threads[0];
+  assert.deepEqual(item.current,{from,to:from+1});
+  const {message}=run('respond',item.id,item.messages.at(-1).id,item.version,'candidate','靠窗');
+  assert.deepEqual(message.basis[0],{path:name,quote:'他',version:position.version});
+  const final=await reopen();
+  assert.deepEqual(final.actions,[detach,reanchor]);
+  assert.deepEqual(final.position,position);
+  assert.equal(final.anchor.quote,'父亲');
+  assert.equal(final.messages.at(-1).id,message.id);
+  assert.equal(await fs.readFile(filename,'utf8'),changed);
+});
+
+test('两个窗口从同一条动作并发试改，只有一份新记录，失败方不改变本地状态',async t=>{
+  const {work,reopen,candidate}=await setup(t);
+  const a=await candidate('靠窗'), id=a.messages.at(-1).id;
+  const edit=(thread,body)=>work.record(thread,{kind:'edit',candidate:id,body});
+  const first=await edit(a,'窗前');
+  const b=await reopen();
+  const results=await Promise.allSettled([edit(a,'窗边'),edit(b,'窗下')]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  const winner=results.find(r=>r.status==='fulfilled').value;
+  const loser=results[0].status==='rejected' ? a : b;
+  assert.deepEqual(loser.actions,[first]);
+  assert.equal(loser.trials[id],'窗前');
+  const final=await reopen();
+  assert.deepEqual(final.actions,[first,winner]);
+  assert.equal(final.trials[id],winner.body);
+});

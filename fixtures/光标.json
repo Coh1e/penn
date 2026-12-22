@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "a2acda71-63cb-47c7-b3d4-70d3be9f4e7b",
+  "path": "公筷.md",
+  "version": "7c0c5fedb1775b65c3748dd14f5ceb686c9a762f5b5dfb735e21d031515d9b66",
+  "anchor": {
+    "from": 27,
+    "to": 27,
+    "quote": "",
+    "before": "# 公筷\n\n父亲走后的第一个除夕，家里只有我和母亲。\n",
+    "after": "\n刚要收起父亲的那双，母亲按住了我的手。\n",
+    "unique": true,
+    "line": 4
+  },
+  "comment": {
+    "id": "41cf3a60-8c5b-4305-9abf-cad45c221736",
+    "parent": null,
+    "at": "2026-12-20T13:27:06.383Z",
+    "role": "author",
+    "kind": "comment",
+    "body": "只补一句我摆筷子的动作。"
+  }
+}

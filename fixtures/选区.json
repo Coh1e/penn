@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "12509125-cbce-428f-bb3f-1153986c2224",
+  "path": "公筷.md",
+  "version": "7c0c5fedb1775b65c3748dd14f5ceb686c9a762f5b5dfb735e21d031515d9b66",
+  "anchor": {
+    "from": 32,
+    "to": 34,
+    "quote": "父亲",
+    "before": "# 公筷\n\n父亲走后的第一个除夕，家里只有我和母亲。\n\n刚要收起",
+    "after": "的那双，母亲按住了我的手。\n",
+    "unique": true,
+    "line": 5
+  },
+  "comment": {
+    "id": "aa1891ce-0ca2-4a32-96df-708022de3aa1",
+    "parent": null,
+    "at": "2026-12-20T13:27:06.488Z",
+    "role": "author",
+    "kind": "comment",
+    "body": "这里是不是该换个说法？先问我的意图。"
+  }
+}

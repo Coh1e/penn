@@ -1,0 +1,335 @@
+#!/usr/bin/env node
+'use strict';
+
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const {openWork,digest,isPending,checkBasis,locate,normalize,note,withWriter,assertPennScope} = require('./penn.cjs');
+const {openHistory} = require('./history.cjs');
+const {finish,attachSessions,roundBoundary}=require('./session.cjs');
+const {filePoints}=require('./points.cjs');
+const {begin,respondFile,finishFile,cancelFile}=require('./files.cjs');
+
+const usage = [
+  'node review.cjs list <作品根目录> [相对路径.md] [--all]',
+  'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--basis 路径 引文]...',
+  'node review.cjs begin <库根目录> <库内路径.md> --generation 标识',
+  'node review.cjs finish-file <库根目录> <库内路径.md> <aiFrom> <摘要> --generation 标识 --title 标题 --from 起点 --replies 回应ID,回应ID',
+  'node review.cjs cancel-file <库根目录> <库内路径.md> <aiFrom> --generation 标识',
+  'node review.cjs points <库根目录> [库内路径] [--until 快照ID或含时区的时间]',
+  'node review.cjs timeline <库根目录> [相对路径.md] [--until 快照ID或含时区的时间]',
+  'node review.cjs round <库根目录> --generation <本轮标识>',
+  'node review.cjs finish <库根目录> <回应前的快照ID> <摘要> --generation <本轮标识> [--title 标题 --from 上轮结束ID --replies 回应ID,回应ID]',
+  'node review.cjs at <库根目录> <快照ID或含时区的时间> [相对路径.md]',
+  'node review.cjs compare <库根目录> <早期快照> <后期快照或now> <相对路径.md>',
+].join('\n');
+
+function resolvePoint(entries, query) {
+  const index = entries.findIndex(entry=>entry.id===query);
+  if (index!==-1) return index;
+  const time = Date.parse(query);
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)$/.test(query) || !Number.isFinite(time))
+    throw new Error('找不到这个快照。请使用完整 ID 或含时区的 ISO 时间');
+  for (let i=entries.length-1;i>=0;i--) if (Date.parse(entries[i].at)<=time) return i;
+  throw new Error('该时刻还没有快照');
+}
+
+// Message and action chains are immutable. Their heads also catch discussion-only changes.
+function heads(threads) {
+  return threads.map(t=>({id:t.id,path:t.path,message:t.messages.at(-1).id,
+    action:t.actions?.at(-1)?.id ?? null})).sort((a,b)=>a.id.localeCompare(b.id));
+}
+
+async function timeline(root, history, entries, args,flat=false) {
+  const until = args.indexOf('--until');
+  if (until>=0) {
+    if (until+2!==args.length) throw new Error(usage);
+    entries = entries.slice(0,resolvePoint(entries,args[until+1])+1);
+    args = args.slice(0,until);
+  }
+  if (args.length>1) throw new Error(usage);
+  if(flat) {
+    const points=await filePoints(root,history,entries);
+    return {points:args.length?points.filter(p=>p.path===args[0]):points};
+  }
+  entries=await attachSessions(root,entries);
+  if (!args.length) return {snapshots:entries};
+  const file = note(args[0]), snapshots = [];
+  let previous = null, previousHeads = '[]', previousHash;
+  for (const entry of entries) {
+    const snap = await history.read(entry.id);
+    const hash = snap.files[file] ?? null;
+    const nextHeads = previousHash===snap.threads ? previousHeads :
+      JSON.stringify(heads((await history.threads(snap)).filter(t=>t.path===file)));
+    const textChanged = hash!==previous, discussionChanged = nextHeads!==previousHeads;
+    if (textChanged || discussionChanged)
+      snapshots.push({...entry,exists:hash!==null,textChanged,discussionChanged});
+    previous = hash;
+    previousHash = snap.threads;
+    previousHeads = nextHeads;
+  }
+  return {path:file,snapshots};
+}
+
+function state(snapshot,file,manuscript,all) {
+  const exists = manuscript!==null;
+  const threads = all.filter(t=>t.path===file).map(t=>({...t,current:exists?locate(t,manuscript):null}));
+  return {snapshot,path:file,exists,version:exists?digest(manuscript):null,manuscript,threads};
+}
+
+// Never use current files or today's conversation as a fallback for a missing past file.
+async function at(history,entry,file) {
+  if (file!==undefined) note(file);
+  const snap = await history.read(entry.id);
+  const threads = await history.threads(snap);
+  if (file===undefined)
+    return {snapshot:entry,folders:snap.folders,files:Object.keys(snap.files),threads:heads(threads)};
+  const hash = snap.files[file];
+  const manuscript = hash ? normalize((await history.bytes(hash)).toString('utf8')) : null;
+  return state(entry,file,manuscript,threads);
+}
+
+async function current(history,root,file) {
+  const text = await openWork(root).source(file).catch(error=>{
+    if (error.code==='ENOENT') return null;
+    throw error;
+  });
+  return state('now',file,text,await history.currentThreads());
+}
+
+async function readHistory(command,root,args) {
+  const history = openHistory(root,openWork);
+  const entries = await history.list();
+  if (command==='timeline'||command==='points') return timeline(root,history,entries,args,command==='points');
+  if (command==='at' && (args.length===1 || args.length===2))
+    return at(history,entries[resolvePoint(entries,args[0])],args[1]);
+  if (command!=='compare' || args.length!==3) throw new Error(usage);
+  const [from,to,file] = args;
+  const before = await at(history,entries[resolvePoint(entries,from)],file);
+  const after = to==='now' ? await current(history,root,file) :
+    await at(history,entries[resolvePoint(entries,to)],file);
+  return {textChanged:before.manuscript!==after.manuscript,
+    discussionChanged:JSON.stringify(heads(before.threads))!==JSON.stringify(heads(after.threads)),
+    before,after};
+}
+
+// Never infer consent to capture the whole vault from leftover history.
+// The project uses Obsidian's default config folder. Missing settings
+// mean that the skill can still respond but cannot start a new round.
+async function config(root,...parts) {
+  let file=root;
+  try {
+    for(const part of ['','.obsidian',...parts]) {
+      file=path.join(file,part);
+      const st=await fs.lstat(file);
+      if(st.isSymbolicLink()||!(part===parts.at(-1)?st.isFile():st.isDirectory()))
+        throw Error('不能从链接或无效路径读取时光机设置。');
+    }
+    return JSON.parse((await fs.readFile(file,'utf8')).replace(/^\uFEFF/,''));
+  } catch(e) {
+    if(e.code==='ENOENT')return undefined;
+    throw e;
+  }
+}
+
+async function enabled(root,legacy=false) {
+  const settings=await config(root,'plugins','penn','data.json');
+  // Older headless clients may have a timeline without a settings file.
+  // An explicit opt-out always takes priority, including for old clients.
+  if(settings?.history!==true && !(legacy&&settings===undefined))return false;
+  const active=await config(root,'community-plugins.json');
+  return active===undefined||(Array.isArray(active)&&active.includes('penn'));
+}
+
+// An excerpt is a starting point for reading, not a reconstruction of
+// every change in a chapter. Use compare on the two exact IDs for context.
+function excerpt(s,index=0) {
+  if(s===null)return null;
+  let start=Math.max(0,index-36),end=Math.min(s.length,start+170);
+  if(start>0 && /[\uDC00-\uDFFF]/.test(s[start]))start--;
+  if(end<s.length && /[\uDC00-\uDFFF]/.test(s[end]))end++;
+  return (start?'…':'')+s.slice(start,end)+(end<s.length?'…':'');
+}
+
+async function intervalChanges(history,base,current,points) {
+  const changes=[],folders=[],discussions=[];
+  const edited=new Map();
+  for(const point of points)for(const [file,hash] of Object.entries(point.edited??{}))
+    edited.set(file,{id:point.id,hash});
+  for(const file of new Set([...Object.keys(base.files),...Object.keys(current.files)])) {
+    const before=Object.hasOwn(base.files,file)?base.files[file]:null;
+    const after=Object.hasOwn(current.files,file)?current.files[file]:null;
+    if(before===after)continue;
+    const info={path:file,kind:!before?'add':!after?'remove':'edit'};
+    const editor=edited.get(file);
+    if(editor?.hash===after)info.editorPoint=editor.id;
+    if(/\.(md|txt)$/i.test(file)) {
+      const read=async key=>key?normalize((await history.bytes(key)).toString('utf8')):null;
+      const [a,b]=await Promise.all([read(before),read(after)]);
+      let i=0;
+      while(i<a?.length && a[i]===b?.[i])i++;
+      info.before=excerpt(a,i);
+      info.after=excerpt(b,i);
+      if(a===b)info.formatOnly=true;
+    }
+    changes.push(info);
+  }
+  const earlier=new Set(base.folders),later=new Set(current.folders);
+  for(const path of earlier)if(!later.has(path))folders.push({kind:'remove',path});
+  for(const path of later)if(!earlier.has(path))folders.push({kind:'add',path});
+  if(base.threads!==current.threads) {
+    const key=t=>JSON.stringify([t.workRoot,t.id]);
+    const prev=new Map((await history.threads(base)).map(t=>[key(t),t]));
+    for(const t of await history.threads(current)) {
+      const old=prev.get(key(t));
+      prev.delete(key(t));
+      const seen=new Set([...(old?.messages??[]),...(old?.actions??[])].map(m=>m.id));
+      const messages=t.messages.filter(m=>!seen.has(m.id))
+        .map(({id,role,kind,body})=>({id,role,kind,body:excerpt(body)}));
+      const actions=(t.actions??[]).filter(a=>!seen.has(a.id)&&a.kind!=='move')
+        .map(({id,kind,candidate,body})=>({id,kind,candidate,body:body?excerpt(body):undefined}));
+      if(messages.length||actions.length||old?.path!==t.path)
+        discussions.push({workRoot:t.workRoot,path:t.path,id:t.id,messages,actions,adopted:t.adopted?.candidate??null});
+    }
+    for(const {workRoot,path,id} of prev.values())discussions.push({workRoot,path,id,removed:true});
+  }
+  return {changes,folders,discussions};
+}
+
+async function round(root,generation) {
+  if(!await enabled(root))return {enabled:false,reason:'此库未启用全库时光机。'};
+  const history=openHistory(root,openWork);
+  if(!(await history.list()).length)return {enabled:false,reason:'此库尚无留稿。'};
+  return withWriter(root,async current=>{
+    if(generation!==current)throw Error('全库已恢复，请重新 list 核对 generation。');
+    // Obsidian may not have reached its idle checkpoint yet. Deduplicate
+    // unchanged disk state and save a precise boundary before any AI reply.
+    const snapshot=await history.capture('回应前留稿');
+    const entries=await history.list();
+    const reference=await roundBoundary(root,entries);
+    const points=entries.slice(Number(reference.from));
+    const evidence=await intervalChanges(history,await history.read(reference.from),snapshot,points);
+    if(entries.at(-1)?.id!==snapshot.id || !await history.matches(snapshot) ||
+       (await history.list()).at(-1)?.id!==snapshot.id)
+      throw Error('读取期间出现其他变化，请重新核对本轮范围。');
+    return {enabled:true,generation,...reference,aiFrom:snapshot.id,points,...evidence};
+  });
+}
+
+function finishOptions(args) {
+  if(args.length<2||args.length%2)throw Error(usage);
+  const options={},fields=new Map([['--generation','generation'],['--title','title'],
+    ['--from','from'],['--replies','replies']]);
+  for(let i=0;i<args.length;i+=2) {
+    const key=fields.get(args[i]);
+    if(!key||Object.hasOwn(options,key)||!args[i+1].trim())throw Error(usage);
+    options[key]=args[i+1];
+  }
+  if(!options.generation || (!options.title&&(options.from||options.replies)))throw Error(usage);
+  if(options.replies)options.replies=options.replies.split(',');
+  return options;
+}
+
+async function endRound(root,args) {
+  const options=finishOptions(args.slice(2));
+  if(!await enabled(root,!options.title))throw Error('此库未启用全库时光机，无法记录新轮次。');
+  const history=openHistory(root,openWork);
+  if(!(await history.list()).length)throw Error('库中尚无留稿，请先在 Obsidian 启用时光机。');
+  return finish(root,history,args[0],args[1],options.generation,withWriter,options);
+}
+
+async function fileCommand(command,root,args) {
+  const file=note(args[0]);
+  if(command==='cancel-file') {
+    if(args.length!==4||args[2]!=='--generation'||!args[3])throw Error(usage);
+    return cancelFile(root,file,args[1],args[3]);
+  }
+  const history=openHistory(root,openWork);
+  if(command==='begin') {
+    if(args.length!==3||args[1]!=='--generation'||!args[2])throw Error(usage);
+    if(!await enabled(root))return {enabled:false,reason:'此库未启用全库时光机。'};
+    if(!(await history.list()).length)return {enabled:false,reason:'此库尚无留稿。'};
+    return begin(root,history,file,args[2],intervalChanges);
+  }
+  const options=finishOptions(args.slice(3));
+  if(!options.title||!options.from||!options.replies)throw Error(usage);
+  if(!await enabled(root))throw Error('此库未启用全库时光机，无法写入篇目摘要。');
+  return finishFile(root,history,file,args[1],args[2],options);
+}
+
+// A vault may have been moved only at the root while a nested work still
+// uses its previous data directory. Never mistake that for an empty work.
+// Check directory names only, without entering hidden stores or links.
+async function checkWorks(dir) {
+  for(const entry of await fs.readdir(dir,{withFileTypes:true})) {
+    const name=entry.name;
+    if(name==='.hole' || name==='.penn-migration.lock')
+      throw Error('发现旧版 Hole 数据或未完成的迁移。请关闭该库后用 penn-setup 检查迁移。');
+    if(name==='.penn' && (entry.isSymbolicLink() || !entry.isDirectory()))
+      throw Error('请使用真实的 .penn 目录。');
+    if(!name.startsWith('.') && entry.isDirectory() && !entry.isSymbolicLink())
+      await checkWorks(path.join(dir,name));
+  }
+}
+
+async function main([command,root,...args]) {
+  if (!root) throw new Error(usage);
+  root=path.resolve(root);
+  await assertPennScope(root);
+  await checkWorks(root);
+  if(['begin','finish-file','cancel-file'].includes(command))
+    return fileCommand(command,root,args);
+  if(command==='round') {
+    if(args.length!==2||args[0]!=='--generation'||!args[1])throw Error(usage);
+    return round(root,args[1]);
+  }
+  if(command==='finish')return endRound(root,args);
+  if (['timeline','points','at','compare'].includes(command)) return readHistory(command,root,args);
+  if (!['list','respond'].includes(command)) throw new Error(usage);
+  const work = openWork(root);
+  if (command === 'list') {
+    const generation=await work.generation();
+    const all = args.includes('--all');
+    const paths = args.filter(arg=>arg!=='--all');
+    if (paths.length>1) throw new Error('一次指定一份文稿或省略路径');
+    const {threads,warnings} = await work.list(paths[0]);
+    if (paths.length && !threads.length) await work.source(paths[0]);
+    const manuscripts = Object.create(null), pending=[];
+    for (const thread of threads) {
+      if (!all && !isPending(thread)) continue;
+      try {
+        const text = manuscripts[thread.path] ??= await work.source(thread.path);
+        const basisWarnings = [];
+        for (const candidate of thread.messages.filter(m=>m.kind==='candidate')) {
+          const changes = await checkBasis(work,thread,candidate,text);
+          for (const change of changes) basisWarnings.push({candidate:candidate.id,...change});
+        }
+        pending.push({...thread,basisWarnings,originalVersion:thread.version,version:digest(text),
+          current:work.locate(thread,text)});
+      } catch (error) { warnings.push(thread.id+' · '+error.message); }
+    }
+    if(generation!==await work.generation()) throw Error('读取期间全库已恢复，请重新 list。');
+    return {threads:pending,manuscripts,warnings,generation};
+  }
+  const [id,parent,version,kind,body,...extra] = args;
+  if (!body) throw new Error('缺少回复内容');
+  const basis=[];
+  let deferCandidate=false,generation,file;
+  for(let i=0;i<extra.length;) {
+    const flag=extra[i++];
+    if (flag==='--generation' && i<extra.length && generation===undefined) {
+      generation=extra[i++];
+    } else if(flag==='--file' && i<extra.length && file===undefined) {
+      file=note(extra[i++]);
+    } else if (flag==='--defer-candidate') {
+      if (deferCandidate) throw new Error('--defer-candidate 只能使用一次');
+      deferCandidate=true;
+    } else if (flag==='--basis' && i+1<extra.length) {
+      basis.push({path:extra[i++],quote:extra[i++]});
+    } else throw new Error('保留试写请求用 --defer-candidate，附加材料用 --basis 路径 原文');
+  }
+  const result=await respondFile(root,work,{id,parent,version,kind,body,basis,deferCandidate,generation},file);
+  return {id:result.id,path:result.path,message:result.messages.at(-1)};
+}
+
+main(process.argv.slice(2)).then(data=>process.stdout.write(JSON.stringify(data,null,2)+'\n'))
+.catch(error=>{console.error(error.message);process.exitCode=1;});

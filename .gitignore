@@ -1,0 +1,5 @@
+/dist/
+*.log
+.obsidian/
+.penn/
+.hole/

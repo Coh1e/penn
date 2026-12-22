@@ -1,0 +1,291 @@
+/* The marks live inside CodeMirror text. Keep the line height and wrap points. */
+.penn-anchor {
+  cursor: pointer;
+  background: color-mix(in srgb, var(--interactive-accent) 13%, transparent);
+  box-shadow: inset 0 -2px var(--text-accent);
+}
+
+.penn-anchor:is(:hover, .penn-active) {
+  background: color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+  box-shadow: inset 0 -2px var(--text-accent);
+}
+
+.penn-anchor.penn-accepted {
+  background: color-mix(in srgb, var(--color-green) 8%, transparent);
+  box-shadow: inset 0 -2px var(--color-green);
+}
+.penn-anchor.penn-accepted:is(:hover,.penn-active) {
+  background: color-mix(in srgb, var(--color-green) 16%, transparent);
+  box-shadow: inset 0 -2px var(--color-green);
+}
+
+.penn-point {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: text-bottom;
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: var(--radius-s);
+  color: var(--text-accent);
+  cursor: pointer;
+}
+
+.penn-point svg {
+  width: 0.95em;
+  height: 0.95em;
+}
+
+.penn-point:is(:hover, .penn-active) {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+.penn-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--color-green) 14%, transparent);
+  box-shadow: inset 0 -1px var(--color-green);
+}
+
+.penn-strike {
+  color: var(--text-muted);
+  text-decoration: line-through var(--color-red);
+  background: color-mix(in srgb, var(--color-red) 9%, transparent);
+}
+
+/* CodeMirror measures the entire widget, including the space around it. */
+.penn-card {
+  display: block;
+  padding-block: 8px 12px;
+  font: var(--font-ui-small) / 1.55 var(--font-interface);
+  color: var(--text-normal);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+.penn-discussion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 12px 11px;
+  border: 1px solid var(--background-modifier-border);
+  border-inline-start: 3px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  background: var(--background-primary-alt);
+}
+
+.penn-header,
+.penn-byline,
+.penn-actions,
+.penn-composer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.penn-title,
+.penn-author {
+  font-weight: var(--font-semibold);
+}
+
+.penn-title {
+  color: var(--text-accent);
+  white-space: nowrap;
+}
+
+.penn-excerpt {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.penn-excerpt,
+.penn-byline,
+.penn-caption,
+.penn-basis {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.penn-messages {
+  max-height: min(35vh, 22em);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.penn-message,
+.penn-result {
+  border-radius: var(--radius-s);
+  padding: 5px 8px;
+}
+
+.penn-message + .penn-message {
+  margin-top: 3px;
+}
+
+.penn-byline {
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.penn-text,
+.penn-trial,
+.penn-adopted {
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.penn-selected {
+  background: var(--background-primary);
+}
+
+.penn-selected .penn-author,
+.penn-basis summary {
+  color: var(--text-accent);
+}
+
+.penn-selected > .penn-text,
+.penn-result {
+  font-family: var(--font-text);
+}
+
+.penn-result {
+  max-height: min(22vh, 12em);
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--color-green) 8%, transparent);
+}
+
+.penn-basis summary {
+  width: fit-content;
+  margin-top: 3px;
+  cursor: pointer;
+}
+
+.penn-basis .penn-caption {
+  margin-block: 6px 2px;
+  font-weight: var(--font-semibold);
+}
+
+.penn-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.penn-picker {
+  margin-inline-end: auto;
+  justify-content: flex-start;
+}
+
+.penn-card button {
+  height: auto;
+  min-height: 26px;
+  padding: 3px 8px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+  box-shadow: none;
+}
+
+.penn-card button:not(.mod-cta) {
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.penn-card button:is(.penn-accept, [aria-pressed="true"]) {
+  color: var(--text-accent);
+  font-weight: var(--font-semibold);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+}
+
+.penn-card button:not(.mod-cta):enabled:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.penn-card button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.penn-composer {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.penn-composer textarea.penn-input {
+  flex: 1 1 12em;
+  min-width: 0;
+  min-height: 32px;
+  max-height: min(26vh, 14em);
+  resize: none;
+  padding: 5px 8px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  font: inherit;
+}
+
+.penn-composer textarea.penn-input:focus {
+  border-color: var(--interactive-accent);
+  box-shadow: none;
+}
+
+.penn-composer .penn-actions {
+  padding-bottom: 3px;
+}
+
+.penn-detached .penn-discussion {
+  border-inline-start-color: var(--color-orange);
+}
+
+.penn-detached .penn-title,
+.penn-point.penn-detached,
+.penn-warning {
+  color: var(--color-orange);
+}
+
+.penn-warning {
+  justify-content: space-between;
+}
+
+.penn-error {
+  color: var(--text-error);
+}
+
+
+/* Native Markdown header. Keep navigation with its document in split views. */
+.penn-nav {
+  display: inline-flex; flex: none; align-items: center; gap: 1px; margin-inline-end: 4px;
+  color: var(--text-accent); background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
+  border-radius: var(--radius-m); padding: 1px 3px; font-size: var(--font-ui-smaller);
+}
+.penn-nav[hidden] { display: none; }
+.penn-nav .clickable-icon { color: inherit; padding: 4px; }
+.penn-nav svg { width: 14px; height: 14px; }
+.penn-nav-count { font-variant-numeric: tabular-nums; padding-inline: 3px; white-space: nowrap; }
+.penn-nav .penn-nav-next, .penn-nav .penn-nav-prev {
+  border: 0; background: transparent; box-shadow: none; height: 24px;
+}
+.penn-nav button:hover { background: var(--background-modifier-hover); }
+.penn-nav-float { position: absolute; inset: 8px 14px auto auto; z-index: 4; background: var(--background-secondary); }
+
+/* Windows reserves space in the right dock for its title-bar buttons. Keep
+   the six standard tabs clickable at the default width without moving a tab
+   or changing the saved selection. Leave unrelated tab groups untouched. */
+.mod-right-split .workspace-tab-header-container-inner:has(> [data-type="penn-time-machine"]) {
+  column-gap: 2px;
+}
+.mod-right-split .workspace-tab-header-container-inner:has(> [data-type="penn-time-machine"]) > .workspace-tab-header {
+  width: 28px;
+  flex: 0 1 auto;
+  min-width: 24px;
+}
+.mod-right-split .workspace-tab-header-container-inner:has(> [data-type="penn-time-machine"]) > .workspace-tab-header .workspace-tab-header-inner {
+  justify-content: center;
+  padding-inline: 0;
+}
