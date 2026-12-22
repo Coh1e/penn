@@ -904,3 +904,29 @@ test('雾港：否定、暂缓、选上一版，采纳核验后收束后稿提�
   assert.deepEqual(d.map(x=>x.status),['verified','superseded']);
   assert.equal(d[1].successor,second);
 });
+
+test('长街：第三稿选回第一稿，收束中间稿并逐件处理后稿问题',async t=>{
+  const {work,run,candidate,text,from,to,filename,reopen}=await setup(t);
+  const h=await candidate('爸爸'),old=h.messages.at(-1).id,b=()=>run('briefing'),cmd=(c,...a)=>run(c,b().memoryCursor,...a);
+  const reply=async body=>(await work.reply({id:h.id,parent:(await reopen()).messages.at(-1).id,body})).messages.at(-1).id;
+  const send=async(prev,body)=>{const id=await reply('继续试写');return run('respond',h.id,id,h.version,'candidate',body,'--replaces',prev,'称呼','待选').message.id};
+  const second=await send(old,'阿爸'),third=await send(second,'他');
+  const issue=cmd('issue','new','open','明确亲属关系',third).key;
+  const other=cmd('issue','new','open','语气是否亲近',second).key;
+  cmd('delivery',third,'select','选第一稿',await reply('用第一版。'),old);
+  assert.throws(()=>cmd('issue',issue,'resolve','不能只凭选择',old));
+  const phrase=s=>text.slice(0,from)+s+text.slice(to),pos=s=>positionOf(phrase(s),from,from+s.length);
+  const current=await reopen();
+  await fs.writeFile(filename,phrase('爸爸'));
+  await work.record(current,{kind:'accept',candidate:old,body:'爸爸',insert:'爸爸',original:'父亲',before:pos('父亲'),position:pos('爸爸')});
+  cmd('premises',old,'none','只改称呼');
+  run('links',b().revision,h.id,old,'none','初稿无作者决定');
+  cmd('inspect',old,'checked','已查');
+  run('audit',b().revision,h.id,old,'valid','核现稿');
+  assert.deepEqual(b().handoff.coverage.deliveries.map(d=>d.successor),[old,old]);
+  assert.deepEqual(run('issues',issue).issues[0].canResolve,[old]);
+  cmd('issue',issue,'resolve','爸爸已明确亲属关系',old);
+  assert.deepEqual(b().handoff.coverage.openIssues.map(i=>i.id),[other]);
+  await fs.writeFile(filename,phrase('他'));
+  assert.equal(run('issues',issue).issues[0].status,'recheck');
+});

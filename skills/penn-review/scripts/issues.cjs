@@ -52,7 +52,7 @@ function change(entry,params,ctx) {
   }
   const issue=ctx.coverage.issues.find(i=>i.id===entry.key);
   ensure(issue&&['carry','resolve','reopen','defer','manual','keep'].includes(entry.status)&&!args.length,'请核对问题与操作');
-  ensure(chain.includes(issue.origin)&&row.thread===issue.thread,'须在同一问题的替代稿链上处理');
+  ensure(issue.drafts.includes(draft)&&row.thread===issue.thread,'须在同一问题的替代稿链上处理');
   entry.signature=hash([draft,entry.status]);
   if(['resolve','manual','keep'].includes(entry.status)) {
     const refs=references(issue.refs,ctx.model,ctx.latest,ctx.items);
@@ -77,6 +77,24 @@ function reconcile(coverage,model,events,latest,items,generation) {
     r.lineage=lineage(rows,r);
     r.issueIds=[];
   }
+  // Keep the forward history immutable. An explicit decision can take
+  // work back to an earlier draft without creating a cycle in lineage.
+  for(const source of rows.values()) {
+    const d=source.delivery;
+    if(!d?.selected || d.selected===source.candidate)continue;
+    const target=rows.get(d.selected);
+    if(!target||target.thread!==source.thread)continue;
+    const skipped=source.lineage.filter(id=>!target.lineage.includes(id));
+    target.selectedFrom=[...new Set([...(target.selectedFrom??[]),...skipped])];
+    if(!verified(target))continue;
+    for(const id of skipped) {
+      const skippedRow=rows.get(id),prior=skippedRow.delivery;
+      if(!prior||skippedRow.adopted)continue;
+      prior.previousStatus=prior.status;
+      prior.status='superseded';
+      prior.successor=target.candidate;
+    }
+  }
   for(const [id,history] of groups) {
     const first=history[0],last=history.at(-1),row=rows.get(last.draft);
     const refs=references(first.refs,model,latest,items);
@@ -84,7 +102,9 @@ function reconcile(coverage,model,events,latest,items,generation) {
     const intact=row&&proof(row,refs,generation)===last.signature&&
       (last.status==='manual'?row.prose.reanchored:last.status==='keep'?row.delivery?.status==='kept':verified(row));
     const status=closed?(intact?'resolved':'recheck'):last.status;
-    const related=[...rows.values()].filter(r=>r.lineage.includes(first.draft));
+    const visited=new Set(history.map(e=>e.draft));
+    const related=[...rows.values()].filter(r=>r.thread===rows.get(first.draft)?.thread &&
+      (r.lineage.some(id=>visited.has(id))||r.selectedFrom?.some(id=>visited.has(id))));
     const drafts=related.map(r=>r.candidate);
     for(const r of related)r.issueIds.push(id);
     coverage.issues.push({id,problem:first.reason,origin:first.draft,thread:row?.thread,path:row?.path,
@@ -97,12 +117,6 @@ function reconcile(coverage,model,events,latest,items,generation) {
     d.originalRemaining=d.remaining;
     delete d.remaining;
     d.outstanding=coverage.openIssues.filter(i=>r.issueIds.includes(i.id)).map(i=>i.id);
-    if(d.status==='selected'&&d.selected!==r.candidate) {
-      const selected=rows.get(d.selected);
-      if(selected&&verified(selected)) {
-        d.previousStatus=d.status;d.status='superseded';d.successor=d.selected;
-      }
-    }
     const successor=[...rows.values()].find(x=>x!==r&&x.lineage.includes(r.candidate)&&x.delivery?.status==='verified');
     if(successor&&!r.adopted) {
       d.previousStatus=d.status;d.status='superseded';d.successor=successor.candidate;

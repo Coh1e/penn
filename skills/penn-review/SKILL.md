@@ -16,6 +16,8 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 0.21.1 · select 指向具体候选。上一版沿 delivery.candidate，编号按同卡候选顺序，用 coverage 核对文字。“不要保留原稿，用上一版。”可登记上一版；“我没说要保留原稿”不能登记 keep。仅匹配有限的明确整句，无法匹配用 clarify，不要修改作者原话。核验所选前稿后查 superseded 和 successor。最初候选没有 delivery 时查 prose.verified。
 
+0.21.2 · 选回早期稿时查 selectedFrom、issues 的 drafts 和 canResolve。最初候选没有 delivery，核对作者决定 links、理解 premises、inspect checked、采纳后 audit valid 和 prose.verified；有 delivery 则另行核验。中间稿 superseded 后逐个选择 issue resolve 或 carry。选稿只建立追溯关系。
+
 ## 0.21.0 追踪同一个写作问题
 
 先确认全作、材料和讨论读取权限。只读时只报告。获准写记录才用下列命令，前缀 node scripts/review.cjs，每次写前重取 briefing 的 memoryCursor。
