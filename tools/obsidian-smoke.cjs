@@ -472,6 +472,14 @@ async function main() {
                 digest(replace(body)),'对照现稿，爸爸比父亲亲近','replacement');
               await refresh(win,await readThreads(work));
               await win.locator(card+' .penn-warning').filter({hasText:'正文待修'}).waitFor({state:'hidden'});
+              const evidenceFile=path.join(vault,'年表.md');
+              fs.writeFileSync(evidenceFile,'晚班');
+              await work.annotate(await revision(),'materials',h.id,accepted.adopted.candidate,
+                '核对时间','年表.md',digest('晚班'),'晚班');
+              fs.writeFileSync(evidenceFile,'改为早班');
+              await refresh(win,await readThreads(work));
+              await win.locator(card+' .penn-warning').filter({hasText:'原引文已改变'}).waitFor();
+              await win.locator(card+' .penn-warning').filter({hasText:'已替换，待核验'}).waitFor();
             }
           }
           for(const [command,word] of [['undo','父亲'],['undo','他'],['redo','父亲'],['redo','爸爸']]) {

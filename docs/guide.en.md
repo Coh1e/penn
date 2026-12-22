@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.12.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.13.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -198,6 +198,18 @@ Penn tracks comments and manuscripts separately. A timeline without comments can
 - If the decision changed, or you knowingly retain an exception, state your decision and scope in a comment. These outcomes have separate records.
 
 Ask for a read-only check to skip recording. Request separate lists of verified repairs, suggestions awaiting a choice and replacements awaiting verification.
+
+## I changed earlier chapters without leaving a comment (0.13.0)
+
+> I changed chapter 17 and the timeline. You may read this work and record progress. List affected suggestions, previous repairs and later scenes. Leave the text alone for now.
+
+Originally Qiu put the negatives in a paper bag. In chapter 18 she grips the bag while watching the door. You change chapter 17 to say she brought no bag. The timeline shifts from the 15th, when the bell is silent, to the 16th, when it rings. Penn can trace recorded references back to chapter 18 even though that chapter did not change. Check the context even if the quote remains. The preceding sentence might now say “She remembered it wrong.”
+
+Check the bell and bag separately. After accepting “Qiu looked at the door twice before the bell rang,” verify both issues. Look for “She put the bag in the drawer” in chapter 19. You decide whether to revise that scene.
+
+**Resuming.** A short excerpt helps locate the earlier line. To compare text later, explicitly ask the editor to save a separate full copy in the reading note. Vault history restoration does not roll back these records. Without earlier text the editor must reread.
+
+**Renaming.** Ask for missing paths and files with identical content. Confirm a move or rename before continuing a reading record. Check copies, splits, merges and rewrites separately. Comments and citation paths need separate attention.
 
 ## Pick up a new session
 

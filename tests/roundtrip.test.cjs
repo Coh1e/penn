@@ -374,3 +374,34 @@ test('无关补充限定在两条原话之间，能撤回，进度对照真实�
   save('relate',a.id,id,c.id,mid,'retract','撤销');
   assert.equal(all().checks[0].missingRelation,true);
 });
+
+test('续读定位、可选版本比较、跨章理解重查、改名接续且不吞副本',async t=>{
+  const {root,work,run}=await setup(t);
+  const put=(f,s)=>fs.writeFile(path.join(root,f),s);
+  const read=f=>run('reading',f,'--text');
+  const mark=(f,line,...options)=>run('mark-read',f,read(f).cursor,'partial',String(line),'纸袋',...options);
+  const a='十七.md',b='十八.md',c='十九.md',n='暗房.md';
+  await put(a,'开门\n纸袋\n等钟');
+  await put(b,'望向门口');await put(c,'抽屉');
+  mark(a,2,'--snapshot');
+  mark(b,1,'--depends',a,read(a).version);
+  mark(c,1,'--depends',b,read(b).version);
+  await put(a,'灯亮\n开门\n纸袋\n等钟');
+  const changed=read(a);
+  assert.equal(changed.possibleLine,3);
+  assert.deepEqual(changed.changedSpan,{startLine:1,old:[],current:['灯亮']});
+  const inv=()=>run('inventory','--reading');
+  const info=inv();
+  for(const file of [b,c]) assert.equal(info.files.find(r=>r.path===file).reading.understanding,'recheck');
+  assert.ok(!JSON.stringify(info).includes('灯亮'));
+  await put(n,'开门\n纸袋\n等钟');
+  const cursor=read(n).cursor,old=changed.last.id;
+  await assert.rejects(work.resumeReading(a,n,cursor,old,'疑似副本'),/副本/);
+  await fs.rename(path.join(root,a),path.join(root,'另外一版.md'));
+  assert.deepEqual(inv().missingReadings[0].matches,[n]);
+  run('resume-reading',a,n,cursor,old,'确认移动');
+  assert.equal(read(n).last.origin.history[0].id,old);
+  assert.deepEqual(inv().missingReadings[0].continued,[n]);
+  await put(n,'纸袋\n纸袋');
+  assert.equal(read(n).location,'ambiguous');
+});

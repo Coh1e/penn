@@ -127,7 +127,7 @@ class Card extends WidgetType {
     this.model = model;
     this.panel = controller.panel;
     this.signature = JSON.stringify([this.panel.id,model.mode,model.index,model.trial,model.busy,
-      model.error,model.anchor.quote,model.missing,model.thread?.messages.at(-1)?.id,model.adopted?.id,model.thread?.reviews,model.thread?.repair]);
+      model.error,model.anchor.quote,model.missing,model.thread?.messages.at(-1)?.id,model.adopted?.id,model.thread?.reviews,model.thread?.repairs]);
   }
   eq(o) { return this.panel === o.panel && this.signature === o.signature; }
   toDOM(view) {

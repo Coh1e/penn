@@ -27,10 +27,12 @@ function renderMessage(list, entry, model) {
   row.createDiv({ cls: 'penn-text', text: entry.body });
   const state=model.thread.reviews?.[entry.id];
   const links=state?.links??entry.decisions;
-  if (model.thread.repair?.candidate===entry.id)
+  for(const issue of model.thread.repairs??[]) if(issue.candidate===entry.id)
     row.createDiv({cls:'penn-warning',text:'正文待修 · '+
-      ({verify:'已替换，待核验', 'check-location':'请核对位置',proposed:'已有候选',open:'未修复'}[model.thread.repair.status])+
-      ' · '+model.thread.repair.reason});
+      ({verify:'已替换，待核验','check-location':'请核对位置',proposed:'已有候选',open:'未修复'}[issue.status])+
+      ' · '+issue.reason});
+  for(const warning of state?.materialWarnings??[])
+    row.createDiv({cls:'penn-warning',text:warning.path+' · '+warning.reason});
   if (state?.previousAudit)
     row.createDiv({cls:'penn-caption',text:'上次复核（需重查） · '+state.previousAudit.reason});
   if (state?.audit) {
@@ -62,9 +64,10 @@ function renderMessage(list, entry, model) {
     }
   }
   if (entry.basis?.length) {
+    const basis=state?[entry.basis[0],...state.materials]:entry.basis;
     const details = row.createEl('details', { cls: 'penn-basis' });
-    details.createEl('summary', { text: '参考原文 · ' + entry.basis.length });
-    for (const source of entry.basis) {
+    details.createEl('summary', { text: '参考原文 · ' + basis.length });
+    for (const source of basis) {
       details.createDiv({ cls: 'penn-caption', text: source.path });
       details.createDiv({ cls: 'penn-text', text: source.quote || '光标处' });
     }

@@ -55,6 +55,13 @@ async function check(){
   run(review,'review','progress',work,inbox().revision,first.thread,first.message,'done','decision','checked');
   assert.equal(inbox().counts.done,1);
   assert.equal(run(review,'review','inventory',work).files.some(f=>f.path===note && f.hasThread),true);
+  const material='Schedule.md';
+  fs.writeFileSync(path.join(work,material),'Winter');
+  run(review,'review','materials',work,all().revision,thread.id,replies.at(-1).id,'check season',
+    material,run(review,'review','reading',work,material).version,'Winter');
+  fs.writeFileSync(path.join(work,material),'No Winter');
+  assert.ok(run(review,'review','impacts',work,'--file',material).results[0].materialWarnings.length);
+  run(review,'review','materials',work,all().revision,thread.id,replies.at(-1).id,'season no longer applies');
   const next=await openWork(work).create({path:note,text:original,from:0,to:1,body:'Only change the second chair'});
   run(review,'review','relate',work,all().revision,source.id,msg,next.id,next.messages[0].id,'limit','second occurrence');
   assert.equal(run(review,'review','trace',work,next.id,next.messages[0].id).upstream[0].message,msg);

@@ -250,3 +250,48 @@ for(const mode of ['keep','decision','removed']) test('关闭必须有证据 · 
   assert.equal(q().acceptedIssues.length,0);
   assert.equal((await reopen()).actions.at(-1).mode,mode);
 });
+
+test('背光：两项独立问题、参考改写、已修重开、修订引文及丢失文件',async t=>{
+  const {work,text,from,to,filename,reopen,candidate,run}=await setup(t);
+  const doc='年表.md',file=path.join(path.dirname(filename),doc);
+  const before=positionOf(text,from,to),draft=s=>text.slice(0,from)+s+text.slice(to);
+  const pos=s=>positionOf(draft(s),from,from+s.length);
+  await fs.writeFile(file,'十五晚班');
+  let h=await candidate('钟响');
+  const q=()=>run('impacts','--all'),save=(cmd,id,...args)=>run(cmd,q().revision,h.id,id,...args);
+  const old=h.messages.at(-1).id;
+  save('links',old,'none','原稿无外部决定');
+  await fs.writeFile(filename,draft('钟响'));
+  await work.record(await reopen(),{kind:'accept',candidate:old,body:'钟响',original:'父亲',insert:'钟响',before,position:pos('钟响')});
+  save('audit',old,'invalid','日期不对');
+  save('audit',old,'invalid','没有钟');
+  assert.equal(q().acceptedIssues.length,2);
+  h=await work.reply({id:h.id,parent:old,body:'留等待'});
+  h=await work.respond({id:h.id,parent:h.messages.at(-1).id,version:pos('钟响').version,
+    kind:'candidate',body:'等钟',basis:[{path:doc,quote:'十五晚班'}]});
+  const id=h.messages.at(-1).id;
+  await fs.writeFile(filename,draft('等钟'));
+  await work.record(h,{kind:'accept',candidate:id,body:'等钟',insert:'等钟',original:'钟响',before:pos('钟响'),position:pos('等钟')});
+  save('audit',id,'valid','核实');
+  const resolve=()=>{for(const issue of q().acceptedIssues)save('resolve',issue.openedBy,pos('等钟').version,'解决'+issue.reason,'replacement')};
+  await assert.rejects(work.annotate(q().revision,'resolve',h.id,old,pos('等钟').version,'误关','replacement'),/openedBy/);
+  resolve();
+  assert.equal(q().acceptedIssues.length,0);
+  await fs.writeFile(file,'不是十五晚班');
+  assert.equal(q().acceptedIssues.length,2);
+  assert.match(run('impacts','--file',doc).results[0].materialWarnings[0].reason,/语境/);
+  const info=run('inventory','--reading').files.find(row=>row.path===name).reading;
+  assert.equal(info.understanding,'recheck');
+  assert.equal(info.dependencyChanges[0].candidate,id);
+  await fs.writeFile(file,'十六晚班');
+  assert.equal(run('impacts').results.find(r=>r.candidate===id).audit,null);
+  await assert.rejects(work.annotate(q().revision,'audit',h.id,id,'valid','误判'),/文稿依据/);
+  await assert.rejects(work.annotate(q().revision,'resolve',h.id,q().acceptedIssues[0].openedBy,pos('等钟').version,'误关','replacement'),/文稿依据/);
+  save('materials',id,'日期更新',doc,run('reading',doc).version,'十六晚班');
+  assert.equal((await reopen()).messages.at(-1).basis[1].quote,'十五晚班');
+  save('audit',id,'valid','确认修复');resolve();
+  assert.equal(q().acceptedIssues.length,0);
+  await fs.rename(file,file+'.old');
+  assert.match(run('impacts').results.find(r=>r.candidate===id).materialWarnings[0].reason,/无法读取/);
+  assert.equal(q().acceptedIssues.length,2);
+});

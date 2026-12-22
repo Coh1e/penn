@@ -112,7 +112,8 @@ function describe(snap,threads) {
     parent=null;
     for(const action of actions) {
       check((parent===null||uuid.test(parent)) && action.parent===parent,'动作顺序不连续 '+id);
-      record('action-'+(parent??'start'),{schema,threadId:id,action:action.decisions ?
+      record('action-'+(parent??'start'),{schema,threadId:id,action:action.basis ?
+        {...action,basis:action.basis.map(b=>({...b,path:local(b.path)}))} : action.decisions ?
         {...action,decisions:action.decisions.map(d=>({...d,path:local(d.path)}))} : action});
       parent=action.id;
     }

@@ -13,16 +13,18 @@ const usage = [
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
   'node review.cjs inventory <作品根目录> [--reading]',
   'node review.cjs reading <作品根目录> <路径> [--text]',
-  'node review.cjs mark-read <作品根目录> <路径> <cursor> <skim|partial|close|checked> <行号> <理解与未决>',
+  'node review.cjs mark-read <作品根目录> <路径> <cursor> <skim|partial|close|checked> <行号> <理解与未决> [--depends 路径 版本]... [--snapshot]',
+  'node review.cjs resume-reading <作品根目录> <原路径> <新路径> <新cursor> <旧记录ID> <确认理由>',
   'node review.cjs scope <作品根目录> <revision> <讨论> <原作者消息> <后来作者消息> <unrelated|recheck> <理由>',
   'node review.cjs trace <作品根目录> <讨论> <作者消息>',
   'node review.cjs inbox <作品根目录> [--all|--unread]',
   'node review.cjs progress <作品根目录> <revision> <讨论> <作者消息> <read|understood|recorded|pending|done> <decision|revision|exception|preference|proposal|unrelated|unclear> <理由>',
-  'node review.cjs resolve <作品根目录> <revision> <讨论> <候选> <正文版本> <关闭理由> <replacement|manual|removed|decision|keep> [来源讨论 作者消息]',
+  'node review.cjs materials <作品根目录> <revision> <讨论> <候选> <修订理由> [路径 版本 引文]...',
+  'node review.cjs resolve <作品根目录> <revision> <讨论> <openedBy> <正文版本> <关闭理由> <replacement|manual|removed|decision|keep> [来源讨论 作者消息]',
   'node review.cjs relate <作品根目录> <revision> <旧讨论> <旧消息> <新讨论> <新消息> <replace|amend|limit|retract> <范围和理由>',
   'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响]...',
   'node review.cjs audit <作品根目录> <revision> <讨论> <候选> <valid|invalid|pending> <理由>',
-  'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID]] [--all]',
+  'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID] | --file 路径] [--all]',
   'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--reviewed revision] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]...',
   'node review.cjs begin <库根目录> <库内路径.md> --generation 标识',
   'node review.cjs finish-file <库根目录> <库内路径.md> <aiFrom> <摘要> --generation 标识 --title 标题 --from 起点 --replies 回应ID,回应ID',
@@ -314,34 +316,37 @@ async function inbox(work,args) {
 async function impacts(work,args) {
   const all=args.includes('--all');
   args=args.filter(a=>a!=='--all');
-  const [threadId,messageId]=args;
+  const file=args[0]==='--file' ? note(args[1]) : undefined;
+  if(file && args.length!==2) throw Error(usage);
+  const [threadId,messageId]=file?[]:args;
   if(args.length>2) throw Error(usage);
   const generation=await work.generation();
   const {threads,warnings}=await work.list(undefined,{reviewDecisions:true});
   const results=[];
-  const unlinkedCandidates=[],acceptedIssues=threads.flatMap(t=>t.repair?[t.repair]:[]);
+  const unlinkedCandidates=[],acceptedIssues=threads.flatMap(t=>t.repairs??[]);
   const source=threads.find(t=>t.id===threadId);
   if(threadId && !source) warnings.push('来源批注未找到，请核对作品目录与标识');
   if(messageId && source && !source.messages.some(m=>m.id===messageId && m.role==='author'))
     warnings.push('未找到该作者消息，请核对来源批注和消息标识');
   for(const t of threads) for(const m of t.messages) {
     if(m.kind!=='candidate') continue;
-    const {links,missing,audit,needsReview,classification,reason,evidenceChanged,previousAudit,wording}=t.reviews[m.id];
+    const {links,missing,materials,materialWarnings,audit,needsReview,classification,reason,evidenceChanged,previousAudit,wording}=t.reviews[m.id];
+    if(file && !materials.some(b=>b.path===file)) continue;
     if(!links.length) {
       unlinkedCandidates.push({thread:t.id,path:t.path,candidate:m.id,classification,reason});
-      continue;
+      if(!materials.length && !needsReview && !all)continue;
     }
     const matches=links.filter(d=>!threadId || d.thread===threadId && (!messageId || d.message===messageId) ||
       d.upstream?.some(e=>e.required && e.thread===threadId && (!messageId || e.message===messageId)) ||
       d.change?.edges?.some(e=>e.thread===threadId && (!messageId || e.next===messageId)));
-    if(!matches.length || (!threadId && !all && !needsReview)) continue;
+    if((threadId && !matches.length) || (!file && !threadId && !all && !needsReview)) continue;
     const scoped=threadId && links.some(d=>d.change) ? needsReview && matches.some(d=>d.change) : needsReview;
     const changed=matches.filter(d=>d.change);
     results.push({path:t.path,thread:t.id,candidate:m.id,body:m.body,
       adopted:t.adopted?.candidate===m.id,acceptedText:t.adopted?.candidate===m.id?t.adopted.insert:undefined,
       trial:t.trials?.[m.id],lastAction:t.actions?.filter(a=>a.candidate===m.id &&
         ['accept','undo','redo','edit'].includes(a.kind)).at(-1)?.kind,
-      needsReview:scoped,missing,audit,previousAudit,evidenceChanged,wording,links:threadId || all || !changed.length ? matches : changed});
+      needsReview:scoped || materialWarnings.length>0,materials,materialWarnings,missing,audit,previousAudit,evidenceChanged,wording,links:threadId || all || !changed.length ? matches : changed});
   }
   if(messageId && !results.length) warnings.push('请按来源讨论或最初引用的作者消息查询。跨讨论改口需先登记 relate。');
   // Reading completion is a claim. Compare it with current decision and repair evidence.
@@ -360,7 +365,7 @@ async function impacts(work,args) {
         checks.push({thread:t.id,message:mark.message,status:mark.generation===generation?mark.status:'recheck',
           missingRelation,affected:affected.map(r=>({thread:r.thread,candidate:r.candidate,
             review:r.needsReview?'pending':r.audit?.status??'not-audited',
-            repair:acceptedIssues.find(i=>i.thread===r.thread)?.status}))});
+            repairs:acceptedIssues.filter(i=>i.thread===r.thread).map(i=>({issue:i.openedBy,status:i.status}))}))});
       }
     }
   }
@@ -379,15 +384,45 @@ async function main([command,root,...args]) {
   if(files) {
     if(args.length && (args.length!==1 || args[0]!=='--reading')) throw Error(usage);
     const work=openWork(root),generation=await work.generation();
-    const {threads,warnings}=await work.list();
+    const {threads,warnings}=await work.list(undefined,{reviewDecisions:!!args.length});
     const annotated=new Set(threads.map(t=>t.path));
     const rows=files.sort().map(path=>({path,hasThread:annotated.has(path)}));
     if(args.length) for(const row of rows) {
       try {row.reading=await work.reading(row.path);}
       catch(e) {warnings.push(row.path+' · '+e.message);}
     }
+    let missingReadings;
+    if(args.length) {
+      missingReadings=await work.missingReadings(rows);
+      const docs=new Map(rows.map(r=>[r.path,r.reading]));
+      const accepted=new Map();
+      for(const t of threads) {
+        const state=t.reviews?.[t.adopted?.candidate];
+        if(!state) continue;
+        if(!accepted.has(t.path))accepted.set(t.path,[]);
+        for(const b of state.materials) if(b.path!==t.path)
+          accepted.get(t.path).push({path:b.path,version:b.version,candidate:t.adopted.candidate});
+      }
+      // Follow recorded dependencies, including references made by notes on other chapters.
+      for(const r of rows) if(r.reading) {
+        const seen=new Set(),queue=[r.path],changes=[];
+        for(const file of queue) {
+          if(seen.has(file))continue;
+          seen.add(file);
+          const doc=docs.get(file);
+          for(const d of [...doc?.last?.dependencies??[],...accepted.get(file)??[]]) {
+            const current=docs.get(d.path);
+            if(current?.version!==d.version || current?.status==='recheck')
+              changes.push({from:file,path:d.path,version:d.version,current:current?.version??null,candidate:d.candidate});
+            queue.push(d.path);
+          }
+        }
+        r.reading.dependencyChanges=changes;
+        if(changes.length)r.reading.understanding='recheck';
+      }
+    }
     if(generation!==await work.generation()) throw Error('读取期间全库已恢复，请重查目录');
-    return {generation,warnings,files:rows};
+    return {generation,warnings,files:rows,missingReadings};
   }
   if(command==='trace') {
     const work=openWork(root),generation=await work.generation();
@@ -403,9 +438,20 @@ async function main([command,root,...args]) {
     return openWork(root).reading(args[0],args.length===2);
   }
   if(command==='mark-read') {
+    if(args.length<5) throw Error(usage);
+    const [file,cursor,stage,line,reason,...extra]=args,dependencies=[];
+    let snapshot=false;
+    for(let i=0;i<extra.length;) {
+      const flag=extra[i++];
+      if(flag==='--snapshot' && !snapshot)snapshot=true;
+      else if(flag==='--depends' && i+1<extra.length)dependencies.push({path:extra[i++],version:extra[i++]});
+      else throw Error(usage);
+    }
+    return annotateFile(root,()=>openWork(root).markRead(file,cursor,stage,Number(line),reason,dependencies,snapshot));
+  }
+  if(command==='resume-reading') {
     if(args.length!==5) throw Error(usage);
-    const [file,cursor,stage,line,reason]=args;
-    return annotateFile(root,()=>openWork(root).markRead(file,cursor,stage,Number(line),reason));
+    return annotateFile(root,()=>openWork(root).resumeReading(...args));
   }
   if(['begin','finish-file','cancel-file'].includes(command))
     return fileCommand(command,root,args);
@@ -416,7 +462,7 @@ async function main([command,root,...args]) {
   if(command==='finish')return endRound(root,args);
   if (['timeline','points','at','compare'].includes(command)) return readHistory(command,root,args);
   if(command==='inbox') return inbox(openWork(root),args);
-  if(['scope','progress','resolve','relate','links','audit'].includes(command)) {
+  if(['materials','scope','progress','resolve','relate','links','audit'].includes(command)) {
     const [revision,...params]=args;
     const work=openWork(root);
     return annotateFile(root,()=>work.annotate(revision,command,...params));
