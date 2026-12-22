@@ -52,3 +52,7 @@ Windows 沙箱中用 Node.js 24 单次顺序测量。200 篇各 2000 个汉字�
 ## 素材
 
 横幅使用 Coh1e/artwork 的 artwork-2026-11-13 版 delivery/digby/digby-create-512.png。Digby 由 Coh1e 用于自有项目，第三方复制、修改、再分发或商业使用需单独授权。插件的第三方声明见 [THIRD_PARTY_NOTICES.txt](../plugin/THIRD_PARTY_NOTICES.txt)。
+
+## 0.11.0 回归验证
+
+tests/roundtrip.test.cjs 覆盖阅读进度、无批注资料、修订例外与 --reviewed。tests/restore.test.cjs 核对恢复后的 recheck。tests/actions.test.cjs 检查采纳、补答、改稿、撤销、手改和关闭。隔离桌面脚本检查交稿前后的「正文待修」，并验证采纳新版后提示消失。解压核验额外运行 inbox、progress 和 inventory。

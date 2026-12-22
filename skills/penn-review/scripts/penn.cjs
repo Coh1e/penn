@@ -290,6 +290,18 @@ function applyAction(thread,a) {
     Number.isFinite(Date.parse(a.at)),'动作顺序或标识无效');
   const candidate = thread.messages.find(m=>m.kind==='candidate' && m.id===a.candidate);
   switch (a.kind) {
+    case 'progress':
+      check(thread.messages.some(m=>m.id===a.message && m.role==='author') &&
+        ['read','understood','recorded','pending','done'].includes(a.status) &&
+        ['decision','revision','exception','preference','proposal','unrelated','unclear'].includes(a.category) &&
+        typeof a.generation==='string','阅读进度需要作者原话、阶段和分类');
+      check(a.status!=='done' || !['unclear','proposal'].includes(a.category),'未定问题请保留待确认');
+      value(a.reason);
+      break;
+    case 'resolve':
+      check(candidate && rev.test(a.version),'待修记录无效');
+      value(a.reason);
+      break;
     case 'relate':
       check(['replace','amend','limit','retract'].includes(a.mode) &&
         thread.messages.some(m=>m.role==='author' && m.id===a.message) &&
@@ -394,11 +406,53 @@ function inspectCandidate(t,m,sources) {
   const correction=actions.findLast(a=>a.kind==='links');
   const decisions=correction?.decisions??m.decisions??[];
   const links=decisions.map(d=>({...d,change:traceDecision(sources,d)??null}));
-  const token=digest(JSON.stringify([m.id,correction?.id,links,t.trials?.[m.id],t.adopted?.candidate===m.id?t.adopted.insert:null]));
+  // The verdict belongs to the wording and evidence, not the current UI selection.
+  const trial=t.trials?.[m.id];
+  const accepted=t.adopted?.candidate===m.id ? t.adopted : null;
+  const wording=accepted?.body??trial??m.body;
+  const evidence=digest(JSON.stringify([m.id,correction?.id,links]));
+  const token=digest(JSON.stringify([evidence,wording]));
   const last=actions.findLast(a=>a.kind==='audit');
-  const audit=last?.token===token ? last : null;
-  const needsReview=audit ? audit.status==='pending' : !!last || links.some(l=>l.change);
-  return {links,token,audit,needsReview,classification:correction?.status??'unchecked',reason:correction?.reason};
+  const legacy=insert=>digest(JSON.stringify([m.id,correction?.id,links,trial,insert]));
+  const audit=last && (last.token===token || (!last.evidence &&
+    (last.token===legacy(null) || actions.some(a=>['accept','redo'].includes(a.kind) &&
+      a.body===wording && last.token===legacy(a.insert))))) ? last : null;
+  const evidenceChanged=last?.evidence ? last.evidence!==evidence :
+    m.reviewedEvidence ? m.reviewedEvidence!==evidence : links.some(l=>l.change);
+  const needsReview=audit ? audit.status==='pending' :
+    !!last || evidenceChanged || (wording!==m.body && !!m.reviewedEvidence);
+  return {links,token,evidence,wording,audit,needsReview,evidenceChanged,previousAudit:!audit?last:undefined,
+    classification:correction?.status??'unchecked',reason:correction?.reason};
+}
+
+// Replay the text lifecycle separately from review freshness. A detached
+// selection cannot prove that a person has fixed the passage.
+function openRepair(t) {
+  let active, detached;
+  const verdicts=new Map();
+  for(const a of t.actions??[]) {
+    if(a.kind==='audit' && a.status!=='pending') verdicts.set(a.candidate,a);
+    if(a.kind==='resolve') {
+      verdicts.delete(a.candidate);
+      if(detached?.candidate===a.candidate) detached=null;
+    }
+    if(a.kind==='accept' || a.kind==='redo') { active=a; detached=null; }
+    if(a.kind==='undo') active=active?.previous ? t.actions.find(x=>x.id===active.previous) : null;
+    if(a.kind==='reanchor' && active && active.insert!==a.position.anchor.quote) {
+      detached=active;
+      active=null;
+    }
+  }
+  const current=active??detached;
+  const failure=verdicts.get(current?.candidate);
+  if(failure?.status!=='invalid') return;
+  const review=t.reviews[current.candidate];
+  return {path:t.path,thread:t.id,candidate:current.candidate,acceptedText:current.insert,
+    reason:failure.reason,openedBy:failure.id,needsReview:review.needsReview,
+    status:detached || t.position===null?'check-location':
+      t.messages.some(m=>m.kind==='candidate' && m.basis[0].quote===current.insert &&
+        m.id!==current.candidate)?'proposed':'open'};
+
 }
 
 function openWork(root) {
@@ -489,6 +543,8 @@ function openWork(root) {
           if(d.change) (t.decisionWarnings??=[]).push({...d.change,candidate:m.id,thread:d.thread,message:d.message});
         }
       }
+      const repair=openRepair(t);
+      if(repair)t.repair=repair;
     }
     threads.sort((a,b)=>a.path.localeCompare(b.path) || a.anchor.from-b.anchor.from ||
       a.messages[0].at.localeCompare(b.messages[0].at));
@@ -505,7 +561,7 @@ function openWork(root) {
   async function reply({id,parent,body}) {
     return append(await get(id),message('author','reply',body,parent));
   }
-  async function respond({id,parent,version,kind,body,basis=[],decisions=[],deferCandidate=false}) {
+  async function respond({id,parent,version,kind,body,basis=[],decisions=[],deferCandidate=false,reviewed}) {
     check(Array.isArray(decisions) && (!decisions.length || kind==='candidate'),'只有候选可以引用作者决定');
     decisions.forEach(validateDecision);
     check(new Set(decisions.map(d=>d.thread+'/'+d.message)).size===decisions.length,'请合并重复的决定依据');
@@ -534,6 +590,17 @@ function openWork(root) {
       (m.decisions??=[]).push({thread:d.thread,message:d.message,through:d.through,
         reason:d.reason,path:src.path,quote:author.body,at:author.at});
     }
+    if(reviewed!==undefined) {
+      const {threads,warnings}=await list();
+      check(decisions.length && !warnings.length && reviewed===revisionOf(threads,await generation(root)),
+        '请重读 impacts，再确认已核对的决定');
+      const state=inspectCandidate(thread,m,new Map(threads.map(s=>[s.id,s])));
+      check(state.links.every(d=>!d.change || (d.change.edges &&
+        d.change.edges.every(e=>e.quote && decisions.some(x=>x.thread===e.thread && x.message===e.next)) &&
+        d.change.changes.every(c=>c.later && decisions.some(x=>x.thread===c.thread && x.message===c.message)))),
+        '请补齐跨讨论决定及限定条件，或不传 --reviewed 保留提醒');
+      m.reviewedEvidence=state.evidence;
+    }
     const position = thread.position?.anchor ? thread.position : thread;
     m.basis = [{path:thread.path,quote:position.anchor.quote,version:position.version}];
     if (kind!=='question') check(locate(thread,text),'位置待确认，请先在批注下追问');
@@ -549,6 +616,18 @@ function openWork(root) {
     check(!warnings.length && revision===revisionOf(threads,await generation(root)),'讨论已变化或无法读取，请重新 impacts');
     const t=threads.find(t=>t.id===id);
     const author=(src,key)=>src?.messages.find(m=>m.id===key && m.role==='author');
+    if(kind==='progress') {
+      const [status,category,reason]=args;
+      check(t && args.length===3,'请指定讨论、作者消息、进度、分类和理由');
+      return record(t,{kind,message:mid,status,category,reason,generation:await generation(root)});
+    }
+    if(kind==='resolve') {
+      const [version,reason]=args;
+      check(t?.repair?.candidate===mid && args.length===2,'找不到这条待修记录');
+      const text=await source(t.path);
+      check(digest(text)===version && locate(t,text),'请核对现稿版本并重新定位');
+      return record(t,{kind,candidate:mid,version,reason});
+    }
     if(kind==='relate') {
       const [target,next,mode,reason]=args;
       const src=threads.find(s=>s.id===target);
@@ -570,7 +649,7 @@ function openWork(root) {
         const items=d.change?.changes??(d.change?[d.change]:[]);
         return items.every(item=>item.later);
       }),'无法验证来源，请标为 pending');
-      return record(t,{kind,candidate:mid,status,reason,token:state.token,links:state.links.map(d=>
+      return record(t,{kind,candidate:mid,status,reason,token:state.token,evidence:state.evidence,wording:state.wording,links:state.links.map(d=>
         ({thread:d.thread,message:d.message,through:threads.find(s=>s.id===d.thread)?.messages.at(-1).id,change:d.change}))});
     }
     check(kind==='links' && refs.length%4===0 && (status==='linked')===(refs.length>0),'请提供完整依据或未关联分类');

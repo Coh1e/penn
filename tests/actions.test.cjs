@@ -170,3 +170,40 @@ test('采纳后基于现稿试改新版，重开逐次撤销并重做',async t=>
   assert.equal(h.adopted,undefined);
   assert.equal(h.position.anchor.quote,'父亲');
 })
+
+test('待修独立于复核、补答和交稿，换版可撤回，手改须核对正文',async t=>{
+  const {work,text,from,to,filename,reopen,candidate,run}=await setup(t);
+  let h=await candidate('靠窗');
+  const id=h.messages.at(-1).id,orig=h.messages[0].id;
+  const q=()=>run('impacts','--all');
+  const save=(cmd,mid,...args)=>run(cmd,q().revision,h.id,mid,...args);
+  const phrase=s=>text.slice(0,from)+s+text.slice(to);
+  const pos=s=>positionOf(phrase(s),from,from+s.length);
+  const record=async data=>{h=await reopen();await work.record(h,data)};
+  save('links',id,'linked','补引',h.id,orig,id,'位置');
+  save('audit',id,'valid','按原要求');
+  const first={candidate:id,body:'靠窗',insert:'靠窗',original:'父亲',before:pos('父亲'),position:pos('靠窗')};
+  await fs.writeFile(filename,phrase('靠窗'));
+  await record({...first,kind:'accept'});
+  assert.equal(q().results[0].audit.status,'valid');
+  save('audit',id,'invalid','不能用位置');
+  h=await work.reply({id:h.id,parent:id,body:'再写'});
+  assert.equal(q().acceptedIssues[0].needsReview,true);
+  save('audit',id,'pending','核对亲属');
+  assert.equal(q().acceptedIssues[0].status,'open');
+  h=await work.respond({id:h.id,parent:h.messages.at(-1).id,version:pos('靠窗').version,kind:'candidate',body:'爸爸'});
+  assert.equal(q().acceptedIssues[0].status,'proposed');
+  const updated={candidate:h.messages.at(-1).id,body:'爸爸',insert:'爸爸',original:'靠窗',before:pos('靠窗'),position:pos('爸爸')};
+  await record({...updated,kind:'accept'});
+  assert.equal(q().acceptedIssues.length,0);
+  await record({...updated,kind:'undo',before:updated.position,position:updated.before});
+  assert.equal(q().acceptedIssues[0].candidate,id);
+  await record({kind:'detach',position:null});
+  assert.equal(q().acceptedIssues[0].status,'check-location');
+  await fs.writeFile(filename,phrase('老爸'));
+  await record({kind:'reanchor',position:pos('老爸')});
+  await assert.rejects(work.annotate(q().revision,'resolve',h.id,id,pos('靠窗').version,'旧稿'),/现稿/);
+  save('resolve',id,pos('老爸').version,'作者自己改回称呼');
+  assert.equal(q().acceptedIssues.length,0);
+  assert.equal(await fs.readFile(filename,'utf8'),phrase('老爸'));
+});

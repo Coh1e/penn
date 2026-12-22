@@ -11,11 +11,15 @@ const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cj
 
 const usage = [
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
+  'node review.cjs inventory <作品根目录>',
+  'node review.cjs inbox <作品根目录> [--all|--unread]',
+  'node review.cjs progress <作品根目录> <revision> <讨论> <作者消息> <read|understood|recorded|pending|done> <decision|revision|exception|preference|proposal|unrelated|unclear> <理由>',
+  'node review.cjs resolve <作品根目录> <revision> <讨论> <候选> <正文版本> <关闭理由>',
   'node review.cjs relate <作品根目录> <revision> <旧讨论> <旧消息> <新讨论> <新消息> <replace|amend|limit|retract> <范围和理由>',
   'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响]...',
   'node review.cjs audit <作品根目录> <revision> <讨论> <候选> <valid|invalid|pending> <理由>',
   'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID]] [--all]',
-  'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]...',
+  'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--reviewed revision] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]...',
   'node review.cjs begin <库根目录> <库内路径.md> --generation 标识',
   'node review.cjs finish-file <库根目录> <库内路径.md> <aiFrom> <摘要> --generation 标识 --title 标题 --from 起点 --replies 回应ID,回应ID',
   'node review.cjs cancel-file <库根目录> <库内路径.md> <aiFrom> --generation 标识',
@@ -263,19 +267,46 @@ async function fileCommand(command,root,args) {
 // A vault may have been moved only at the root while a nested work still
 // uses its previous data directory. Never mistake that for an empty work.
 // Check directory names only, without entering hidden stores or links.
-async function checkWorks(dir) {
+async function checkWorks(dir,inventory,base=dir) {
   for(const entry of await fs.readdir(dir,{withFileTypes:true})) {
     const name=entry.name;
     if(name==='.hole' || name==='.penn-migration.lock')
       throw Error('发现旧版 Hole 数据或未完成的迁移。请关闭该库后用 penn-setup 检查迁移。');
     if(name==='.penn' && (entry.isSymbolicLink() || !entry.isDirectory()))
       throw Error('请使用真实的 .penn 目录。');
-    if(!name.startsWith('.') && entry.isDirectory() && !entry.isSymbolicLink())
-      await checkWorks(path.join(dir,name));
+    if(name.startsWith('.') || entry.isSymbolicLink()) continue;
+    const file=path.join(dir,name);
+    if(entry.isDirectory()) await checkWorks(file,inventory,base);
+    else if(inventory && entry.isFile() && /\.md$/i.test(name))
+      inventory.push(path.relative(base,file).split(path.sep).join('/'));
   }
 }
 
 // Reverse lookup uses the existing message log. No index to rebuild on restore.
+async function inbox(work,args) {
+  if(args.length>1 || args.length && !['--all','--unread'].includes(args[0])) throw Error(usage);
+  const generation=await work.generation();
+  const {threads,warnings}=await work.list();
+  const items=[],counts={};
+  for(const t of threads) {
+    const marks=new Map();
+    for(const a of t.actions??[]) if(a.kind==='progress') marks.set(a.message,a);
+    for(const m of t.messages) {
+      if(m.role!=='author') continue;
+      const mark=marks.get(m.id);
+      const status=!mark?'unread':mark.generation!==generation?'recheck':mark.status;
+      counts[status]=(counts[status]??0)+1;
+      if(args[0]==='--unread' ? !['unread','recheck'].includes(status) :
+          status==='done' && args[0]!=='--all') continue;
+      items.push({thread:t.id,path:t.path,message:m.id,at:m.at,body:m.body,status,
+        category:mark?.category,reason:mark?.reason,previous:status==='recheck'?mark.status:undefined});
+    }
+  }
+  if(generation!==await work.generation()) throw Error('读取期间全库已恢复，请重查进度');
+  return {generation,revision:revisionOf(threads,generation),warnings,counts,
+    items:items.sort((a,b)=>a.at.localeCompare(b.at) || a.message.localeCompare(b.message))};
+}
+
 async function impacts(work,args) {
   const all=args.includes('--all');
   args=args.filter(a=>a!=='--all');
@@ -284,16 +315,14 @@ async function impacts(work,args) {
   const generation=await work.generation();
   const {threads,warnings}=await work.list(undefined,{reviewDecisions:true});
   const results=[];
-  const unlinkedCandidates=[],acceptedIssues=[];
+  const unlinkedCandidates=[],acceptedIssues=threads.flatMap(t=>t.repair?[t.repair]:[]);
   const source=threads.find(t=>t.id===threadId);
   if(threadId && !source) warnings.push('来源批注未找到，请核对作品目录与标识');
   if(messageId && source && !source.messages.some(m=>m.id===messageId && m.role==='author'))
     warnings.push('未找到该作者消息，请核对来源批注和消息标识');
   for(const t of threads) for(const m of t.messages) {
     if(m.kind!=='candidate') continue;
-    const {links,audit,needsReview,classification,reason}=t.reviews[m.id];
-    if(t.adopted?.candidate===m.id && audit?.status==='invalid')
-      acceptedIssues.push({path:t.path,thread:t.id,candidate:m.id,acceptedText:t.adopted.insert,reason:audit.reason});
+    const {links,audit,needsReview,classification,reason,evidenceChanged,previousAudit,wording}=t.reviews[m.id];
     if(!links.length) {
       unlinkedCandidates.push({thread:t.id,path:t.path,candidate:m.id,classification,reason});
       continue;
@@ -307,7 +336,7 @@ async function impacts(work,args) {
       adopted:t.adopted?.candidate===m.id,acceptedText:t.adopted?.candidate===m.id?t.adopted.insert:undefined,
       trial:t.trials?.[m.id],lastAction:t.actions?.filter(a=>a.candidate===m.id &&
         ['accept','undo','redo','edit'].includes(a.kind)).at(-1)?.kind,
-      needsReview:scoped,audit,links:threadId || all || !changed.length ? matches : changed});
+      needsReview:scoped,audit,previousAudit,evidenceChanged,wording,links:threadId || all || !changed.length ? matches : changed});
   }
   if(messageId && !results.length) warnings.push('请按来源讨论或最初引用的作者消息查询。跨讨论改口需先登记 relate。');
   if(generation!==await work.generation()) throw Error('读取期间全库已恢复，请重新查询');
@@ -320,7 +349,16 @@ async function main([command,root,...args]) {
   if (!root) throw new Error(usage);
   root=path.resolve(root);
   await assertPennScope(root);
-  await checkWorks(root);
+  const files=command==='inventory' ? [] : undefined;
+  await checkWorks(root,files);
+  if(files) {
+    if(args.length) throw Error(usage);
+    const work=openWork(root),generation=await work.generation();
+    const {threads,warnings}=await work.list();
+    const annotated=new Set(threads.map(t=>t.path));
+    if(generation!==await work.generation()) throw Error('读取期间全库已恢复，请重查目录');
+    return {generation,warnings,files:files.sort().map(path=>({path,hasThread:annotated.has(path)}))};
+  }
   if(['begin','finish-file','cancel-file'].includes(command))
     return fileCommand(command,root,args);
   if(command==='round') {
@@ -329,7 +367,8 @@ async function main([command,root,...args]) {
   }
   if(command==='finish')return endRound(root,args);
   if (['timeline','points','at','compare'].includes(command)) return readHistory(command,root,args);
-  if(['relate','links','audit'].includes(command)) {
+  if(command==='inbox') return inbox(openWork(root),args);
+  if(['progress','resolve','relate','links','audit'].includes(command)) {
     const [revision,...params]=args;
     const work=openWork(root);
     return annotateFile(root,()=>work.annotate(revision,command,...params));
@@ -364,7 +403,7 @@ async function main([command,root,...args]) {
   const [id,parent,version,kind,body,...extra] = args;
   if (!body) throw new Error('缺少回复内容');
   const basis=[],decisions=[];
-  let deferCandidate=false,generation,file;
+  let deferCandidate=false,generation,file,reviewed;
   for(let i=0;i<extra.length;) {
     const flag=extra[i++];
     if (flag==='--generation' && i<extra.length && generation===undefined) {
@@ -376,11 +415,13 @@ async function main([command,root,...args]) {
       deferCandidate=true;
     } else if (flag==='--basis' && i+1<extra.length) {
       basis.push({path:extra[i++],quote:extra[i++]});
+    } else if(flag==='--reviewed' && i<extra.length && reviewed===undefined) {
+      reviewed=extra[i++];
     } else if(flag==='--decision' && i+3<extra.length) {
       decisions.push({thread:extra[i++],message:extra[i++],through:extra[i++],reason:extra[i++]});
     } else throw new Error(usage);
   }
-  const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,deferCandidate,generation},file);
+  const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,deferCandidate,generation,reviewed},file);
   return {id:result.id,path:result.path,message:result.messages.at(-1)};
 }
 

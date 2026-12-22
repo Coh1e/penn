@@ -264,3 +264,51 @@ test('跨讨论改口逐候选复核，二次改口、撤回、漏引和反查',
   assert.equal(run('impacts').results.length,2);
   assert.deepEqual(await fs.readFile(filename),bytes);
 })
+
+test('阅读按作者消息续接，跳读、已答复、未定、过期和重新分类',async t=>{
+  const {create,work,run}=await setup(t);
+  const a=await create('去程停站'), b=await create('改成不停？');
+  const h=await work.respond(respond(b,'answer','再想想'));
+  const q=()=>run('inbox'), stamp=(x,...args)=>run('progress',q().revision,x.id,x.messages[0].id,...args);
+  assert.equal(q().items.length,2);
+  const old=q().revision;
+  stamp(b,'pending','proposal','等作者定案');
+  assert.deepEqual(run('inbox','--unread').items.map(x=>x.thread),[a.id]);
+  await assert.rejects(work.annotate(old,'progress',a.id,a.messages[0].id,'read','decision','旧读数'),/重新 impacts/);
+  await assert.rejects(work.annotate(q().revision,'progress',b.id,h.messages[1].id,'read','decision','错引'),/作者原话/);
+  stamp(a,'understood','decision','只说去程');
+  assert.equal(q().items.length,2);
+  stamp(a,'done','decision','已经核对');
+  assert.equal(q().items[0].status,'pending');
+  await work.reply({id:h.id,parent:h.messages.at(-1).id,body:'定了，去程不停'});
+  assert.equal(run('inbox','--unread').items[0].body,'定了，去程不停');
+  assert.equal(run('inbox','--all').counts.done,1);
+  assert.equal(run('list').threads.length,2);
+});
+
+test('新版显式确认已读关系，不能遗漏例外，后续改口重新提醒',async t=>{
+  const {create,work,run}=await setup(t);
+  const a=await create('不停'),b=await create('只限除夕'),c=await create('写一版');
+  const ids=x=>[x.id,x.messages[0].id];
+  const cite=x=>['--decision',...ids(x),x.messages[0].id,'停站'];
+  const rev=()=>run('impacts').revision;
+  run('relate',rev(),...ids(a),...ids(b),'limit','除夕夜');
+  const opts={...respond(c),reviewed:rev(),decisions:[{thread:a.id,message:a.messages[0].id,through:a.messages[0].id,reason:'停站'}]};
+  await assert.rejects(work.respond(opts),/补齐/);
+  run('respond',...ids(c),c.version,'candidate','站牌一晃而过',...cite(a),...cite(b),'--reviewed',rev());
+  assert.deepEqual(run('impacts').results,[]);
+  const newer=await work.respond(respond(b,'answer','知道了'));
+  assert.deepEqual(run('impacts').results,[]);
+  await work.reply({id:b.id,parent:newer.messages.at(-1).id,body:'除夕也停'});
+  assert.equal(run('impacts').results[0].evidenceChanged,true);
+});
+
+test('目录覆盖无批注场次，不返回正文或隐藏资料',async t=>{
+  const {root,create,run}=await setup(t);
+  await create();
+  await fs.mkdir(path.join(root,'资料'));
+  await fs.writeFile(path.join(root,'资料','场次.md'),'除夕');
+  await fs.writeFile(path.join(root,'.私稿.md'),'保密');
+  const {files}=run('inventory');
+  assert.deepEqual(files,[{path:name,hasThread:true},{path:'资料/场次.md',hasThread:false}]);
+});

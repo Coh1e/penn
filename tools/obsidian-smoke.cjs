@@ -448,13 +448,24 @@ async function main() {
           for(const [old,body] of [['他','父亲'],['父亲','爸爸']]) {
             if(old==='父亲') await post(win,'reply','用更亲近的称呼，再试一句。');
             const h=await work.get(selection.id);
-            await work.respond({id:h.id,parent:h.messages.at(-1).id,version:digest(replace(old)),kind:'candidate',body});
+            const parent=h.messages.at(-1).id;
+            await work.respond({id:h.id,parent,version:digest(replace(old)),kind:'candidate',body,
+              decisions:[{thread:h.id,message:parent,through:parent,reason:'称呼要求'}]});
             await refresh(win,await readThreads(work));
+            if(old==='父亲') await win.locator(card+' .penn-warning').filter({hasText:'正文待修'}).waitFor();
             await preview(win,body);
             if(old==='父亲') assert.equal(await button(win,'accept').textContent(),'采纳新版');
             await button(win,'accept').click();
             await win.locator(card+' .penn-adopted').filter({hasText:body}).waitFor();
             await capture(win,'revised-'+body,replace(body));
+            if(body==='父亲') {
+              const accepted=await work.get(h.id);
+              await work.annotate(await revision(),'audit',h.id,accepted.adopted.candidate,'invalid','称呼太远');
+              await refresh(win,await readThreads(work));
+              await win.locator(card+' .penn-warning').filter({hasText:'正文待修'}).waitFor();
+            } else {
+              await win.locator(card+' .penn-warning').filter({hasText:'正文待修'}).waitFor({state:'hidden'});
+            }
           }
           for(const [command,word] of [['undo','父亲'],['undo','他'],['redo','父亲'],['redo','爸爸']]) {
             await win.evaluate(cmd=>window.app.workspace.activeLeaf.view.editor[cmd](),command);

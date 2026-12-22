@@ -27,6 +27,10 @@ function renderMessage(list, entry, model) {
   row.createDiv({ cls: 'penn-text', text: entry.body });
   const state=model.thread.reviews?.[entry.id];
   const links=state?.links??entry.decisions;
+  if (model.thread.repair?.candidate===entry.id)
+    row.createDiv({cls:'penn-warning',text:'正文待修 · '+model.thread.repair.reason});
+  if (state?.previousAudit)
+    row.createDiv({cls:'penn-caption',text:'上次复核（需重查） · '+state.previousAudit.reason});
   if (state?.audit) {
     const label={valid:'仍有效',invalid:'已失效',pending:'待确认'}[state.audit.status];
     row.createDiv({cls:'penn-caption',text:'复核 · '+label+' · '+state.audit.reason});

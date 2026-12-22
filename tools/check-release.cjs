@@ -47,6 +47,11 @@ async function check(){
   await openWork(work).reply({id:source.id,parent:msg,body:'Keep chair instead'});
   assert.equal(impacts()[0].candidate,replies.at(-1).id);
   const all=()=>run(review,'review','impacts',work,'--all');
+  const inbox=()=>run(review,'review','inbox',work);
+  const first=inbox().items[0];
+  run(review,'review','progress',work,inbox().revision,first.thread,first.message,'done','decision','checked');
+  assert.equal(inbox().counts.done,1);
+  assert.equal(run(review,'review','inventory',work).files.some(f=>f.path===note && f.hasThread),true);
   const next=await openWork(work).create({path:note,text:original,from:0,to:1,body:'Only change the second chair'});
   run(review,'review','relate',work,all().revision,source.id,msg,next.id,next.messages[0].id,'limit','second occurrence');
   const reverse=run(review,'review','impacts',work,next.id,next.messages[0].id);

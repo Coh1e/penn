@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.10.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.11.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -168,6 +168,20 @@ Ask for a verdict and a reason for each suggestion. Valid and invalid results le
 4. If you edited the text or undid an acceptance, verify the selection. Reattach it if necessary. Ask for a fresh suggestion based on the current passage. Check that the action makes sense away from shore.
 
 Back up the vault before upgrading. Update the plugin and skills together. Older plugins may fail to open threads with new records.
+
+## Resume unfinished reading and repairs (0.11.0)
+
+> Continue Night Train. Check unfinished reading, open questions and later replies. You may record progress and review reasons in this work. List accepted passages that still need attention. Leave the manuscript alone.
+
+Penn keeps progress per author message. The next assistant can resume a partially read discussion in the same work, even in a different client. Unsettled proposals stay visible. Ask for a read-only check to skip recording. After a vault restore, check earlier progress again.
+
+**Finishing the comments does not mean finishing the novel.** If you allow a folder listing, ask for scene lists and character notes without comments. Specify which files the assistant may read. Seeing a file name does not establish that its contents were read.
+
+Suppose the holiday train skips Willow Bay. Later you restore the stop. Can you bring back “Jiu jumped off at Willow Bay”? If you also decided he stays aboard, that line still fails. Ask whether he cannot go home or chooses to stay.
+
+正文待修 flags an unresolved passage. A reply, suggestion or preview leaves it open. Check the text after accepting a replacement. Undoing it brings the old issue back. If you edited by hand, reattach the selection and ask the assistant to check the surrounding text before closing the issue. If the old line now works, ask for a fresh verdict and reason.
+
+Before leaving, ask which suggestions await acceptance, which changes reached the manuscript and what still needs your decision. Progress and reasons stay with the work. Back up first and update the plugin and skills together.
 
 ## Pick up a new session
 
