@@ -947,3 +947,29 @@ test('潮线：过期交接和待问只提示更新，不另开候选纠错',asy
   assert.equal(b().handoff.corrections.open.length,1);
   assert.deepEqual(b().handoff.corrections.open[0].routes.map(r=>r.kind),['topic']);
 });
+
+test('潮线：跨卡改口只影响同一消息里的对应片段，整条引用提示缺失上游',async t=>{
+  const {work,text,thread,run}=await setup(t),b=()=>run('briefing');
+  const h=await work.create({path:name,text,from:0,to:2,body:'第三章先别动'});
+  const msg=(await work.reply({id:thread.id,parent:thread.messages[0].id,body:'二章动作收着点。第三章只讨论。'})).messages.at(-1).id;
+  const pref=run('understand',b().memoryCursor,'new','intent','二章','动作克制','看稿','原话','--author-part',thread.id,msg,msg,'二章动作收着点。');
+  const mid=run('respond',thread.id,msg,thread.version,'candidate','递手电','--decision-part',thread.id,msg,msg,'二章动作收着点。','二章','--topic',pref.topic,pref.id,'动作').message.id;
+  const mark=()=>run('premise',b().memoryCursor,mid,'confirmed','符合原话',pref.topic);
+  mark();
+  const relate=(...extra)=>run('relate',b().revision,h.id,h.messages[0].id,thread.id,msg,'amend','三章',...extra);
+  assert.throws(()=>relate('--part','不存在'));
+  relate('--part','第三章只讨论。');
+  const row=()=>run('coverage',mid).candidate;
+  assert.equal(row().findings[0].status,'confirmed');
+  assert.equal(row().findings[0].blocked,false);
+  assert.equal(row().missingDecisions.length,0);
+  const links=(...extra)=>run('links',b().revision,thread.id,mid,'linked','重新列依据',thread.id,msg,mid,'动作',...extra);
+  links();
+  assert.equal(row().missingDecisions.length,1);
+  assert.ok(b().priorities.some(i=>i.missing?.[0].message===h.messages[0].id));
+  links('--part','二章动作收着点。');
+  assert.equal(row().missingDecisions.length,0);
+  relate('--part','动作收着点。');
+  assert.equal(row().missingDecisions.length,1);
+  assert.equal(row().findings[0].blocked,true);
+});

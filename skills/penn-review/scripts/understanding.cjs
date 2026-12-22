@@ -35,12 +35,12 @@ async function journal(root) {
   }
   return {events,latest,parent};
 }
-function decision(index,thread,message,through) {
+function decision(index,thread,message,through,part) {
   const t=index.get(thread),author=t?.messages.find(m=>m.id===message && m.role==='author');
   if(!author || !t.messages.some(m=>m.id===through))return null;
   const ref={thread,message,through,quote:author.body,at:author.at,path:t.path};
   const changes=traceDecision(index,ref);
-  const fingerprint=digest(JSON.stringify([author.body,author.at,changes,upstream(index,thread,message)],
+  const fingerprint=digest(JSON.stringify([author.body,author.at,changes,upstream(index,thread,message,part)],
     (k,v)=>k==='path'?undefined:v));
   return {...ref,fingerprint};
 }
@@ -78,7 +78,7 @@ async function understanding(root,inventory,threads) {
       return {...p,currentPath:row?.path??null,currentVersion:row?.reading.version??null};
     });
     const authors=e.authors.map(a=>{
-      const live=decision(index,a.thread,a.message,a.through);
+      const live=decision(index,a.thread,a.message,a.through,a.part);
       if(live?.fingerprint!==a.fingerprint)reasons.push('作者原话、后续消息或决定关系变化 '+a.message);
       return {...a,currentPath:live?.path??null};
     });
@@ -186,7 +186,7 @@ async function change(root,inventory,args,operation='understand') {
           requireThat(row?.reading?.version===b && digest(text)===b && c.trim() && text.includes(c),'请核对原文版本和引文');
           passages.push({path:a,documentId:row.reading.documentId,version:b,quote:c});
         } else {
-          const ref=decision(index,a,b,c);
+          const ref=decision(index,a,b,c,flag==='--author-part'?refs[0]:undefined);
           if(flag==='--author-part') {
             const part=refs.shift();
             requireThat(part?.trim() && ref?.quote.includes(part) && ref.quote.indexOf(part)===ref.quote.lastIndexOf(part),'请引用作者消息内唯一的原话');

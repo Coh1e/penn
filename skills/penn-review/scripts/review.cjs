@@ -46,8 +46,8 @@ const usage = [
   'node review.cjs resolve <作品根目录> <revision> <讨论> <openedBy> <正文版本> <关闭理由> <replacement|manual|removed|decision|keep|misread> [来源讨论 作者消息] [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息] [--passage 选区内引文] [--frame 语境名 选区内引文]',
   'node review.cjs bind <作品根目录> <revision> <讨论> <openedBy> <正文版本> <理由> [--material 候选 路径 引文] [--decision 候选 来源讨论 作者消息] [--passage 选区内引文] [--frame 语境名 选区内引文]',
   'node review.cjs repair-check <作品根目录> <revision> <讨论> <openedBy> <signature> <pending|invalid|revise> <理由>',
-  'node review.cjs relate <作品根目录> <revision> <旧讨论> <旧消息> <新讨论> <新消息> <replace|amend|limit|retract> <范围和理由>',
-  'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响]...',
+  'node review.cjs relate <作品根目录> <revision> <旧讨论> <旧消息> <新讨论> <新消息> <replace|amend|limit|retract> <范围和理由> [--part 新消息唯一原话]',
+  'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响 [--part 唯一原话]]...',
   'node review.cjs audit <作品根目录> <revision> <讨论> <候选> <valid|invalid|pending> <理由>',
   'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID] | --file 路径] [--all]',
   'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--reviewed revision] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]... [--decision-part 讨论 作者消息 末条 原话片段 说明] [--topic 主题ID 修订ID 影响说明] [--creation polish|narrative|proposal] [--replaces 旧候选 解决事项 遗留事项]',
@@ -490,6 +490,7 @@ async function main([command,root,...args]) {
     const priorities=[
       ...model.queue.open.map(j=>({task:j.next,path:j.path,key:j.key,candidate:j.candidate,review:j.audit,fresh:j.fresh,previous:j.previous})),
       ...model.coverage.openIssues.map(i=>({task:'跟进写作问题',...i})),
+      ...model.coverage.candidates.filter(r=>r.missingDecisions.length).map(r=>({task:'核对作者决定范围和缺失上游',candidate:r.candidate,missing:r.missingDecisions})),
       ...model.coverage.toInspect.map(candidate=>({task:'清查候选理解依据',candidate})),
       ...model.coverage.deliveries.filter(d=>!['kept','verified','superseded','rejected'].includes(d.status)).map(d=>({task:'跟进替代稿',...d})),
       ...identityAlerts.map(i=>({...i,task:'核对身份'})),

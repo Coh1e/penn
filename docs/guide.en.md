@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.21.3. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.21.4. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -218,6 +218,8 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 0.21.3 · The default impacts list filters for drafts needing review. An audit can still require a separate correction disposition. Check next, fresh and previous in corrections.
 
 0.21.3 · Outdated notes and questions remain in handoff.outdated. Mentioning a candidate in a handoff does not create a correction. Check corrections for dependencies on actual judgments, distinguishing previews from recorded work.
+
+0.21.4 · A single reply can request edits in one chapter and discussion only in another. Scope the new decision with relate --part, cite --decision-part on drafts and --author-part on judgments. For older drafts restate all links with exact excerpts. Only disjoint, explicitly scoped excerpts exclude an upstream decision. Check missingDecisions and cite file titles accurately.
 
 ## Where did the original problem go after three drafts? (0.21.0)
 

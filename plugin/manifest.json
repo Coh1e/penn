@@ -1,7 +1,7 @@
 {
   "id": "penn",
   "name": "Penn · 主笔",
-  "version": "0.21.3",
+  "version": "0.21.4",
   "minAppVersion": "1.12.7",
   "description": "在编辑区批注与试读，按文件回看每次改动与 AI 回应，从任一时间点恢复全库继续写。",
   "author": "Coh1e",

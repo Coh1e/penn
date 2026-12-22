@@ -443,7 +443,7 @@ function traceDecision(sources,d) {
       const target=sources.get(a.target);
       const author=target?.messages.find(m=>m.id===a.next && m.role==='author');
       edges.push({id:a.id,from:ref.thread,message:a.message,mode:a.mode,reason:a.reason,
-        thread:a.target,next:a.next,path:target?.path,quote:author?.body,at:author?.at});
+        thread:a.target,next:a.next,part:a.part,path:target?.path,quote:author?.body,at:author?.at});
       if(author) queue.push({thread:a.target,message:a.next,through:a.next,
         path:target.path,quote:author.body,at:author.at});
       else changes.push({reason:'关联作者消息缺失',thread:a.target,message:a.next});
@@ -456,7 +456,7 @@ function traceDecision(sources,d) {
 // Index the active incoming edges once per snapshot. A replacement preserves
 // provenance but ends inheritance along that branch.
 const incomingBySnapshot=new WeakMap();
-function upstream(sources,thread,message) {
+function upstream(sources,thread,message,part) {
   let incoming=incomingBySnapshot.get(sources);
   if(!incoming) {
     incoming=new Map();
@@ -475,10 +475,15 @@ function upstream(sources,thread,message) {
     seen.add(key);
     for(const ref of incoming.get(key)?.values()??[]) {
       const t=sources.get(ref.thread),a=ref.action;
+      if(part && a.part && key===thread+'/'+message) {
+        const body=sources.get(thread)?.messages.find(m=>m.id===message)?.body;
+        const x=body?uniqueOffset(body,part):-1,y=body?uniqueOffset(body,a.part):-1;
+        if(x>=0&&y>=0&&(x+part.length<=y||y+a.part.length<=x))continue;
+      }
       const original=t.messages.find(m=>m.id===ref.message);
       const required=a.mode!=='replace';
       result.push({thread:t.id,message:ref.message,path:t.path,quote:original?.body,
-        target:a.target,next:a.next,mode:a.mode,reason:a.reason,id:a.id,required,
+        target:a.target,next:a.next,part:a.part,mode:a.mode,reason:a.reason,id:a.id,required,
         later:required?laterAuthors(t,ref.message,t.messages.indexOf(original))
           .map(m=>({id:m.id,body:m.body})):[]});
       if(required) queue.push(t.id+'/'+ref.message);
@@ -492,7 +497,7 @@ function inspectCandidate(t,m,sources,materialWarnings=[]) {
   const correction=actions.findLast(a=>a.kind==='links');
   const decisions=correction?.decisions??m.decisions??[];
   const links=decisions.map(d=>{
-    const parents=upstream(sources,d.thread,d.message);
+    const parents=upstream(sources,d.thread,d.message,d.part);
     const link={...d,change:traceDecision(sources,d)??null};
     if(parents.length) link.upstream=parents;
     return link;
@@ -1300,16 +1305,17 @@ function openWork(root) {
       return record(t,selectEvidence(proof,refs));
     }
     if(kind==='relate') {
-      const [target,next,mode,reason]=args;
+      const [target,next,mode,reason,flag,part]=args;
       const src=threads.find(s=>s.id===target);
-      check(args.length===4 && author(t,mid) && author(src,next) && mid!==next,'需要两条不同的作者消息');
+      check((args.length===4||args.length===6&&flag==='--part'&&mode!=='retract') && author(t,mid) && author(src,next) && mid!==next,'需要两条不同的作者消息');
+      if(flag)check(uniqueOffset(author(src,next).body,value(part))>=0,'请引用新决定中唯一的原话片段');
       if(mode!=='retract') {
         const a=author(src,next);
         const trace=traceDecision(new Map(threads.map(s=>[s.id,s])),{thread:target,message:next,
           through:next,path:src.path,quote:a.body,at:a.at});
         check(!trace?.edges?.some(e=>e.thread===id && e.next===mid),'决定关系不能成环');
       }
-      return record(t,{kind,message:mid,target,next,mode,reason});
+      return record(t,{kind,message:mid,target,next,mode,reason,part});
     }
     const state=uuid.test(mid) && t?.reviews?.[mid];
     check(state,'找不到目标候选');
@@ -1327,13 +1333,18 @@ function openWork(root) {
       return record(t,{kind,candidate:mid,status,reason,token:state.token,evidence:state.evidence,wording:state.wording,links:state.links.map(d=>
         ({thread:d.thread,message:d.message,through:threads.find(s=>s.id===d.thread)?.messages.at(-1).id,change:d.change}))});
     }
-    check(kind==='links' && refs.length%4===0 && (status==='linked')===(refs.length>0),'请提供完整依据或未关联分类');
+    check(kind==='links' && (status==='linked')===(refs.length>0),'请提供完整依据或未关联分类');
     const decisions=[];
-    for(let i=0;i<refs.length;i+=4) {
+    for(let i=0;i<refs.length;) {
+      check(i+4<=refs.length,'请提供完整依据或未关联分类');
       const [thread,message,through,why]=refs.slice(i,i+4);
+      i+=4;
+      let part;
+      if(refs[i]==='--part'){i++;part=value(refs[i++]);}
       const src=threads.find(s=>s.id===thread), a=author(src,message);
       check(a && src.messages.at(-1).id===through && !decisions.some(d=>d.thread===thread && d.message===message),'请核对来源作者、末条消息及重复引用');
-      decisions.push({thread,message,through,reason:why,path:src.path,quote:a.body,at:a.at});
+      if(part)check(uniqueOffset(a.body,part)>=0,'请唯一引用作者原话');
+      decisions.push({thread,message,through,part,reason:why,path:src.path,quote:a.body,at:a.at});
     }
     const previous=t.actions?.findLast(a=>a.kind==='links' && a.candidate===mid);
     if(previous?.status===status && JSON.stringify(previous.decisions)===JSON.stringify(decisions))return previous;

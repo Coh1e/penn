@@ -76,6 +76,7 @@ function annotate(entry,params,model) {
   } else if(entry.operation==='inspect') {
     ensure(params.length===1&&['checked','partial'].includes(entry.status),'请说明已检查的范围和遗漏');
     if(entry.status==='checked'&&!row.canFinish) {
+      ensure(!row.missingDecisions.length,'请用 links 补齐上游或核对引用片段 '+row.missingDecisions.map(x=>x.message).join(' '));
       const blockers=row.findings.filter(l=>l.blocked||!['confirmed','invalid'].includes(l.status))
         .map(l=>l.topic+' '+l.claim+' · '+(l.blocked?'先更新判断':l.status));
       throw Error('仍有未核实的依据或分类。'+(blockers.length?
@@ -101,6 +102,7 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
   for(const r of rows) {
     const t=index.get(r.thread),state=t.reviews[r.candidate],m=t.messages.find(x=>x.id===r.candidate);
     const get=(kind,topic)=>records.get([kind,r.candidate,topic].join('/'));
+    r.missingDecisions=state.missing??[];
     r.findings=r.topics.map(ref=>{
       const now=latest.get(ref.topic),current=byTopic.get(ref.topic);
       const signature=hash([generation,state.token,aliases.get(ref.id)??ref.id,basis(now)]);
@@ -125,7 +127,7 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
         r.newLeads.push({topic:e.topic,claim:e.claim,terms:hits.slice(0,8)});
     }
     const signature=hash([generation,state.token,r.status,links]);
-    r.canFinish=['linked','none'].includes(r.status)&&r.findings.every(l=>!l.blocked&&['confirmed','invalid'].includes(l.status));
+    r.canFinish=!r.missingDecisions.length&&['linked','none'].includes(r.status)&&r.findings.every(l=>!l.blocked&&['confirmed','invalid'].includes(l.status));
     r.inspection={signature,status:!prior?'unchecked':prior.signature!==signature?'changed':prior.status,
       previous:prior&&{at:prior.at,reason:prior.reason,status:prior.status}};
     const replaces=get('replacement')?.replaces??m.replaces;
