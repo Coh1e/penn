@@ -9,6 +9,8 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 作品批注位于 `.penn/threads/`，全库历史位于库根的 `.penn/history/`。遇到旧版 Hole 的 `.hole/`、旧插件仍启用或迁移未完成时，停止处理并说明需要关闭该库后用 `penn-setup` 核对迁移。禁止自行新建一份空记录、拼接两套数据或更改旧稿中的文字。迁移完成后重新读取批注和恢复标识。
 
+0.21.7 · 接手和收尾都运行 `briefing 作品 --summary`。只缩短输出，仍需全作读取权限。用完整 briefing 按 ID 回查。逐条查 priorities、toInspect 和 audit，旧稿 superseded 也可能漏检。unlinked 里的 unchecked 要核对作者决定，确无关联才记 none。pending、inbox、missingRelations、openIssues、repairs 和 warnings 分开看。各项可能重叠。说明仍待作者选择或重新定位的部分，未读篇目另报。不要只凭收件箱空就说全部完成。
+
 0.21.6 · 交稿后立刻查 briefing，按候选逐项补齐 premises、inspect 和 issue。比如钟已坏、屋里无人，分两项登记。同一张卡再写时沿用原问题 ID。哪怕没有新消息，也要比较 original、trial、accepted 和 current。作者删掉了屋里的人，仍写着钟在响，整稿应在采纳后 audit invalid。清查完成、另有同稿问题待修、prose.canVerifyPart 为真时，用 `issue 作品 memoryCursor 问题ID partial 理由 候选ID "空屋里"`，引用现稿选区内唯一的已修片段。只结这一项，另一项 carry 到替代稿。下一次先查 recheck，回读两处，复发才 reopen。正文位置丢失请作者重新定位。手改后，逐件核对原卡和当前选区，先处理已采纳正文的待修记录。曾采纳的替代稿经重新定位、清查、全部关联问题在该稿上逐项 issue manual 后，delivery 显示 manual，旧稿停止催办。再次改动后比较 verifiedText 和 current，不能靠旧记录认定修好。
 
 ## 先判断这次能读到哪里

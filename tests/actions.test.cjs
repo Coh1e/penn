@@ -1009,6 +1009,11 @@ test('潮线：引文仍在但版本变化，禁止留下立即失效的复核',
 test('盐路：只采纳一半，整稿失效时单独核验落稿片段，不能冒充整稿通过',async t=>{
   const {work,run,candidate,text,from,to,filename,reopen}=await setup(t);
   const h=await reopen(),id=h.messages[0].id,m=run('respond',h.id,id,h.version,'candidate','陈七开口','--decision',h.id,id,id,'说话者').message.id,b=()=>run('briefing'),cmd=(...a)=>run(a[0],b().memoryCursor,...a.slice(1));
+  const snapshot=run('briefing','--summary');
+  assert.deepEqual(snapshot.summary,b().summary);
+  assert.deepEqual(snapshot.summary.toInspect,[m]);
+  assert.equal(snapshot.handoff,undefined);
+  assert.equal(snapshot.priorities.length,b().priorities.length);
   const first=cmd('issue','new','open','说话人',m).key;
   const other=cmd('issue','new','open','原信已烧',m).key;
   const s='展开原信，陈七开口',next=text.slice(0,from)+s+text.slice(to);

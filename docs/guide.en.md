@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.21.6. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.21.7. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -221,13 +221,15 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 
 0.21.4 · A single reply can request edits in one chapter and discussion only in another. Scope the new decision with relate --part, cite --decision-part on drafts and --author-part on judgments. For older drafts restate all links with exact excerpts. Only disjoint, explicitly scoped excerpts exclude an upstream decision. Check missingDecisions and cite file titles accurately.
 
-0.21.6 · Check materialWarnings and missing under impacts --all before auditing. Update citations with materials, confirm incidental changes with context and complete applicable upstream decisions using links. Refresh revision. Both valid and invalid require current evidence. Use pending while unresolved.
+0.21.7 · Check materialWarnings and missing under impacts --all before auditing. Update citations with materials, confirm incidental changes with context and complete applicable upstream decisions using links. Refresh revision. Both valid and invalid require current evidence. Use pending while unresolved.
 
-0.21.6 · For a draft relying on two judgments repeat the whole group, for example `--topic OBJECT_TOPIC OBJECT_REV "identify torch" --topic KNOWLEDGE_TOPIC KNOWLEDGE_REV "limit viewpoint"`. Take topic and id from the same handoff.current entry. Correct malformed arguments before checking for stale interpretations.
+0.21.7 · For a draft relying on two judgments repeat the whole group, for example `--topic OBJECT_TOPIC OBJECT_REV "identify torch" --topic KNOWLEDGE_TOPIC KNOWLEDGE_REV "limit viewpoint"`. Take topic and id from the same handoff.current entry. Correct malformed arguments before checking for stale interpretations.
 
 ## Where did the original problem go after three drafts? (0.21.0)
 
-0.21.6 · After delivery, check briefing and complete premises, inspect and issue records for each candidate. Track a broken clock and an empty house separately. Reuse issue IDs across drafts. Even without replies, compare original, trial, accepted and current. If the house is empty but the broken clock still rings, audit the adopted draft as invalid. After inspection, with another issue open on this draft and prose.canVerifyPart true, use `issue WORK memoryCursor ISSUE partial REASON CANDIDATE "empty house"` with a unique passage from the current selection. Close only that item and carry the other to the replacement. Revisit recheck, reread both and reopen only a real recurrence. Ask the author to reanchor a lost selection. After manual edits, check the thread and selection and handle outstanding repairs first. Once a previously adopted replacement is reanchored and inspected, verify each linked issue on that draft with issue manual. The delivery then shows manual and reminders retire. After another edit compare verifiedText and current before trusting any earlier conclusion.
+0.21.7 · Run `briefing WORK --summary` at takeover and before reporting. This shortens output and still requires whole-work read access. Follow IDs in the full briefing. Check priorities, toInspect and audit even for superseded drafts. Review unchecked entries in unlinked against author decisions. Record none only if no decision applies. Check pending, inbox, missingRelations, openIssues, repairs and warnings separately. Lists overlap. Report pending choices, lost anchors and unread files separately. An empty inbox alone cannot establish completion.
+
+0.21.7 · After delivery, check briefing and complete premises, inspect and issue records for each candidate. Track a broken clock and an empty house separately. Reuse issue IDs across drafts. Even without replies, compare original, trial, accepted and current. If the house is empty but the broken clock still rings, audit the adopted draft as invalid. After inspection, with another issue open on this draft and prose.canVerifyPart true, use `issue WORK memoryCursor ISSUE partial REASON CANDIDATE "empty house"` with a unique passage from the current selection. Close only that item and carry the other to the replacement. Revisit recheck, reread both and reopen only a real recurrence. Ask the author to reanchor a lost selection. After manual edits, check the thread and selection and handle outstanding repairs first. Once a previously adopted replacement is reanchored and inspected, verify each linked issue on that draft with issue manual. The delivery then shows manual and reminders retire. After another edit compare verifiedText and current before trusting any earlier conclusion.
 
 The first draft wrongly says Xu Ning missed a shift change. The next removes the explanation. The author moves a cup to the edge of the desk. A later edit changes enamel to glass. The third draft restores enamel. Whether the gesture should be gentler remains a separate question.
 

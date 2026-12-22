@@ -29,7 +29,7 @@ const usage = [
   'node review.cjs understand <作品根目录> <memoryCursor> <new|主题ID> <fact|knowledge|speech|intent|preference|inference|question|handoff> <范围> <判断> <下一处> <理由> [--quote 路径 版本 引文] [--author 讨论 作者消息 末条] [--uses 主题ID] [--watch 线索] [--entity 类型 名称 别名列表] [--author-part 讨论 作者消息 末条 原话片段] [--observation 候选ID 类型 理由] [--correction key] [--relation supports|refutes|limits|except|replaces|questions 主题ID] [--impact issueId] [--repair openedBy] [--candidate 候选ID] [--choice 候选ID] [--reading 路径]',
   'node review.cjs understand <作品根目录> <memoryCursor> <主题ID> withdraw <理由>',
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
-  'node review.cjs briefing <作品根目录>',
+  'node review.cjs briefing <作品根目录> [--summary]',
   'node review.cjs group-impact <作品根目录> <章节> <cursor> <问题名|-> <归组理由> <key>...',
   'node review.cjs impact <作品根目录> <章节> <cursor> <key> <pending|revise|verified|fixed|misread|kept|withdrawn|superseded|deferred> <理由>',
   'node review.cjs inventory <作品根目录> [--reading]',
@@ -449,7 +449,7 @@ async function main([command,root,...args]) {
     return writing?annotateFile(root,query):query();
   }
   if(command==='briefing') {
-    if(args.length)throw Error(usage);
+    if(args.length && !(args.length===1&&args[0]==='--summary'))throw Error(usage);
     const work=openWork(root);
     const inventory=await main(['inventory',root,'--reading']);
     const messages=await inbox(work,[]);
@@ -514,8 +514,23 @@ async function main([command,root,...args]) {
       choices:model.model.choices,
       affected:model.affected,
       unread:files.filter(f=>f.reading?.status==='unread').map(f=>f.path)};
-    return {generation,revision:review.revision,memoryCursor:model.cursor,handoff,impactGroups,identityAlerts,warnings,priorities,files,missingThreads,missingReadings,
-      discussions,inbox:messages.items,outstanding,candidates:review.results.filter(r=>r.needsReview),
+    // Counts overlap. A superseded delivery may still need an evidence check.
+    const candidates=review.results.filter(r=>r.needsReview);
+    const summary={
+      priorities:priorities.length,toInspect:model.coverage.toInspect,
+      openIssues:model.coverage.openIssues.map(i=>i.id),
+      repairs:review.acceptedIssues.map(i=>i.openedBy),
+      pending:discussions.filter(t=>t.pending).map(t=>t.thread),
+      inbox:messages.items.map(i=>i.message),
+      missingRelations:review.checks.filter(i=>i.missingRelation).map(i=>i.message),
+      audit:candidates.map(r=>r.candidate),unlinked:review.unlinkedCandidates.map(({candidate,classification})=>({candidate,classification})),
+      missingReadings:missingReadings.length,unreadFiles:handoff.unread.length,
+      questions:handoff.questions.length,warnings:warnings.length
+    };
+    if(args.length)return {summary,warnings,priorities:priorities.map(({task,path,candidate,draft,id,topic,openedBy})=>
+      ({task,path,candidate,draft,id,topic,openedBy}))};
+    return {summary,generation,revision:review.revision,memoryCursor:model.cursor,handoff,impactGroups,identityAlerts,warnings,priorities,files,missingThreads,missingReadings,
+      discussions,inbox:messages.items,outstanding,candidates,
       unlinked:review.unlinkedCandidates,acceptedIssues:review.acceptedIssues,
       verifiedRepairs:review.verifiedRepairs,checks:review.checks};
   }
