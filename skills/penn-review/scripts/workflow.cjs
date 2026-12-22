@@ -143,6 +143,8 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
       acceptance:t.adopted?.id,lastAuthor:t.messages.findLast(x=>x.role==='author')?.id,
       reanchored:anchor?.kind==='reanchor',location:range?'located':'unknown',
       changed:!!tried&&currentText!==tried.insert};
+    r.prose.canVerifyPart=!!active&&actual===active.insert&&state.audit?.status==='invalid'&&
+      actions.indexOf(state.audit)>actions.indexOf(active)&&r.inspection.status==='checked'&&r.canFinish;
     if(!replaces&&!active)continue;
     const authorMessage=last.role==='author'&&t.messages.indexOf(last)>t.messages.indexOf(m)?last.id:undefined;
     const repairs=(t.repairs??[]).filter(i=>[m.id,replaces?.candidate].some(id=>[i.candidate,i.currentCandidate].includes(id)));

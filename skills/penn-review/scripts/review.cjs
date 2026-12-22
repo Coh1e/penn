@@ -13,7 +13,7 @@ const memory=require('./understanding.cjs');
 const usage = [
   'node review.cjs issues <作品根目录> [问题ID]',
   'node review.cjs issue <作品根目录> <memoryCursor> new open <问题> <候选> [--correction key] [--repair openedBy] [--impact issueId] [--topic 主题]',
-  'node review.cjs issue <作品根目录> <memoryCursor> <问题ID> <carry|defer|resolve|manual|keep|reopen> <理由> <候选>',
+  'node review.cjs issue <作品根目录> <memoryCursor> <问题ID> <carry|defer|resolve|manual|keep|reopen|partial> <理由> <候选> [partial 时已修片段]',
   'node review.cjs replacement <作品根目录> <memoryCursor> <新版候选> link <解决事项> <旧候选> <遗留事项>',
   'node review.cjs retain <作品根目录> <memoryCursor> <主题> refresh <核对理由>',
   'node review.cjs retain <作品根目录> <memoryCursor> <主题> reword <等义理由> <新表述>',
@@ -492,7 +492,7 @@ async function main([command,root,...args]) {
       ...model.coverage.openIssues.map(i=>({task:'跟进写作问题',...i})),
       ...model.coverage.candidates.filter(r=>r.missingDecisions.length).map(r=>({task:'核对作者决定范围和缺失上游',candidate:r.candidate,missing:r.missingDecisions})),
       ...model.coverage.toInspect.map(candidate=>({task:'清查候选理解依据',candidate})),
-      ...model.coverage.deliveries.filter(d=>!['kept','verified','superseded','rejected'].includes(d.status)).map(d=>({task:'跟进替代稿',...d})),
+      ...model.coverage.deliveries.filter(d=>!['kept','verified','manual','superseded','rejected'].includes(d.status)).map(d=>({task:'跟进替代稿',...d})),
       ...identityAlerts.map(i=>({...i,task:'核对身份'})),
       ...model.items.filter(i=>i.status==='recheck').map(i=>({topic:i.topic,task:'重审理解',reasons:i.reasons,changes:i.changes})),
       ...missingThreads.map(t=>({path:t.path,task:'核对改名和批注去向',matches:t.matches})),
@@ -754,7 +754,8 @@ async function main([command,root,...args]) {
     }
   }
   const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,topics,creation,replaces,deferCandidate,generation,reviewed},file);
-  return {id:result.id,path:result.path,message:result.messages.at(-1)};
+  return {id:result.id,path:result.path,message:result.messages.at(-1),
+    next:kind==='candidate'?'交稿已写入。请查 briefing，逐项核对 premises、inspect，按独立问题登记 issue 或沿用原 ID，未采纳不结案。':undefined};
 }
 
 main(process.argv.slice(2)).then(data=>process.stdout.write(JSON.stringify(data,null,2)+'\n'))

@@ -51,14 +51,19 @@ function change(entry,params,ctx) {
     return;
   }
   const issue=ctx.coverage.issues.find(i=>i.id===entry.key);
-  ensure(issue&&['carry','resolve','reopen','defer','manual','keep'].includes(entry.status)&&!args.length,'请核对问题与操作');
+  ensure(issue&&['carry','resolve','reopen','defer','manual','keep','partial'].includes(entry.status)&&args.length===(entry.status==='partial'?1:0),'请核对问题与操作');
   ensure(issue.drafts.includes(draft)&&row.thread===issue.thread,'须在同一问题的替代稿链上处理');
   entry.signature=hash([draft,entry.status]);
-  if(['resolve','manual','keep'].includes(entry.status)) {
+  if(['resolve','manual','keep','partial'].includes(entry.status)) {
     const refs=references(issue.refs,ctx.model,ctx.latest,ctx.items);
     ensure(refs.every(r=>r.ready),'先逐项处理关联纠错、待修、下游影响和判断');
     const p=row.prose;
-    if(entry.status==='keep')ensure(row.delivery?.status==='kept','请先引用明确保留原稿的作者决定');
+    if(entry.status==='partial') {
+      const [quote]=args;
+      ensure(p.canVerifyPart&&quote.trim()&&p.current.includes(quote)&&p.current.indexOf(quote)===p.current.lastIndexOf(quote),'先清查并复核部分采纳的现稿，引用选区内唯一的已修片段');
+      ensure(ctx.coverage.openIssues.some(i=>i.id!==issue.id&&i.drafts.includes(draft)),'请保留另一项待修问题');
+      entry.passage=quote;
+    } else if(entry.status==='keep')ensure(row.delivery?.status==='kept','请先引用明确保留原稿的作者决定');
     else if(entry.status==='manual')ensure(!p.acceptance&&p.reanchored&&p.current!==null,'手改后请作者重新定位，再核对现稿');
     else ensure(verified(row),'先核验已采纳的替代稿');
     ensure(p.current!==null,'请核对当前正文位置');
@@ -98,9 +103,9 @@ function reconcile(coverage,model,events,latest,items,generation) {
   for(const [id,history] of groups) {
     const first=history[0],last=history.at(-1),row=rows.get(last.draft);
     const refs=references(first.refs,model,latest,items);
-    const closed=['resolve','keep','manual'].includes(last.status);
+    const closed=['resolve','keep','manual','partial'].includes(last.status);
     const intact=row&&proof(row,refs,generation)===last.signature&&
-      (last.status==='manual'?row.prose.reanchored:last.status==='keep'?row.delivery?.status==='kept':verified(row));
+      (last.status==='partial'?row.prose.canVerifyPart:last.status==='manual'?row.prose.reanchored:last.status==='keep'?row.delivery?.status==='kept':verified(row));
     const status=closed?(intact?'resolved':'recheck'):last.status;
     const visited=new Set(history.map(e=>e.draft));
     const related=[...rows.values()].filter(r=>r.thread===rows.get(first.draft)?.thread &&
@@ -108,16 +113,25 @@ function reconcile(coverage,model,events,latest,items,generation) {
     const drafts=related.map(r=>r.candidate);
     for(const r of related)r.issueIds.push(id);
     coverage.issues.push({id,problem:first.reason,origin:first.draft,thread:row?.thread,path:row?.path,
-      draft:last.draft,drafts,status,reason:last.reason,refs,verifiedText:history.findLast(h=>h.text!==undefined)?.text,current:row?.prose.current,
+      draft:last.draft,drafts,passage:last.passage,status,reason:last.reason,refs,verifiedText:history.findLast(h=>h.text!==undefined)?.text,current:row?.prose.current,
       canResolve:related.filter(r=>verified(r)&&refs.every(v=>v.ready)).map(r=>r.candidate)});
   }
   coverage.openIssues=coverage.issues.filter(i=>i.status!=='resolved');
+  // A hand edit can settle a previously adopted draft without a new adoption.
+  for(const r of rows.values()) {
+    const d=r.delivery;
+    if(d?.status!=='recheck'||!r.prose.reanchored||r.prose.acceptance||d.repairs.length||
+       r.inspection.status!=='checked'||!r.canFinish||!r.issueIds.length)continue;
+    const related=coverage.issues.filter(i=>r.issueIds.includes(i.id));
+    if(related.every(i=>i.status==='resolved'&&i.draft===r.candidate&&groups.get(i.id).at(-1).status==='manual'))
+      d.status='manual';
+  }
   for(const r of rows.values())if(r.delivery) {
     const d=r.delivery;
     d.originalRemaining=d.remaining;
     delete d.remaining;
     d.outstanding=coverage.openIssues.filter(i=>r.issueIds.includes(i.id)).map(i=>i.id);
-    const successor=[...rows.values()].find(x=>x!==r&&x.lineage.includes(r.candidate)&&x.delivery?.status==='verified');
+    const successor=[...rows.values()].find(x=>x!==r&&x.lineage.includes(r.candidate)&&['verified','manual'].includes(x.delivery?.status));
     if(successor&&!r.adopted) {
       d.previousStatus=d.status;d.status='superseded';d.successor=successor.candidate;
     }

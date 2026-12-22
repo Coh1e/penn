@@ -880,6 +880,13 @@ test('夜班：跨三稿继承、逐项关闭、手改复发和选择',async t=>
   await fs.writeFile(filename,phrase('空位'));
   assert.equal(run('issues',a).issues[0].status,'recheck');
   assert.equal(b().handoff.coverage.deliveries[1].status,'verify');
+  await work.record(await reopen(),{kind:'reanchor',position:pos('空位')});
+  cmd('issue',a,'manual','称呼已删除',third);
+  assert.equal(b().handoff.coverage.deliveries[1].status,'recheck');
+  cmd('issue',z,'manual','动作已删除',third);
+  assert.deepEqual(b().handoff.coverage.deliveries.map(d=>d.status),['superseded','manual']);
+  await fs.writeFile(filename,phrase('父亲'));
+  assert.equal(b().handoff.coverage.deliveries[1].status,'recheck');
 });
 
 test('雾港：否定、暂缓、选上一版，采纳核验后收束后稿提醒',async t=>{
@@ -997,4 +1004,29 @@ test('潮线：引文仍在但版本变化，禁止留下立即失效的复核',
   save('materials','核对数量',file,run('reading',file).version,'三盏灯。');
   save('audit','invalid','原来盏数不成立');
   assert.equal(run('impacts','--all').results[0].audit.status,'invalid');
+});
+
+test('盐路：只采纳一半，整稿失效时单独核验落稿片段，不能冒充整稿通过',async t=>{
+  const {work,run,candidate,text,from,to,filename,reopen}=await setup(t);
+  const h=await reopen(),id=h.messages[0].id,m=run('respond',h.id,id,h.version,'candidate','陈七开口','--decision',h.id,id,id,'说话者').message.id,b=()=>run('briefing'),cmd=(...a)=>run(a[0],b().memoryCursor,...a.slice(1));
+  const first=cmd('issue','new','open','说话人',m).key;
+  const other=cmd('issue','new','open','原信已烧',m).key;
+  const s='展开原信，陈七开口',next=text.slice(0,from)+s+text.slice(to);
+  await fs.writeFile(filename,next);
+  await work.record(await reopen(),{kind:'accept',candidate:m,body:s,insert:s,original:'父亲',before:positionOf(text,from,to),position:positionOf(next,from,from+s.length)});
+  const part=q=>cmd('issue',first,'partial','说话人正确',m,q);
+  assert.throws(()=>part('陈七开口'));
+  cmd('premises',m,'none','直接依据');cmd('inspect',m,'checked','逐项读过');
+  run('audit',b().revision,h.id,m,'invalid','原信仍在');
+  assert.throws(()=>cmd('issue',first,'resolve','整篇',m));
+  assert.throws(()=>part('陈九开口'));
+  part('陈七开口');
+  const issues=()=>b().handoff.issues;
+  assert.deepEqual(issues().map(x=>x.status),['resolved','open']);
+  assert.equal(issues()[0].passage,'陈七开口');
+  assert.throws(()=>cmd('issue',other,'partial','不能全关',m,'展开原信'));
+  run('audit',b().revision,h.id,m,'invalid','重读仍然未修');
+  assert.equal(issues()[0].status,'resolved');
+  await fs.writeFile(filename,next.replace('陈七开口','秋禾念信'));
+  assert.equal(issues()[0].status,'recheck');
 });
