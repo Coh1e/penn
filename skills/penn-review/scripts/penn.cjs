@@ -795,7 +795,11 @@ function openWork(root) {
   async function reply({id,parent,body}) {
     return append(await get(id),message('author','reply',body,parent));
   }
-  async function respond({id,parent,version,kind,body,basis=[],decisions=[],deferCandidate=false,reviewed}) {
+  async function respond({id,parent,version,kind,body,basis=[],decisions=[],topics=[],creation,deferCandidate=false,reviewed}) {
+    check(!topics.length && !creation || kind==='candidate','仅候选可附理解与创作范围');
+    check(!creation || ['polish','narrative','proposal'].includes(creation),'创作范围无效');
+    check(new Set(topics.map(x=>x.topic)).size===topics.length,'请合并重复主题');
+    for(const r of topics)check(uuid.test(r.id) && uuid.test(r.topic) && value(r.reason),'理解引用无效');
     check(Array.isArray(decisions) && (!decisions.length || kind==='candidate'),'只有候选可以引用作者决定');
     decisions.forEach(validateDecision);
     check(new Set(decisions.map(d=>d.thread+'/'+d.message)).size===decisions.length,'请合并重复的决定依据');
@@ -806,8 +810,9 @@ function openWork(root) {
     if (last.parent===parent && last.role==='ai' && last.kind===kind &&
       (last.deferCandidate === true) === deferCandidate &&
       last.body===body && last.version===version && last.basis.length===basis.length+1 &&
+      JSON.stringify(last.topics??[])===JSON.stringify(topics) && last.creation===creation &&
       (last.decisions?.length??0)===decisions.length &&
-      decisions.every((d,i)=>['thread','message','through','reason'].every(key=>last.decisions[i][key]===d[key])) &&
+      decisions.every((d,i)=>['thread','message','through','reason','part'].every(key=>last.decisions[i][key]===d[key])) &&
       basis.every((b,i)=>last.basis[i+1].path===b.path && last.basis[i+1].quote===b.quote)) return thread;
     check(isPending(thread) && last.id===parent,'该消息已被处理或有新回复，请刷新');
     if (last.deferCandidate) check(kind==='candidate' || kind==='question','已回答，请继续试写或追问');
@@ -816,12 +821,15 @@ function openWork(root) {
     const m = message('ai',kind,body,parent);
     if (deferCandidate) m.deferCandidate = true;
     m.version = version;
+    if(topics.length)m.topics=topics;
+    if(creation)m.creation=creation;
     for(const d of decisions) {
       const src=d.thread===id ? thread : await get(d.thread);
       check(src.messages.at(-1).id===d.through,'来源讨论已有变化，请重读完整讨论再决定是否引用');
       const author=src.messages.find(item=>item.id===d.message);
       check(author?.role==='author','决定依据必须是该讨论中的作者消息');
-      (m.decisions??=[]).push({thread:d.thread,message:d.message,through:d.through,
+      if(d.part!==undefined)check(uniqueOffset(author.body,value(d.part))>=0,'请唯一引用作者消息的相关片段');
+      (m.decisions??=[]).push({part:d.part,thread:d.thread,message:d.message,through:d.through,
         reason:d.reason,path:src.path,quote:author.body,at:author.at});
     }
     const position = thread.position?.anchor ? thread.position : thread;
@@ -834,7 +842,8 @@ function openWork(root) {
     }
     if(reviewed!==undefined) {
       const {threads,warnings}=await list();
-      check(decisions.length && !warnings.length && reviewed===revisionOf(threads,await generation(root)),
+      check(decisions.length,'--reviewed 只用于决定核对；仅有文稿或理解依据时请省略');
+      check(!warnings.length && reviewed===revisionOf(threads,await generation(root)),
         '请重读 impacts，再确认已核对的决定');
       const state=inspectCandidate(thread,m,new Map(threads.map(s=>[s.id,s])));
       check(!state.missing.length && state.links.every(d=>!d.change || (d.change.edges &&
@@ -1302,7 +1311,7 @@ function openWork(root) {
     check(state,'找不到目标候选');
     const [status,reason,...refs]=args;
     if(kind==='audit') {
-      check(args.length===2 && (state.links.length || state.materials.length || state.classification==='none'),'请先补齐候选依据');
+      check(args.length===2 && (state.links.length || state.materials.length || t.messages.find(m=>m.id===mid)?.topics?.length || state.classification==='none'),'请先补齐候选依据');
       check(status!=='valid' || !state.materialWarnings.length,'文稿依据已变化，请先核对并更新 materials');
       check(status!=='valid' || !state.missing.length,'请用 links 补齐上游决定再确认有效');
       check(status==='pending' || state.links.every(d=>{

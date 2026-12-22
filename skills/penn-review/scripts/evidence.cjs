@@ -46,20 +46,20 @@ function bind(index,kind,id) {
   return item;
 }
 function terms(entry) {
-  const result=new Set(entry.watch);
-  const text=[entry.claim,entry.scope,entry.next,...entry.authors.map(a=>a.quote)].join(' ').toLowerCase();
+  const result=new Set(entry.watch?.map(x=>x.toLowerCase()));
+  const text=[entry.claim,entry.scope,entry.next,...entry.authors.map(a=>a.part??a.quote)].join(' ').toLowerCase();
   for(const word of text.match(/[\p{Script=Han}]+|[a-z0-9]{3,}/gu)??[]) {
     if(/[a-z0-9]/.test(word))result.add(word);
     else for(let i=1;i<word.length;i++)result.add(word.slice(i-1,i+1));
   }
-  return [...result];
+  return [...result].filter(t=>!['可以','时间','知道','以写','这里','作者','不是','一个','我们','没有','本章','的动','角色','人物','the','and','for','with','that','this'].includes(t)||entry.watch?.includes(t));
 }
 async function corpus(work,files,threads) {
   const sources=[];
   for(const f of files)if(f.reading) {
     const text=await work.source(f.path);
     ensure(digest(text)===f.reading.version,'文稿已变，请重新查询');
-    sources.push({id:f.reading.documentId,path:f.path,text:text.toLowerCase()});
+    sources.push({id:f.reading.documentId,path:f.path,original:text,text:text.toLowerCase()});
   }
   for(const t of threads)for(const m of t.messages)if(m.role==='author')
     sources.push({id:m.id,path:t.path,thread:t.id,message:m.id,text:m.body.toLowerCase()});
@@ -90,7 +90,7 @@ function inspect(model,e,latest,events) {
       reasons.push(ref.kind+' 进度已变 '+ref.id);
     }
   }
-  if(e.kind==='handoff' && !e.tracks?.some(t=>['impact','repair','candidate'].includes(t.kind)) && e.progress!==model.progress)
+  if(e.kind==='handoff' && !e.tracks?.some(t=>['impact','repair','candidate','correction'].includes(t.kind)) && e.progress!==model.progress)
     reasons.push('未绑定的交接缺少基线或全作进度已变，请重新交接');
   for(const other of latest.values()) {
     if(other.withdrawn || other.topic===e.topic)continue;
@@ -103,14 +103,24 @@ function inspect(model,e,latest,events) {
       events.indexOf(other)<=events.indexOf(e) || other.uses.some(u=>u.topic===e.topic) ||
       other.relations?.some(r=>r.topic===e.topic))continue;
     const overlap=terms(e).filter(w=>other.claim.toLowerCase().includes(w));
-    if(overlap.length)related.push({topic:other.topic,claim:other.claim,terms:overlap});
+    if(overlap.length)related.push({topic:other.topic,claim:other.claim,terms:overlap,signature:hash([other.topic,other.claim,other.scope])});
   }
-  if(related.length)reasons.push('新判断涉及相同线索，请核对是否冲突');
-  const hits=scan(e,model.sources).filter(h=>!e.baseline?.includes(h.signature));
-  if(hits.length)reasons.push('新材料或作者消息含相关线索，须核对反证');
+  const dismissed=[];
+  const rank=lead=>{
+    lead.key=hash([e.id,lead.signature]);
+    const ruling=model.rulings.get(lead.key);
+    if(ruling?.status==='unrelated') {dismissed.push({...lead,reason:ruling.reason});return false;}
+    const watched=lead.terms.some(t=>e.watch?.some(w=>w.toLowerCase()===t));
+    lead.level=watched || lead.terms.some(t=>t.length>=3) || lead.terms.length>=2?'review':'reference';
+    return true;
+  };
+  const suggestions=related.filter(rank);
+  if(suggestions.some(l=>l.level==='review'))reasons.push('新判断涉及相同线索，请核对是否冲突');
+  const hits=scan(e,model.sources).filter(h=>!e.baseline?.includes(h.signature)).filter(rank);
+  if(hits.some(l=>l.level==='review'))reasons.push('新材料或作者消息含相关线索，须核对反证');
   if(['intent','preference'].includes(e.kind) && /全书|所有作品|一贯|总是|whole book|always/i.test(e.scope+' '+e.claim) &&
-    !e.authors.some(a=>/全书|所有作品|一贯|总是|whole book|always/i.test(a.quote)))
+    !e.authors.some(a=>/全书|所有作品|一贯|总是|whole book|always/i.test(a.part??a.quote)))
     reasons.push('原话未明确全局范围，请核实或改记推断');
-  return {reasons,changes,links,related,hits};
+  return {reasons,changes,links,related:suggestions,hits,dismissed};
 }
 module.exports={hash,progress,bind,corpus,scan,inspect};

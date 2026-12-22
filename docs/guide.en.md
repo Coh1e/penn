@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.17.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.18.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -210,6 +210,15 @@ Check the bell and bag separately. After accepting “Qiu looked at the door twi
 **Resuming.** A short excerpt helps locate the earlier line. To compare text later, explicitly ask the editor to save a separate full copy in the reading note. Vault history restoration does not roll back these records. Without earlier text the editor must reread.
 
 **Renaming.** Ask for missing paths and files with identical content. Confirm a move or rename before continuing a reading record. Check copies, splits, merges and rewrites separately. Comments and citation paths need separate attention.
+
+## What happens to drafts after a misreading? (0.18.0)
+
+I gave Cen Qing a light tone when she said the ferry would run. I thought her phone was off before the cancellation notice arrived. A signed receipt places it earlier. That rules out ignorance. It leaves her motive open. The tone may still work for a different reason.
+
+1. Attach the exact judgment revision with `--topic`, connect inferences to premises with `--uses`, and cite the text and author separately. “Leave her motive implicit here” applies to this scene. It says nothing about the attendant. Ask before inventing a missed shift. Distinguish polish, narrative changes and proposed facts.
+2. With permission to read the work, check `briefing`, warnings, unread passages and handoff.leads. Track names, aliases, events, times and objects. An eight o’clock check-in can coexist with a nine o’clock sailing. Dismiss only the specific match after checking context. Weak matches are references. Review dismissed entries if the evidence changes.
+3. Revise or withdraw the original topic and revisit dependent inferences. Inspect handoff.corrections.open. A preview precedes correction. After correction each item persists until addressed. Follow routes through direct citations, premises, author messages and overlapping passages. Legacy reconstructions can be incomplete. Even with an empty affected list, check `impacts --all`, unlinked drafts, discussions and accepted text for undocumented connections.
+4. Leave a concrete handoff. “Keep the tone, withdraw the rationale. Ask about the attendant in chapter three. Verify the accepted line in chapter six.” Keep unresolved work open. Reread actual prose and check each repair before closing. Inspect closed, history and reopened items. Bind the next note to its tasks and run briefing again. In read-only mode report findings. Obtain permission before storing quotations, judgments or dispositions.
 
 ## How to keep a misreading out of the next session (0.17.0)
 

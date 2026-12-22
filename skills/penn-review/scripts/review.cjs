@@ -11,8 +11,11 @@ const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cj
 
 const memory=require('./understanding.cjs');
 const usage = [
+  'node review.cjs corrections <作品根目录>',
+  'node review.cjs correction <作品根目录> <memoryCursor> <key> <pending|revise|valid|invalid|unrelated|repaired> <理由>',
+  'node review.cjs lead <作品根目录> <memoryCursor> <key> <unrelated|recheck> <理由>',
   'node review.cjs understanding <作品根目录> [主题ID]',
-  'node review.cjs understand <作品根目录> <memoryCursor> <new|主题ID> <fact|knowledge|speech|intent|preference|inference|question|handoff> <范围> <判断> <下一处> <理由> [--quote 路径 版本 引文] [--author 讨论 作者消息 末条] [--uses 主题ID] [--watch 线索] [--relation supports|refutes|limits|except|replaces|questions 主题ID] [--impact issueId] [--repair openedBy] [--candidate 候选ID] [--choice 候选ID] [--reading 路径]',
+  'node review.cjs understand <作品根目录> <memoryCursor> <new|主题ID> <fact|knowledge|speech|intent|preference|inference|question|handoff> <范围> <判断> <下一处> <理由> [--quote 路径 版本 引文] [--author 讨论 作者消息 末条] [--uses 主题ID] [--watch 线索] [--entity 类型 名称 别名列表] [--author-part 讨论 作者消息 末条 原话片段] [--observation 候选ID 类型 理由] [--correction key] [--relation supports|refutes|limits|except|replaces|questions 主题ID] [--impact issueId] [--repair openedBy] [--candidate 候选ID] [--choice 候选ID] [--reading 路径]',
   'node review.cjs understand <作品根目录> <memoryCursor> <主题ID> withdraw <理由>',
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
   'node review.cjs briefing <作品根目录>',
@@ -36,7 +39,7 @@ const usage = [
   'node review.cjs links <作品根目录> <revision> <讨论> <候选> <linked|none|missing|unchecked> <理由> [来源讨论 作者消息 末条 影响]...',
   'node review.cjs audit <作品根目录> <revision> <讨论> <候选> <valid|invalid|pending> <理由>',
   'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID] | --file 路径] [--all]',
-  'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--reviewed revision] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]...',
+  'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--reviewed revision] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]... [--decision-part 讨论 作者消息 末条 原话片段 说明] [--topic 主题ID 修订ID 影响说明] [--creation polish|narrative|proposal]',
   'node review.cjs begin <库根目录> <库内路径.md> --generation 标识',
   'node review.cjs finish-file <库根目录> <库内路径.md> <aiFrom> <摘要> --generation 标识 --title 标题 --from 起点 --replies 回应ID,回应ID',
   'node review.cjs cancel-file <库根目录> <库内路径.md> <aiFrom> --generation 标识',
@@ -362,7 +365,7 @@ async function impacts(work,args) {
     if(m.kind!=='candidate') continue;
     const {links,missing,materials,materialWarnings,audit,needsReview,classification,reason,evidenceChanged,previousAudit,wording}=t.reviews[m.id];
     if(file && !materials.some(b=>b.path===file)) continue;
-    if(!links.length) {
+    if(!links.length && !m.topics?.length) {
       unlinkedCandidates.push({thread:t.id,path:t.path,candidate:m.id,classification,reason});
       if(!materials.length && !needsReview && !all)continue;
     }
@@ -372,7 +375,7 @@ async function impacts(work,args) {
     if((threadId && !matches.length) || (!file && !threadId && !all && !needsReview)) continue;
     const scoped=threadId && links.some(d=>d.change) ? needsReview && matches.some(d=>d.change) : needsReview;
     const changed=matches.filter(d=>d.change);
-    results.push({path:t.path,thread:t.id,candidate:m.id,body:m.body,
+    results.push({path:t.path,thread:t.id,candidate:m.id,body:m.body,topics:m.topics,creation:m.creation,
       adopted:t.adopted?.candidate===m.id,acceptedText:t.adopted?.candidate===m.id?t.adopted.insert:undefined,
       trial:t.trials?.[m.id],lastAction:t.actions?.filter(a=>a.candidate===m.id &&
         ['accept','undo','redo','edit'].includes(a.kind)).at(-1)?.kind,
@@ -409,17 +412,19 @@ async function main([command,root,...args]) {
   if (!root) throw new Error(usage);
   root=path.resolve(root);
   await assertPennScope(root);
-  if(command==='understand' || command==='understanding') {
+  if(['understand','understanding','corrections','correction','lead'].includes(command)) {
+    const writing=['understand','correction','lead'].includes(command);
     const query=async()=>{
       const inv=await main(['inventory',root,'--reading']);
-      if(command==='understand')return memory.change(root,inv,args);
+      if(writing)return memory.change(root,inv,args,command);
       if(args.length>1)throw Error(usage);
       const {threads,warnings}=await openWork(root).list(undefined,{reviewDecisions:true});
-      const {cursor,items,events}=await memory.understanding(root,inv,threads);
-      const selected=x=>!args.length || x.topic===args[0];
+      const {cursor,items,events,queue}=await memory.understanding(root,inv,threads);
+      if(command==='corrections')return {memoryCursor:cursor,...queue,history:events.filter(e=>e.operation==='correction'),warnings:[...inv.warnings,...warnings]};
+      const selected=x=>!args.length || x.topic===args[0] || x.subject===args[0];
       return {memoryCursor:cursor,items:items.filter(selected),history:events.filter(selected),warnings:[...inv.warnings,...warnings]};
     };
-    return command==='understand'?annotateFile(root,query):query();
+    return writing?annotateFile(root,query):query();
   }
   if(command==='briefing') {
     if(args.length)throw Error(usage);
@@ -461,6 +466,7 @@ async function main([command,root,...args]) {
     }
     const impactGroups=[...grouped.values()];
     const priorities=[
+      ...model.queue.open.map(j=>({task:j.preview?'核实旧判断':'复核受影响候选',path:j.path,key:j.key,candidate:j.candidate})),
       ...identityAlerts.map(i=>({...i,task:'核对身份'})),
       ...model.items.filter(i=>i.status==='recheck').map(i=>({topic:i.topic,task:'重审理解',reasons:i.reasons,changes:i.changes})),
       ...missingThreads.map(t=>({path:t.path,task:'核对改名和批注去向',matches:t.matches})),
@@ -476,8 +482,9 @@ async function main([command,root,...args]) {
       outdated:model.items.filter(i=>['question','handoff'].includes(i.kind) && i.status==='recheck')
         .map(i=>({topic:i.topic,reasons:i.reasons,changes:i.changes})),
       live:[...model.model.index.values()].filter(x=>['impact','repair'].includes(x.kind)),
-      leads:model.items.filter(i=>i.hits.length || i.related.length || i.links.length)
-        .map(i=>({topic:i.topic,hits:i.hits,related:i.related,links:i.links})),
+      corrections:model.queue,
+      leads:model.items.filter(i=>i.hits.length || i.related.length || i.links.length || i.dismissed.length)
+        .map(i=>({topic:i.topic,hits:i.hits,related:i.related,links:i.links,dismissed:i.dismissed})),
       choices:model.model.choices,
       affected:model.affected,
       unread:files.filter(f=>f.reading?.status==='unread').map(f=>f.path)};
@@ -667,8 +674,8 @@ async function main([command,root,...args]) {
   }
   const [id,parent,version,kind,body,...extra] = args;
   if (!body) throw new Error('缺少回复内容');
-  const basis=[],decisions=[];
-  let deferCandidate=false,generation,file,reviewed;
+  const basis=[],decisions=[],topics=[];
+  let deferCandidate=false,generation,file,reviewed,creation;
   for(let i=0;i<extra.length;) {
     const flag=extra[i++];
     if (flag==='--generation' && i<extra.length && generation===undefined) {
@@ -682,11 +689,28 @@ async function main([command,root,...args]) {
       basis.push({path:extra[i++],quote:extra[i++]});
     } else if(flag==='--reviewed' && i<extra.length && reviewed===undefined) {
       reviewed=extra[i++];
+    } else if(flag==='--topic' && i+2<extra.length) {
+      topics.push({topic:extra[i++],id:extra[i++],reason:extra[i++]});
+    } else if(flag==='--creation' && !creation && i<extra.length) {
+      creation=extra[i++];
+    } else if(flag==='--decision-part' && i+4<extra.length) {
+      decisions.push({thread:extra[i++],message:extra[i++],through:extra[i++],part:extra[i++],reason:extra[i++]});
     } else if(flag==='--decision' && i+3<extra.length) {
       decisions.push({thread:extra[i++],message:extra[i++],through:extra[i++],reason:extra[i++]});
     } else throw new Error(usage);
   }
-  const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,deferCandidate,generation,reviewed},file);
+  if(topics.length) {
+    const inv=await main(['inventory',root,'--reading']);
+    const {threads,warnings}=await work.list(undefined,{reviewDecisions:true});
+    const model=await memory.understanding(root,inv,threads);
+    for(const ref of topics) {
+      const item=model.items.find(i=>i.topic===ref.topic && i.id===ref.id);
+      if(!item || item.status!=='current' || warnings.length || inv.warnings.length ||
+        ['question','handoff'].includes(item.kind))throw Error('理解过期或未定，请重新 briefing');
+      Object.assign(ref,{claim:item.claim,scope:item.scope,kind:item.kind});
+    }
+  }
+  const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,topics,creation,deferCandidate,generation,reviewed},file);
   return {id:result.id,path:result.path,message:result.messages.at(-1)};
 }
 

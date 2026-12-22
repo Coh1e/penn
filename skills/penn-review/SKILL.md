@@ -14,6 +14,15 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 区分任务目标和读取权限。从 0.9.0 起，`list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
 
 
+## 0.18.0 从判断追到每一条旧建议
+
+以下命令接在 node scripts/review.cjs 后。须获准读全作品、讨论和已引材料。写判断、原话、别名、候选快照、处置理由均须另获授权。每次写前刷新相应游标，遇警告或恢复先停下核对。
+
+- understand 可重复加 `--entity person 岑青 "阿青|青姐"`，类型 person/event/time/object/place。把人物所知、说法、事件时间分开。用 `--author-part 讨论 作者消息 末条 "唯一原话片段"` 拆分同一消息里的决定，仍保存全文并核对上下游。用 `--observation 候选ID rhythm|fact|character|function|setting|rejection|other 理由` 区分观察。试读、采纳、撤销、明确拒绝和未表态分别说明。拒绝添前史不代表反对调节奏，须有原话才记为作者偏好。
+- respond 交 candidate 时重复加 `--topic 主题ID 修订ID 理由`，取 handoff.current 的 topic 和 id。用 --uses 串起前提。另加 --basis 和 --decision，或 `--decision-part 讨论 作者消息 末条 唯一原话片段 理由`。只在引用作者决定并核完相关变化时加 --reviewed revision。用 `--creation polish|narrative|proposal` 区分润色、叙事和提案。新增设定先征询。旧版候选用原讨论与 impacts 作品 --all 补查。
+- briefing 作品，读 handoff.leads。reference 只提示，review 要核实。用 `lead 作品 memoryCursor key unrelated 理由` 排除此判断下的具体命中，recheck 取消排除。改稿或修订判断后重新核对。显式反驳、引用变化与决定改口另查，不靠排除线索消除。
+- 用 understand 修订或撤回原 topic，再看 `corrections 作品` 的 open、closed、history。preview 先核原判断，legacy 是旧记录推算。读每条 routes、现稿及原讨论。用 `correction 作品 memoryCursor key pending|revise|valid|invalid|unrelated|repaired 理由` 逐条处理。pending 等证据或重开，revise 等改稿。仅间接共用材料或消息可判 unrelated。直接依赖必须复核。valid、invalid 先用最新 impacts revision 在纠错后 audit，解释新依据。已采纳且失效走原卡改稿，逐项 resolve 后再记 repaired，既有修复重读核验。重复复核不代替修稿。重查 reopened、previous、acceptedIssues 与 verifiedRepairs。交接用 --correction key 绑定，继续检查下游判断和独立待修项。
+
 ## 0.17.0 先找反证，再决定旧交接还能不能用
 
 仅在允许读取全作、讨论和引用时执行。以下命令从 penn-review 目录运行，统一在行首加 `node scripts/review.cjs`。只读任务只查询。取得保存判断与引文的授权后才写。每次写后重取 briefing 的 memoryCursor、revision 和对应 cursor、key。示例使用实际查询值代替占位符。

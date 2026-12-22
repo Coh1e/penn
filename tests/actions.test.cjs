@@ -651,3 +651,64 @@ test('更正作者偏好后能按同一条原话找到受影响的建议',async 
   const affected=b().handoff.affected;
   assert.ok(affected.some(a=>a.topic===pref.topic && a.id===id && a.sharedEvidence));
 });
+
+test('纠正误读保留间接引用和包含引文，逐项核验，旧复核不能结案',async t=>{
+  const {run,filename,thread,work,text}=await setup(t);
+  const file='潮痕.md',b=()=>run('briefing'),add=(...a)=>run('understand',b().memoryCursor,...a);
+  await fs.writeFile(path.join(path.dirname(filename),file),'岑青的手机关机了。');
+  const a=add('new','inference','码头','岑青不知情','看回执','关机','--quote',file,run('reading',file).version,'手机关机了');
+  const sub=add('new','inference','渡口','无心之失','查收件时间','推测','--uses',a.topic);
+  const send=(h,...args)=>run('respond',h.id,h.messages[0].id,h.version,'candidate','靠窗','--creation','narrative',...args).message;
+  const m=send(thread,'--topic',sub.topic,sub.id,'无心');
+  const h=await work.create({path:name,text,from:0,to:2,body:'试写'});
+  send(h,'--basis',file,'岑青的手机关机了。');
+  const audit=why=>run('audit',run('impacts').revision,thread.id,m.id,'valid',why);
+  audit('初读');
+  add(a.topic,'withdraw','有签收回执');
+  const jobs=()=>run('corrections'),resolve=(job,status)=>run('correction',jobs().memoryCursor,job.key,status,'已读回执');
+  const list=b().handoff.corrections.open;
+  assert.equal(list.length,2);
+  const direct=list.find(j=>j.candidate===m.id),other=list.find(j=>j!==direct);
+  assert.equal(direct.routes[0].chain.length,2);
+  assert.equal(other.routes[0].match,'contained');
+  assert.throws(()=>resolve(direct,'valid'));
+  resolve(other,'unrelated');
+  assert.equal(jobs().open.length,1);
+  const note=add('new','handoff','复核','等重读','看动作','待定','--correction',direct.key);
+  run('audit',run('impacts').revision,h.id,other.candidate,'valid','另一个理由');
+  assert.equal(jobs().open.length,1);
+  assert.ok(b().handoff.notes.some(i=>i.topic===note.topic));
+  audit('动作仍成立');
+  assert.ok(b().handoff.outdated.some(i=>i.topic===note.topic));
+  resolve(direct,'valid');
+  audit('再读动作仍成立');
+  assert.equal(b().handoff.corrections.open.length,0);
+  resolve(other,'pending');
+  assert.equal(jobs().open.length,1);
+});
+test('别名线索只排除当前内容，变化后再提示',async t=>{
+  const {run,filename,thread}=await setup(t),b=()=>run('briefing');
+  const a=run('understand',b().memoryCursor,'new','inference','码头','岑青不知情','找回执','暂定','--entity','person','岑青','阿青|青姐','--quote',name,thread.version,'父亲');
+  const edit=s=>fs.writeFile(path.join(path.dirname(filename),'信.md'),s);
+  await edit('阿青喜欢茶。');
+  const item=()=>run('understanding',a.topic).items[0];
+  run('lead',b().memoryCursor,item().hits[0].key,'unrelated','仅口味');
+  assert.equal(item().status,'current');
+  await edit('阿青亲笔签收了回执。');
+  assert.equal(item().status,'recheck');
+});
+
+test('片段隔离同一作者消息里的两项决定，明确依赖仍需审查',async t=>{
+  const {run,thread}=await setup(t),m=thread.messages[0].id;
+  const b=()=>run('briefing'),add=(...a)=>run('understand',b().memoryCursor,...a);
+  const a=add('new','intent','局部','位置','回读','原话','--author-part',thread.id,m,m,'常坐的地方');
+  const d=add('new','intent','本句','称呼','回看','原话','--author-part',thread.id,m,m,'指代父亲');
+  const msg=run('respond',thread.id,m,thread.version,'candidate','靠窗','--topic',d.topic,d.id,'代称','--decision-part',thread.id,m,m,'指代父亲','代称').message;
+  assert.equal(msg.decisions[0].part,'指代父亲');
+  add(a.topic,'withdraw','地点另议');
+  assert.equal(run('corrections').open.length,0);
+  add(d.topic,'withdraw','称呼另议');
+  const q=run('corrections');
+  assert.equal(q.open.length,1);
+  assert.throws(()=>run('correction',q.memoryCursor,q.open[0].key,'unrelated','略'));
+});

@@ -4,6 +4,7 @@
 const {randomUUID}=require('node:crypto');
 const path=require('node:path');
 const evidence=require('./evidence.cjs');
+const corrections=require('./corrections.cjs');
 const {openWork,digest,revisionOf,withWriter,directory,readText,publish,traceDecision,upstream}=require('./penn.cjs');
 const requireThat=(ok,msg)=>{if(!ok)throw Error(msg);};
 const types=['fact','knowledge','speech','intent','preference','inference','question','handoff'];
@@ -20,7 +21,7 @@ async function journal(root) {
     requireThat(event.parent===parent && /^[a-f0-9-]{36}$/.test(event.id) && !ids.has(event.id) &&
       (latest.has(event.topic)?event.previous===latest.get(event.topic).id:event.topic===event.id),
       '理解记录不连续');
-    events.push(event);latest.set(event.topic,event);ids.add(event.id);parent=event.id;
+    events.push(event);if(!event.operation)latest.set(event.topic,event);ids.add(event.id);parent=event.id;
   }
   return {events,latest,parent};
 }
@@ -42,8 +43,10 @@ async function understanding(root,inventory,threads) {
     files.map(r=>[r.path,r.reading?.cursor])]));
   const items=[],byId=new Map();
   const model=evidence.progress(files,threads);
-  model.progress=evidence.hash([...model.index.values()]);
   model.sources=await evidence.corpus(openWork(root),files,threads);
+  model.rulings=new Map(events.filter(e=>e.operation==='lead').map(e=>[e.key,e]));
+  corrections.build(events,latest,[],threads,docs,model,generation);
+  model.progress=evidence.hash([...model.index.values()]);
   // --uses always points to an earlier revision. A revised premise invalidates
   // dependent claims even if the manuscript itself did not change.
   for(const e of events) {
@@ -69,19 +72,17 @@ async function understanding(root,inventory,threads) {
   const affected=[];
   for(const i of items)if(i.status==='recheck') {
     const targets=new Map((i.tracks??[]).filter(x=>x.kind!=='reading').map(x=>[x.id,x]));
-    for(const t of threads)for(const [id,state] of Object.entries(t.reviews??{})) {
-      if(targets.has(id))continue;
-      const shared=state.links.some(l=>i.authors.some(a=>a.thread===l.thread && a.message===l.message)) ||
-        state.materials.some(m=>i.passages.some(p=>p.currentPath===m.path && p.quote===m.quote));
-      if(shared)targets.set(id,{kind:'candidate',id,thread:t.id,sharedEvidence:true});
-    }
     for(const x of targets.values())affected.push({topic:i.topic,kind:x.kind,id:x.id,thread:x.thread,
       sharedEvidence:!!x.sharedEvidence,reasons:i.reasons});
   }
-  return {cursor,items,events,parent,latest,model,affected};
+  const queue=corrections.build(events,latest,items,threads,docs,model,generation);
+  for(const job of queue.open)if(!affected.some(a=>a.topic===job.topic && a.id===job.candidate))
+    affected.push({kind:'candidate',topic:job.topic,id:job.candidate,thread:job.thread,key:job.key,
+      reasons:['纠错后仍须核验'],sharedEvidence:job.routes.some(r=>['material','author'].includes(r.kind))});
+  return {cursor,items,events,parent,latest,model,affected,queue,docs};
 }
 
-async function change(root,inventory,args) {
+async function change(root,inventory,args,operation='understand') {
   const work=openWork(root);
   return withWriter(root,async generation=>{
     const {threads,warnings}=await work.list(undefined,{reviewDecisions:true});
@@ -89,6 +90,26 @@ async function change(root,inventory,args) {
     const [cursor,target,kind,...params]=args;
     requireThat(generation===inventory.generation && cursor===model.cursor &&
       !warnings.length && !inventory.warnings.length,'理解、讨论或文稿已变，请重新 briefing');
+    if(operation!=='understand') {
+      const [reason]=params;
+      requireThat(params.length===1 && reason?.trim(),'请提供理由');
+      const id=randomUUID(),entry={id,topic:id,parent:model.parent,generation,at:new Date().toISOString(),
+        operation,key:target,status:kind,reason};
+      if(operation==='lead') {
+        const item=model.items.find(i=>[...i.hits,...i.related,...i.dismissed].some(h=>h.key===target));
+        requireThat(item && ['unrelated','recheck'].includes(kind),'线索已变化，请重新 briefing');
+        entry.subject=item.topic;
+      } else {
+        const job=[...model.queue.open,...model.queue.closed].find(j=>j.key===target);
+        corrections.check(job,kind);
+        entry.signature=job.signature;entry.relevance=job.relevance;entry.subject=job.topic;
+      }
+      const last=model.events.findLast(e=>e.operation===operation && e.key===target);
+      if(last?.status===kind && last.signature===entry.signature && last.relevance===entry.relevance && last.reason===reason)return last;
+      const dir=await directory(root,['.penn','understanding'],true);
+      await publish(dir,entry.parent+'.json',entry);
+      return entry;
+    }
     const prior=model.latest.get(target);
     requireThat(prior || target==='new','找不到原理解');
     const id=randomUUID(),topic=prior?.topic??id;
@@ -99,10 +120,22 @@ async function change(root,inventory,args) {
     } else {
       const [scope,claim,next,reason,...refs]=params;
       requireThat(types.includes(kind) && [scope,claim,next,reason].every(x=>x?.trim()),'请提供类型、范围、判断、下一处和理由');
-      const tracks=[],relations=[],watch=[];
+      const tracks=[],relations=[],watch=[],entities=[],observations=[];
       const passages=[],authors=[],uses=[],index=new Map(threads.map(t=>[t.id,t]));
       while(refs.length) {
         const flag=refs.shift();
+        if(flag==='--entity') {
+          const [type,name,aliases]=refs.splice(0,3);
+          requireThat(['person','event','time','object','place'].includes(type) && name?.trim() && aliases?.trim(),'请标明作品要素和别名');
+          const names=[name,...aliases.split('|')].map(x=>x.trim()).filter(Boolean);
+          entities.push({type,name,aliases:names});watch.push(...names);continue;
+        }
+        if(flag==='--observation') {
+          const [candidate,aspect,reason]=refs.splice(0,3);
+          requireThat(reason?.trim() && ['rhythm','fact','character','function','setting','rejection','other'].includes(aspect),'请标明观察类型和理由');
+          tracks.push(evidence.bind(model.model.index,aspect==='rejection'?'candidate':'choice',candidate));
+          observations.push({candidate,aspect,reason});continue;
+        }
         if(flag==='--watch') {
           const term=refs.shift()?.trim().toLowerCase();
           requireThat(term,'请提供人物、事件、日期或物件');watch.push(term);continue;
@@ -113,7 +146,7 @@ async function change(root,inventory,args) {
             other && !other.withdrawn && key!==topic,'请核对关系和目标主题');
           relations.push({mode,topic:key,revision:other.id});continue;
         }
-        if(['--reading','--repair','--candidate','--choice','--impact'].includes(flag)) {
+        if(['--reading','--repair','--candidate','--choice','--impact','--correction'].includes(flag)) {
           tracks.push(evidence.bind(model.model.index,flag.slice(2),refs.shift()));continue;
         }
         if(flag==='--uses') {
@@ -129,17 +162,27 @@ async function change(root,inventory,args) {
           passages.push({path:a,documentId:row.reading.documentId,version:b,quote:c});
         } else {
           const ref=decision(index,a,b,c);
-          requireThat(flag==='--author' && ref && index.get(a).messages.at(-1).id===c,'请核对作者原话和讨论末条');
+          if(flag==='--author-part') {
+            const part=refs.shift();
+            requireThat(part?.trim() && ref?.quote.includes(part) && ref.quote.indexOf(part)===ref.quote.lastIndexOf(part),'请引用作者消息内唯一的原话');
+            ref.part=part;
+          }
+          requireThat(['--author','--author-part'].includes(flag) && ref && index.get(a).messages.at(-1).id===c,'请核对作者原话和讨论末条');
           authors.push(ref);
         }
       }
       requireThat(passages.length+authors.length+uses.length+tracks.length>0,'请引用依据');
       if(['intent','preference'].includes(kind))requireThat(authors.length,'作者意图或偏好需要原话，推断请用 inference');
       if(['fact','speech','knowledge'].includes(kind))requireThat(passages.length,'请引用正文');
-      Object.assign(entry,{kind,scope,claim,next,reason,passages,authors,uses,relations,watch,tracks});
+      Object.assign(entry,{kind,scope,claim,next,reason,passages,authors,uses,relations,watch,tracks,entities,observations});
+      if(prior && !prior.withdrawn && model.items.find(i=>i.id===prior.id)?.status==='current' &&
+        ['kind','scope','claim','next','passages','authors','uses','relations','watch','tracks','entities','observations']
+          .every(k=>JSON.stringify(entry[k])===JSON.stringify(prior[k]??[])))return prior;
       if(kind==='handoff')entry.progress=model.model.progress;
       entry.baseline=evidence.scan(entry,model.model.sources).map(h=>h.signature);
     }
+    if(prior && !prior.withdrawn && !['question','handoff'].includes(prior.kind))
+      entry.followups=corrections.find(prior,model.events,threads,model.docs,model.model.sources);
     const dir=await directory(root,['.penn','understanding'],true);
     await publish(dir,entry.parent+'.json',entry);
     return entry;

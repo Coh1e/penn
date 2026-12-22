@@ -59,6 +59,10 @@ node scripts/setup.cjs verify "库根"
 
 先备份作品、.penn/threads 和 .penn/reading，关闭其他写入端，同步更新插件及技能。阅读笔记按相对路径独立追加，不随时光机恢复，恢复后旧笔记显示 recheck。旧版关闭记录不含修复证据，升级后可能重新列出，请以实际正文为准。旧插件可能无法解释新动作。用隔离样本验证 reading、mark-read、trace 和采纳后核验，不向真实库写测试标记。
 
+## 0.18.0 纠错记录
+
+升级保留整个 .penn，备份后同时更新插件和两项技能。核对 VERSION、manifest.json 和 review.cjs 的 corrections 命令。获准读全作再查 briefing。legacy 是旧依据重建的线索，不能当作已核验的结论。安装验证不写理解和处置记录。
+
 ## 0.17.0 反证与交接
 
 备份库、.penn 和设置，更新插件与两项技能。确认 penn-review/scripts 中有 evidence.cjs 和 understanding.cjs。旧交接缺少任务绑定，首次升级后先查 briefing 的 handoff.outdated、live、leads，再核对现稿，重建或撤回过期交接。匹配会读取全作及作者消息，范围不够请作者给摘录。安装与 verify 不会改写理解。撤回不是擦除，原引文仍在历史和备份中。
