@@ -23,20 +23,29 @@ function retain(entry,prior,mode,params,model) {
     retention:{mode,reason,from:prior.id}};
 }
 
-function clearKeep(text) {
-  return /保留原[文稿句版]|原[文稿句版]不改|keep (?:the )?original/i.test(text)&&
-    !/不保留|不要|别保留|等等|暂|先|可能|考虑|再看|还是换|不是|[?？]|maybe|wait|don't|not |later/i.test(text);
+// Deliberately narrow. A partial match in "I never said keep the original"
+// cannot close a discussion. Unrecognized or mixed decisions need a reply.
+function classify(text) {
+  const s=text.trim().toLowerCase().replace(/[。.!！]+$/u,'').replace(/\s+/g,' ');
+  if(/^(?:我(?:决定)?|请|就)?(?:保留原[文稿句版]|原[文稿句版]不改)(?:[“「][^”」]+[”」])?$|^(?:please )?keep (?:the )?original$/.test(s))return 'keep';
+  if(/^(?:别再写了[，,])?(?:这)?两版都(?:留着|保留|留下)$|^keep both$/.test(s)&&!/[?？]|以后|暂|但是|再选/.test(s))return 'both';
+  if(/^(?:这版不行|不要这版|拒绝这版|再写一版|重写|reject this draft|rewrite)(?:[，,]再写一[个版])?$/.test(s))return 'reject';
+  if(/^(?:不要保留原稿[，,])?(?:就|请)?(?:用|选|换回)(?:上一版|前一版|这版|第[一二三四五六七八九十0-9]+版)$|^(?:use|choose) (?:the previous|this) (?:draft|version)$/.test(s))return 'select';
+  if(/^(?:先等等|等等|暂缓|稍后再看|明天再看|这版先放着|wait|later|hold on)(?:[，,]我?明天再看)?$/.test(s))return 'defer';
+  return 'clarify';
+}
+function targetOf(text,row,rows) {
+  const list=[...rows].filter(x=>x.thread===row.thread).sort((a,b)=>a.messageIndex-b.messageIndex);
+  const n=text.match(/第([一二三四五六七八九十0-9]+)版/)?.[1];
+  if(n)return list[(Number(n)||'零一二三四五六七八九十'.indexOf(n))-1]?.candidate;
+  return /上一版|前一版|previous/i.test(text)?row.delivery.candidate:row.candidate;
 }
 function decision(entry,params,row,model) {
   const d=row.delivery,[reason,message,target]=params,body=d.authorText??'';
   ensure(message&&message===d.authorMessage&&!row.adopted,'请引用新版之后作者的末条消息');
-  const rules={keep:clearKeep(body),defer:/等|暂|再看|明天|稍后|later|wait|hold/i.test(body),
-    reject:/不要这版|不行|拒绝|重写|再写|reject|rewrite/i.test(body),
-    both:/都留|都保留|并存|留两|both/i.test(body),select:/用|选|换回|choose|use|prefer/i.test(body),clarify:true};
-  ensure(Object.hasOwn(rules,entry.status)&&rules[entry.status],'作者选择不明确，请标 clarify 并追问');
+  ensure(entry.status==='clarify'||entry.status===classify(body),'作者选择不明确或与登记不符，请标 clarify 并追问');
   if(entry.status==='select') {
-    const chosen=model.registry.rows.get(target);
-    ensure(params.length===3&&chosen?.thread===row.thread&&!/等|暂|再看|[?？]|maybe|wait/i.test(body),'请指出作者明确选中的同卡候选');
+    ensure(params.length===3&&target&&target===targetOf(body,row,model.registry.rows.values()),'请核对作者选中的确切候选和前稿关系');
     entry.selected=target;
   } else ensure(params.length===2,'请核对选择参数');
   entry.message=message;entry.quote=body;
@@ -127,17 +136,20 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
       acceptance:t.adopted?.id,lastAuthor:t.messages.findLast(x=>x.role==='author')?.id,
       reanchored:anchor?.kind==='reanchor',location:range?'located':'unknown',
       changed:!!tried&&currentText!==tried.insert};
-    if(!replaces)continue;
+    if(!replaces&&!active)continue;
     const authorMessage=last.role==='author'&&t.messages.indexOf(last)>t.messages.indexOf(m)?last.id:undefined;
-    const repairs=(t.repairs??[]).filter(i=>[m.id,replaces.candidate].some(id=>[i.candidate,i.currentCandidate].includes(id)));
+    const repairs=(t.repairs??[]).filter(i=>[m.id,replaces?.candidate].some(id=>[i.candidate,i.currentCandidate].includes(id)));
     const canVerify=!!active&&actual!==null&&actual.replace(/\r\n?/g,'\n')===active.insert&&
       !repairs.length&&state.audit?.status==='valid'&&actions.indexOf(state.audit)>actions.indexOf(active)&&
       r.inspection.status==='checked'&&r.canFinish&&r.findings.every(l=>l.status==='confirmed')&&!r.open.length;
+    if(!replaces){r.prose.verified=canVerify;continue;}
     const stamp=hash([signature,replaces,active?.id,actual,authorMessage,t.adopted?.id,repairs.map(i=>i.openedBy),state.audit?.status]);
     const saved=proof?.signature===stamp;
     const choices={keep:'kept',defer:'deferred',reject:'rejected',both:'both',select:'selected',clarify:'clarify'};
-    const choice=saved&&proof.message===authorMessage&&authorMessage&&
-      (proof.status!=='keep'||clearKeep(last.body))?choices[proof.status]:undefined;
+    const selected=proof?.status==='select'&&proof.message===authorMessage&&authorMessage&&
+      classify(last.body)==='select'&&targetOf(last.body,{...r,delivery:replaces},rows)===proof.selected;
+    const choice=selected?'selected':saved&&proof.message===authorMessage&&authorMessage&&
+      (proof.status==='clarify'||proof.status===classify(last.body))?choices[proof.status]:undefined;
     const status=active?(canVerify&&saved&&proof.status==='verified'?'verified':'verify'):
       choice??(tried?'recheck':authorMessage?'reply':'waiting');
     r.delivery={...replaces,status,actual,authorMessage,authorText:authorMessage?last.body:undefined,selected:choice?proof.selected:undefined,canVerify,signature:stamp,

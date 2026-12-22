@@ -28,6 +28,9 @@ function proof(row,refs,generation) {
   const p=row.prose;
   return hash([generation,row.candidate,p.acceptance,p.current,p.lastAuthor,refs]);
 }
+function verified(row) {
+  return row.delivery?.status==='verified'||row.prose.verified;
+}
 function change(entry,params,ctx) {
   const [reason,draft,...args]=params,rows=new Map(ctx.coverage.candidates.map(r=>[r.candidate,r]));
   const row=rows.get(draft),chain=lineage(rows,row);
@@ -57,7 +60,7 @@ function change(entry,params,ctx) {
     const p=row.prose;
     if(entry.status==='keep')ensure(row.delivery?.status==='kept','请先引用明确保留原稿的作者决定');
     else if(entry.status==='manual')ensure(!p.acceptance&&p.reanchored&&p.current!==null,'手改后请作者重新定位，再核对现稿');
-    else ensure(row.delivery?.status==='verified','先核验已采纳的替代稿');
+    else ensure(verified(row),'先核验已采纳的替代稿');
     ensure(p.current!==null,'请核对当前正文位置');
     entry.text=p.current;
     entry.signature=proof(row,refs,ctx.generation);
@@ -79,14 +82,14 @@ function reconcile(coverage,model,events,latest,items,generation) {
     const refs=references(first.refs,model,latest,items);
     const closed=['resolve','keep','manual'].includes(last.status);
     const intact=row&&proof(row,refs,generation)===last.signature&&
-      (last.status==='manual'?row.prose.reanchored:last.status==='keep'?row.delivery?.status==='kept':row.delivery?.status==='verified');
+      (last.status==='manual'?row.prose.reanchored:last.status==='keep'?row.delivery?.status==='kept':verified(row));
     const status=closed?(intact?'resolved':'recheck'):last.status;
     const related=[...rows.values()].filter(r=>r.lineage.includes(first.draft));
     const drafts=related.map(r=>r.candidate);
     for(const r of related)r.issueIds.push(id);
     coverage.issues.push({id,problem:first.reason,origin:first.draft,thread:row?.thread,path:row?.path,
-      draft:last.draft,drafts,status,reason:last.reason,refs,verifiedText:last.text,current:row?.prose.current,
-      canResolve:related.filter(r=>r.delivery?.status==='verified'&&refs.every(v=>v.ready)).map(r=>r.candidate)});
+      draft:last.draft,drafts,status,reason:last.reason,refs,verifiedText:history.findLast(h=>h.text!==undefined)?.text,current:row?.prose.current,
+      canResolve:related.filter(r=>verified(r)&&refs.every(v=>v.ready)).map(r=>r.candidate)});
   }
   coverage.openIssues=coverage.issues.filter(i=>i.status!=='resolved');
   for(const r of rows.values())if(r.delivery) {
@@ -94,6 +97,12 @@ function reconcile(coverage,model,events,latest,items,generation) {
     d.originalRemaining=d.remaining;
     delete d.remaining;
     d.outstanding=coverage.openIssues.filter(i=>r.issueIds.includes(i.id)).map(i=>i.id);
+    if(d.status==='selected'&&d.selected!==r.candidate) {
+      const selected=rows.get(d.selected);
+      if(selected&&verified(selected)) {
+        d.previousStatus=d.status;d.status='superseded';d.successor=d.selected;
+      }
+    }
     const successor=[...rows.values()].find(x=>x!==r&&x.lineage.includes(r.candidate)&&x.delivery?.status==='verified');
     if(successor&&!r.adopted) {
       d.previousStatus=d.status;d.status='superseded';d.successor=successor.candidate;

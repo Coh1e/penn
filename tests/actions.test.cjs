@@ -879,3 +879,28 @@ test('夜班：跨三稿继承、逐项关闭、手改复发和选择',async t=>
   assert.equal(run('issues',a).issues[0].status,'recheck');
   assert.equal(b().handoff.coverage.deliveries[1].status,'verify');
 });
+
+test('雾港：否定、暂缓、选上一版，采纳核验后收束后稿提醒',async t=>{
+  const {work,run,candidate,text,from,to,filename,reopen}=await setup(t);
+  const h=await candidate('空位'),old=h.messages.at(-1).id,b=()=>run('briefing'),cmd=(c,...a)=>run(c,b().memoryCursor,...a);
+  const reply=async body=>(await work.reply({id:h.id,parent:(await reopen()).messages.at(-1).id,body})).messages.at(-1).id;
+  const send=async(prev,body)=>{const id=await reply('再写一次');return run('respond',h.id,id,h.version,'candidate',body,'--decision',h.id,id,id,'称呼','--replaces',prev,'称呼','试读').message.id};
+  const second=await send(old,'爸爸'),third=await send(second,'阿爸');
+  for(const [body,mode] of [['我没说要保留原稿，再写一版。','keep'],['别再写了，两版都留着。','reject'],['不用这版，明天再定。','select']]) {
+    const id=await reply(body);
+    assert.throws(()=>cmd('delivery',third,mode,'误判',id,...mode==='select'?[second]:[]));
+  }
+  const id=await reply('不要保留原稿，用上一版。');
+  assert.throws(()=>cmd('delivery',third,'select','错版',id,old));
+  cmd('delivery',third,'select','上一版',id,second);
+  const phrase=s=>text.slice(0,from)+s+text.slice(to),pos=s=>positionOf(phrase(s),from,from+s.length);
+  const current=await reopen();
+  await fs.writeFile(filename,phrase('爸爸'));
+  await work.record(current,{kind:'accept',candidate:second,body:'爸爸',insert:'爸爸',original:'父亲',before:pos('父亲'),position:pos('爸爸')});
+  cmd('premises',second,'none','称呼');cmd('inspect',second,'checked','已查');
+  run('audit',b().revision,h.id,second,'valid','现稿已查');
+  cmd('delivery',second,'verified','作者选稿');
+  const d=b().handoff.coverage.deliveries;
+  assert.deepEqual(d.map(x=>x.status),['verified','superseded']);
+  assert.equal(d[1].successor,second);
+});
