@@ -105,6 +105,7 @@ function describe(snap,threads) {
       check(uuid.test(parent) && msg.parent===parent,'回复顺序不连续 '+id);
       const message={...msg};
       if(msg.basis)message.basis=msg.basis.map(b=>({...b,path:local(b.path)}));
+      if(msg.decisions)message.decisions=msg.decisions.map(d=>({...d,path:local(d.path)}));
       record(parent,{schema,threadId:id,message});
       parent=msg.id;
     }

@@ -216,10 +216,37 @@ async function checkBasis(work, thread, candidate, liveText) {
   }
   return warnings;
 }
+// A decision cites an author message. "through" is the last message the
+// reviewer actually saw, which can be later than the decision itself.
+function validateDecision(d) {
+  check(d && [d.thread,d.message,d.through].every(id=>typeof id==='string' && uuid.test(id)),
+    '决定依据需要来源批注、作者消息和已读末条消息 ID');
+  value(d.reason);
+}
+function decisionChange(source,d) {
+  if(!source) return {reason:'来源讨论不存在或无法读取'};
+  const original=source.messages.find(m=>m.id===d.message);
+  const end=source.messages.findIndex(m=>m.id===d.through);
+  if(source.path!==d.path || original?.role!=='author' || original.body!==d.quote ||
+    original.at!==d.at || end<source.messages.indexOf(original))
+    return {reason:'来源决定或已读位置与记录不符'};
+  const later=source.messages.slice(end+1).filter(m=>m.role==='author');
+  if(later.length) return {reason:'作者有后续回复，请核对是否改变原决定',
+    later:later.map(m=>({id:m.id,at:m.at,body:m.body}))};
+}
 function validateMessage(m,parent) {
   check(m && uuid.test(m.id) && m.parent === parent && typeof m.at === 'string' &&
     Number.isFinite(Date.parse(m.at)), '消息标识、时间或回复关系无效');
   value(m.body);
+  if(m.decisions!==undefined) {
+    check(m.role==='ai' && m.kind==='candidate' && Array.isArray(m.decisions),'只有候选可以引用作者决定');
+    for(const d of m.decisions) {
+      validateDecision(d);
+      note(d.path);
+      value(d.quote);
+      check(typeof d.at==='string' && Number.isFinite(Date.parse(d.at)),'决定时间无效');
+    }
+  }
   check(m.deferCandidate === undefined ||
     (m.role === 'ai' && m.kind === 'answer' && m.deferCandidate === true),
     '只有回答可以保留试写请求');
@@ -371,18 +398,27 @@ function openWork(root) {
     applyAction(thread,action);
     return action;
   }
-  async function list(file) {
+  async function list(file,{reviewDecisions=false}={}) {
     if (file !== undefined) note(file);
     check((await fs.stat(root)).isDirectory(),'请确认作品根目录');
     const threads = [], warnings = [];
     let ids;
     try { ids = await fs.readdir(await directory(root,base)); }
     catch (e) { if (e.code === 'ENOENT') return {threads,warnings}; throw e; }
+    const sources=reviewDecisions ? new Map() : null;
     for (const id of ids.filter(x=>uuid.test(x))) {
       try {
         const t = await get(id);
+        sources?.set(id,t);
         if (file === undefined || t.path === file) threads.push(t);
       } catch(e) { warnings.push(id+' · '+e.message); }
+    }
+    // Only attach transient diagnostics to live review results, never snapshots.
+    if(sources) for(const t of threads) {
+      for(const m of t.messages) for(const d of m.decisions??[]) {
+        const change=decisionChange(sources.get(d.thread),d);
+        if(change) (t.decisionWarnings??=[]).push({candidate:m.id,thread:d.thread,message:d.message,...change});
+      }
     }
     threads.sort((a,b)=>a.path.localeCompare(b.path) || a.anchor.from-b.anchor.from ||
       a.messages[0].at.localeCompare(b.messages[0].at));
@@ -399,7 +435,10 @@ function openWork(root) {
   async function reply({id,parent,body}) {
     return append(await get(id),message('author','reply',body,parent));
   }
-  async function respond({id,parent,version,kind,body,basis=[],deferCandidate=false}) {
+  async function respond({id,parent,version,kind,body,basis=[],decisions=[],deferCandidate=false}) {
+    check(Array.isArray(decisions) && (!decisions.length || kind==='candidate'),'只有候选可以引用作者决定');
+    decisions.forEach(validateDecision);
+    check(new Set(decisions.map(d=>d.thread+'/'+d.message)).size===decisions.length,'请合并重复的决定依据');
     check(typeof deferCandidate === 'boolean' && (!deferCandidate || kind === 'answer'),
       '只有回答可以保留试写请求');
     const thread = await get(id);
@@ -407,6 +446,8 @@ function openWork(root) {
     if (last.parent===parent && last.role==='ai' && last.kind===kind &&
       (last.deferCandidate === true) === deferCandidate &&
       last.body===body && last.version===version && last.basis.length===basis.length+1 &&
+      (last.decisions?.length??0)===decisions.length &&
+      decisions.every((d,i)=>['thread','message','through','reason'].every(key=>last.decisions[i][key]===d[key])) &&
       basis.every((b,i)=>last.basis[i+1].path===b.path && last.basis[i+1].quote===b.quote)) return thread;
     check(isPending(thread) && last.id===parent,'该消息已被处理或有新回复，请刷新');
     if (last.deferCandidate) check(kind==='candidate' || kind==='question','已回答，请继续试写或追问');
@@ -415,6 +456,14 @@ function openWork(root) {
     const m = message('ai',kind,body,parent);
     if (deferCandidate) m.deferCandidate = true;
     m.version = version;
+    for(const d of decisions) {
+      const src=d.thread===id ? thread : await get(d.thread);
+      check(src.messages.at(-1).id===d.through,'来源讨论已有变化，请重读完整讨论再决定是否引用');
+      const author=src.messages.find(item=>item.id===d.message);
+      check(author?.role==='author','决定依据必须是该讨论中的作者消息');
+      (m.decisions??=[]).push({thread:d.thread,message:d.message,through:d.through,
+        reason:d.reason,path:src.path,quote:author.body,at:author.at});
+    }
     const position = thread.position?.anchor ? thread.position : thread;
     m.basis = [{path:thread.path,quote:position.anchor.quote,version:position.version}];
     if (kind!=='question') check(locate(thread,text),'位置待确认，请先在批注下追问');

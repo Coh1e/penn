@@ -220,7 +220,7 @@ class EditorThreads {
     try {
       if (force) this.flush();
       await this.writes;
-      const {threads,warnings} = await this.work.list(this.note);
+      const {threads,warnings} = await this.work.list(this.note,{reviewDecisions:true});
       if (token !== this.version || this.dead || this.panel?.busy) return;
       const text = this.text();
       const snapshot = JSON.stringify([threads,warnings,digest(text)]);

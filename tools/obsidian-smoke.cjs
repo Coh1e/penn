@@ -211,7 +211,9 @@ async function round(work,n) {
     await respond(a,'candidate','我照旧摆了三双筷子。');
     await respond(b,'question','你想用动作，还是用他常坐的位置指他？');
   } else {
-    await respond(b,'candidate','靠窗');
+    const last=b.messages.at(-1).id;
+    await work.respond({id:b.id,parent:last,version,kind:'candidate',body:'靠窗',
+      decisions:[{thread:b.id,message:last,through:last,reason:'用常坐的位置指代父亲'}]});
   }
   const [first,second] = await readThreads(work);
   assert.deepEqual(first.messages.map(m=>m.kind),['comment','candidate']);
@@ -422,6 +424,19 @@ async function main() {
         const moved = await work.get(selection.id);
         assert.deepEqual(work.locate(moved,replace('他')),{from,to:from+1});
         assert.deepEqual(moved.messages,selection.messages);
+        if(!external) {
+          await openThread(win,moved);
+          await win.locator(card+' summary').filter({hasText:'作者决定'}).click();
+          await win.locator(card+' .penn-caption').filter({hasText:'用常坐的位置指代父亲'}).waitFor();
+          await post(win,'reply','改主意了，保留称呼。');
+          await refresh(win,await readThreads(work));
+          await win.locator(card+' .penn-caption').filter({hasText:'作者决定待复核'}).waitFor();
+          await win.locator(card+' summary').filter({hasText:'作者决定'}).click();
+          const correction=win.locator(card+' details .penn-text').filter({hasText:'改主意了，保留称呼。'});
+          await correction.waitFor();
+          await correction.scrollIntoViewIfNeeded();
+          await capture(win,'decision-review',replace('他'));
+        }
       }
       assert.deepEqual(errors,[]);
     } catch(err) {

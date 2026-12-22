@@ -11,7 +11,8 @@ const {begin,respondFile,finishFile,cancelFile}=require('./files.cjs');
 
 const usage = [
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
-  'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--basis 路径 引文]...',
+  'node review.cjs impacts <作品根目录> [来源批注ID [作者消息ID]]',
+  'node review.cjs respond <作品根目录> <批注id> <末条消息id> <版本> <question|answer|candidate> <正文> [--file 作品内路径.md] [--generation 本轮标识] [--defer-candidate] [--basis 路径 引文]... [--decision 来源批注ID 作者消息ID 已读末条ID 影响说明]...',
   'node review.cjs begin <库根目录> <库内路径.md> --generation 标识',
   'node review.cjs finish-file <库根目录> <库内路径.md> <aiFrom> <摘要> --generation 标识 --title 标题 --from 起点 --replies 回应ID,回应ID',
   'node review.cjs cancel-file <库根目录> <库内路径.md> <aiFrom> --generation 标识',
@@ -271,6 +272,38 @@ async function checkWorks(dir) {
   }
 }
 
+// Reverse lookup uses the existing message log. No index to rebuild on restore.
+async function impacts(work,args) {
+  const [threadId,messageId]=args;
+  if(args.length>2) throw Error(usage);
+  const generation=await work.generation();
+  const {threads,warnings}=await work.list(undefined,{reviewDecisions:true});
+  const results=[];
+  let unlinked=0;
+  const source=threads.find(t=>t.id===threadId);
+  if(threadId && !source) warnings.push('来源批注未找到，请核对作品目录与标识');
+  if(messageId && source && !source.messages.some(m=>m.id===messageId && m.role==='author'))
+    warnings.push('未找到该作者消息，请核对来源批注和消息标识');
+  for(const t of threads) for(const m of t.messages) {
+    if(m.kind!=='candidate') continue;
+    if(!m.decisions?.length) { unlinked++; continue; }
+    const links=[];
+    for(const d of m.decisions) {
+      if(threadId && (d.thread!==threadId || (messageId && d.message!==messageId))) continue;
+      const change=t.decisionWarnings?.find(w=>w.candidate===m.id && w.thread===d.thread && w.message===d.message);
+      if(!threadId && !change) continue;
+      links.push({...d,change:change??null});
+    }
+    if(!links.length) continue;
+    results.push({path:t.path,thread:t.id,candidate:m.id,body:m.body,
+      adopted:t.adopted?.candidate===m.id,trial:t.trials?.[m.id],
+      lastAction:t.actions?.filter(a=>a.candidate===m.id).at(-1)?.kind,
+      needsReview:links.some(d=>d.change),links});
+  }
+  if(generation!==await work.generation()) throw Error('读取期间全库已恢复，请重新查询');
+  return {generation,results,unlinked,warnings};
+}
+
 async function main([command,root,...args]) {
   if (!root) throw new Error(usage);
   root=path.resolve(root);
@@ -284,14 +317,15 @@ async function main([command,root,...args]) {
   }
   if(command==='finish')return endRound(root,args);
   if (['timeline','points','at','compare'].includes(command)) return readHistory(command,root,args);
-  if (!['list','respond'].includes(command)) throw new Error(usage);
+  if (!['list','respond','impacts'].includes(command)) throw new Error(usage);
   const work = openWork(root);
+  if(command==='impacts') return impacts(work,args);
   if (command === 'list') {
     const generation=await work.generation();
     const all = args.includes('--all');
     const paths = args.filter(arg=>arg!=='--all');
     if (paths.length>1) throw new Error('一次指定一份文稿或省略路径');
-    const {threads,warnings} = await work.list(paths[0]);
+    const {threads,warnings} = await work.list(paths[0],{reviewDecisions:true});
     if (paths.length && !threads.length) await work.source(paths[0]);
     const manuscripts = Object.create(null), pending=[];
     for (const thread of threads) {
@@ -312,7 +346,7 @@ async function main([command,root,...args]) {
   }
   const [id,parent,version,kind,body,...extra] = args;
   if (!body) throw new Error('缺少回复内容');
-  const basis=[];
+  const basis=[],decisions=[];
   let deferCandidate=false,generation,file;
   for(let i=0;i<extra.length;) {
     const flag=extra[i++];
@@ -325,9 +359,11 @@ async function main([command,root,...args]) {
       deferCandidate=true;
     } else if (flag==='--basis' && i+1<extra.length) {
       basis.push({path:extra[i++],quote:extra[i++]});
-    } else throw new Error('保留试写请求用 --defer-candidate，附加材料用 --basis 路径 原文');
+    } else if(flag==='--decision' && i+3<extra.length) {
+      decisions.push({thread:extra[i++],message:extra[i++],through:extra[i++],reason:extra[i++]});
+    } else throw new Error(usage);
   }
-  const result=await respondFile(root,work,{id,parent,version,kind,body,basis,deferCandidate,generation},file);
+  const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,deferCandidate,generation},file);
   return {id:result.id,path:result.path,message:result.messages.at(-1)};
 }
 

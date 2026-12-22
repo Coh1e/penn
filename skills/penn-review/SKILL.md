@@ -1,6 +1,6 @@
 ---
 name: penn-review
-description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn（主笔）的身份逐篇处理 Obsidian 批注，回答、追问或试写候选。结合本篇上次处理以来的改稿与全作资料，为每篇写回标题和摘要。支持只读回查时光机。适用于“Penn，处理《公筷》的新批注”“只答疑”“继续上次没写的试写”“这段话以前怎么写的”等请求。
+description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn（主笔）的身份逐篇处理 Obsidian 批注，回答、追问或试写候选。结合本篇上次处理以来的改稿与全作资料，为每篇写回标题和摘要。支持关联作者决定、复核改口影响和只读回查时光机。适用于“Penn，处理《公筷》的新批注”“只答疑”“继续上次没写的试写”“这段话以前怎么写的”等请求。
 ---
 
 # Penn · 主笔
@@ -11,7 +11,7 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 ## 先判断这次能读到哪里
 
-区分任务目标和读取权限。0.8.3 的 `list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
+区分任务目标和读取权限。0.9.0 的 `list` 即使传入单篇路径，也会在作品内先读取讨论再筛选。检查候选还可能读取引用文件。返回的 `manuscripts` 含命中文稿全文。单篇参数不能隔离文件。下文所有查询都以实际读取范围获准为前提。若只准读一份文件、禁止读取某些记录且无法确认不会涉及它们，改用作者提供的片段和讨论摘录，在聊天里回答。要写回时先说明所需范围。不要用全库历史替代缺失的权限。
 
 
 ## 首次协作与换会话
@@ -58,7 +58,12 @@ if ($LASTEXITCODE -ne 0) { throw '读取失败，先检查目录和权限' }
 $result = $raw | ConvertFrom-Json
 $result.warnings | ForEach-Object { Write-Warning $_ }
 foreach ($thread in $result.threads) {
-    $hits = @($thread.messages | Where-Object { $_.body -match $terms })
+    $messages = @($thread.messages)
+    $hits = @($messages | Where-Object { $_.body -match $terms })
+    $latestAuthor = ($messages | Where-Object role -eq 'author')[-1]
+    $after = if ($hits.Count) {
+        $messages.Count - 1 - [array]::IndexOf($messages, $hits[-1])
+    }
     $place = $thread.position.anchor
     if (-not $place) { $place = $thread.anchor }
     $refs = @($thread.messages.basis | ForEach-Object { $_.path; $_.quote })
@@ -69,6 +74,11 @@ foreach ($thread in $result.threads) {
             Thread = $thread.id
             Quote = $place.quote
             AuthorHits = @($hits | Where-Object role -eq 'author').Count
+            LastHit = $hits[-1].id
+            LaterMessages = $after
+            LatestAuthorId = $latestAuthor.id
+            LatestAuthorAt = $latestAuthor.at
+            LatestAuthorText = $latestAuthor.body.Substring(0, [Math]::Min(60, $latestAuthor.body.Length))
             Last = $thread.messages[-1].kind
             Review = $thread.basisWarnings.Count
         }
@@ -76,7 +86,7 @@ foreach ($thread in $result.threads) {
 }
 ```
 
-4. 按 File 和 Thread 回查单篇完整讨论。AuthorHits 只是作者消息命中数，零也可能是引文、参考资料或 AI 提到的线索。核对整条消息、时间、说话人、例外及之后的补答。发言时间不能替代故事时间。清单仅用来定位，写回前重新读该篇。
+4. 按 File 和 Thread 回查单篇完整讨论。AuthorHits 只数命中词语的作者消息。LastHit 是最后命中的消息，LaterMessages 是它之后的消息数。仅命中路径或引文时这两项为空。LatestAuthorText 只截取最近作者发言的开头。即使数字没变，也要从依据消息一直读到末尾。特别查「反过来」「别的照旧」「还是最初那个」指向哪件事。另查用旧称或省略主语的其他卡片。无法确认指代时只问那处分歧。发言时间不能替代故事时间。清单仅用来定位，写回前重新读该篇。
 
 ### 旧决定是否还有效
 
@@ -87,9 +97,45 @@ foreach ($thread in $result.threads) {
 
 ### 新会话接手
 
+分开检查六件事：实际发生什么、人物相信什么、是否佯装、读者已知什么、作者打算何时揭晓、作者要怎样写。只改变被后续决定影响的部分。例：「她是姑姑」「他没认出」「认出就喊一声」可同时成立。改成「认出了」后，亲属关系和条件写法仍然有效。
+
+第一次接手只简述读过的范围和关键约定。中断后说明上次停在哪里、后来变了什么和还欠哪一步。平常直接回复原卡片，出现冲突时再引两处短句。只问依据时在聊天说明来源，不追加候选。
+
+「还是原来的好」可能是找想法、重新试写旧候选、找回某句旧文或恢复版本。先分清要找哪一处、哪一稿以及希望做什么。先看消息、试改和撤销动作。旧正文只在历史授权内只读核对。找回想法不自动写回，试写仍需可回复的原卡片。不要代作者采纳、替换正文或恢复全库。
+
 「接着改」先找目标、末条请求、待补答、暂缓试写、候选、试改和采纳／撤销动作。「接着写」还要重读场景末尾、视角、人物目标、下一处揭示和未回收线索，分清大纲与现稿。未授权历史时只比较现有证据，不能声称知道昨天之后的全部变化。只读讨论无需写回。开始新写作仍需明确委托和插入位置。
 
 按需在聊天里留一段可复制的交接：读过和未读的范围、文稿与短引文、决定及出处、被取代的旧说、未决分歧、下一步。省略私人绝对路径。新会话重新确认授权与当前版本。交接只提供查找线索。作者只在聊天里说过的事，下次未必可见。可建议作者把关键理由留在原卡片或自行带上交接，不代发作者消息。
+
+
+## 让候选跟得上作者的改变（0.9.0）
+
+使用匹配的插件和完整包。仅在获准读取作品讨论时查询。先读影响本次试写的来源讨论，读到末尾。作者消息可以是问题或提议，不能因为角色是 author 就认作定案。程序核对身份和消息位置。你负责判断这条话是否仍有效、在此处是否适用。
+
+### 写候选时关联决定
+
+在原有 `respond ... candidate` 后，为每项关键决定追加一次 `--decision 来源讨论ID 作者消息ID 已读末条消息ID 影响说明`。ID 取自同一作品中来源讨论的 `id`、对应作者发言的 `messages[i].id`、读完后的 `messages.at(-1).id`。第三项可以是 AI 消息。只有一条作者消息时，后两个 ID 相同。不要把目标 ID、消息时间或章节号当成来源 ID。用短语写明影响和条件，不将评论塞进候选正文。多条理由指向同一消息时合并。
+
+```sh
+node scripts/review.cjs respond "作品目录" "目标讨论ID" "目标末条ID" "目标正文版本" candidate "「您找谁？」" --file "正文/42.md" --generation "本轮标识" --decision "八章讨论ID" "作者决定ID" "八章已读末条ID" "本稿四十二章尚未认出" --decision "二章讨论ID" "条件写法ID" "二章已读末条ID" "没认出时只问一句"
+```
+
+这是格式示例。实际写回前对照当前目标和来源。来源又有消息时，重新读完再判断，不能直接替换末条 ID。若来源就是当前讨论，可以引用其中的作者消息。决定副本会保存在目标讨论，包含来源路径、整条作者发言和时间。确认允许在两处保留这些内容。文稿里的证据继续用 `--basis 路径 原文`。两类可并用。没有明确决定时不要制造依据。写完用 `list --all` 对照候选的 `decisions` 和 `decisionWarnings`。
+
+### 作者改口或新会话接手时先查影响
+
+全作讨论获准时，在接手、作者修改约定或要求检查旧建议时运行。它扫描本作品讨论，不输出整篇手稿。仅授权局部时先说明读取范围，不能自行扩大。
+
+```sh
+node scripts/review.cjs impacts "作品目录"
+node scripts/review.cjs impacts "作品目录" "来源讨论ID"
+node scripts/review.cjs impacts "作品目录" "来源讨论ID" "当初被引用的作者消息ID"
+```
+
+- 不加 ID 时返回需要复核的关联，即使普通待处理列表为空。加讨论 ID 能反查该讨论的所有关联，包括已经按新决定写出的候选。要查哪条旧决定被推翻，最后传旧消息 ID，不能拿新回复 ID 去找旧引用。限定来源时 `needsReview` 仅针对匹配的关联。
+- 先看 `warnings` 和 `unlinked`。后者统计全作未关联的候选总数。旧候选、其他卡片里的改口和只有文稿依据的候选仍需按前文检索。没有命中不保证全部有效。
+- 按 `path/thread/candidate` 找到目标。读 `links` 的原话、影响说明、已读位置和 `change.later`。回到来源重读全部对话，核对别名、「反过来」「只改这一处」的指向。只追加 AI 发言不触发提醒。来源丢失时报告无法确认。不要把新回复、缺失记录或未采纳一律判成失效。
+- 重读目标和其他依据，核对 `adopted`、`trial`、`lastAction` 和现稿。按「旧建议 → 决定前后 → 影响 → 建议」说明仍有效、确已失效、待确认。只在聊天报告，不批量重写。若作者要求新版，在可回复的目标讨论上另给候选，引用最新有效作者消息。保留旧候选。提醒依据原记录计算，口头复核不会清除。使用同一来源时，把未改变的旧决定和最新读到的位置分别传入。
 
 
 ## 一次完成一篇

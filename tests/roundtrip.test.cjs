@@ -27,6 +27,70 @@ function respond(thread,kind='candidate',body='靠窗') {
   return {id:thread.id,parent:thread.messages.at(-1).id,version:thread.version,kind,body};
 }
 
+test('作者改口可反查跨章候选，待处理列表为空时也能复核',async t=>{
+  const {work,create,run,root,filename,bytes}=await setup(t);
+  const src=async (file,body)=>{
+    await fs.writeFile(path.join(root,file),'线索');
+    const h=await work.create({path:file,text:'线索',from:0,to:2,body});
+    return {thread:h.id,message:h.messages[0].id,through:h.messages[0].id,reason:body};
+  };
+  const identity=await src('二十.md','女人是姑姑');
+  const knows=await src('八.md','他没认出');
+  const flag=d=>['--decision',d.thread,d.message,d.through,d.reason];
+  const make=async (body,...links)=>{
+    const t=await create();
+    const args=['respond',t.id,t.messages[0].id,t.version,'candidate',body,...links.flatMap(flag)];
+    const result=run(...args);
+    assert.equal(run(...args).message.id,result.message.id);
+    return result;
+  };
+  const first=await make('您找谁？',identity,knows);
+  const second=await make('她是谁？',knows);
+  await make('旧写法');
+  assert.equal(first.message.decisions[0].quote,'女人是姑姑');
+  assert.equal(run('impacts').unlinked,1);
+  assert.equal(run('impacts',identity.thread,identity.message).results.length,1);
+  const a=await work.respond(respond(await work.get(knows.thread),'answer','明白'));
+  await work.respond(respond(await work.get(identity.thread),'answer','收到'));
+  assert.deepEqual(run('impacts').results,[]);
+  const correction=await work.reply({id:a.id,parent:a.messages.at(-1).id,body:'反过来，别的照旧'});
+  await work.respond(respond(correction,'answer','收到'));
+  assert.equal(run('list').threads.length,0);
+  const report=run('impacts');
+  assert.deepEqual(new Set(report.results.map(r=>r.candidate)),new Set([first.message.id,second.message.id]));
+  assert.ok(report.results.every(r=>r.needsReview && r.links.length===1 &&
+    r.links[0].change.later[0].body==='反过来，别的照旧'));
+  const target=run('list',name,'--all').threads.find(t=>t.id===first.id);
+  assert.equal(target.decisionWarnings[0].candidate,first.message.id);
+  assert.equal(run('impacts',identity.thread).results[0].needsReview,false);
+  const latest=(await work.get(knows.thread)).messages.at(-1).id;
+  identity.through=(await work.get(identity.thread)).messages.at(-1).id;
+  const updated=await make('姑姑！',identity,{...knows,message:correction.messages.at(-1).id,through:latest});
+  assert.equal(run('impacts').results.length,2);
+  assert.equal(run('impacts',knows.thread).results.length,3);
+  assert.equal(run('impacts',knows.thread,correction.messages.at(-1).id).results[0].candidate,updated.message.id);
+  assert.deepEqual(await fs.readFile(filename),bytes);
+});
+
+test('决定依据拒绝 AI 消息、过期来源和重复关联，来源丢失不吞掉候选',async t=>{
+  const {work,create,run,root}=await setup(t);
+  const s=await create('父亲靠窗');
+  const target=await create();
+  const d={thread:s.id,message:s.messages[0].id,through:s.messages[0].id,reason:'座位'};
+  const next=await work.respond(respond(s,'answer','明白'));
+  const opts={...respond(target),decisions:[d]};
+  await assert.rejects(work.respond(opts),/来源讨论已有变化/);
+  d.through=next.messages.at(-1).id;
+  await assert.rejects(work.respond({...opts,decisions:[{...d,message:d.through}]}),/作者消息/);
+  await assert.rejects(work.respond({...opts,decisions:[d,d]}),/重复/);
+  await assert.rejects(work.respond({...opts,kind:'answer'}),/只有候选/);
+  await work.respond(opts);
+  await assert.rejects(work.respond({...opts,decisions:[{...d,reason:'不同理由'}]}),/已被处理/);
+  await fs.rename(path.join(root,'.penn','threads',s.id),path.join(root,'removed'));
+  assert.match(run('impacts').results[0].links[0].change.reason,/来源讨论不存在/);
+});
+
+
 test('两轮往返，重开后不重复；正文逐字节相同',async t=>{
   const {text,work,create,run,root,filename,bytes} = await setup(t);
   const caret = text.indexOf('\n\n刚')+1;

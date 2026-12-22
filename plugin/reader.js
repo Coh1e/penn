@@ -201,6 +201,14 @@ function discussion(parent,item,expanded,toggle) {
         add(refs,'div','htm-ref-text',b.quote || '光标处');
       }
     }
+    if(entry.decisions?.length) {
+      const refs=add(el,'details','htm-refs');
+      add(refs,'summary','', '当时的作者决定 · '+entry.decisions.length);
+      for(const d of entry.decisions) {
+        add(refs,'div','htm-ref-name',d.path+' · '+d.reason);
+        add(refs,'div','htm-ref-text',d.quote);
+      }
+    }
     if(t.trials?.[entry.id]) {
       add(el,'div','htm-meta','试改稿');
       add(el,'div','htm-trial',t.trials[entry.id]);

@@ -68,7 +68,8 @@ test('同一段在批注、候选、试改、采纳四个时点只显示当时�
   const absent=page(before,[]);
   assert.equal(absent.find('htm-card').length,0);
   const original=page(before,[t]);
-  t.messages.push({id:'m2',role:'ai',kind:'candidate',body:'照片又发了',basis:[{path:'材料.md',quote:'母亲没存'}]});
+  t.messages.push({id:'m2',role:'ai',kind:'candidate',body:'照片又发了',basis:[{path:'材料.md',quote:'母亲没存'}],
+    decisions:[{path:'原稿.md',quote:'保留重复',reason:'节奏'}]});
   const proposed=page(before,[t]);
   t.trials={m2:'照片又发了一遍'};
   const trial=page(before,[t]);
@@ -78,6 +79,8 @@ test('同一段在批注、候选、试改、采纳四个时点只显示当时�
   assert.deepEqual(original.find('htm-body').map(e=>e.textContent),['旧问题']);
   assert.deepEqual(proposed.find('htm-body').map(e=>e.textContent),['旧问题','照片又发了']);
   assert.equal(proposed.find('htm-ref-text')[0].textContent,'母亲没存');
+  assert.equal(proposed.find('htm-ref-text')[1].textContent,'保留重复');
+  assert.match(proposed.textContent,/原稿.md · 节奏/);
   assert.equal(proposed.find('htm-trial').length,0);
   assert.equal(trial.find('htm-trial')[0].textContent,'照片又发了一遍');
   assert.equal(trial.find('htm-adopted').length,0);

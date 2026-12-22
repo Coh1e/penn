@@ -4,7 +4,7 @@
 
 Start with a sentence you are unsure about. You can finish a review by keeping every word.
 
-[Install](#install) · [Update](#update-penn) · [Comment](#comment) · [Preview](#preview) · [Novel](#read-a-novel-together) · [Voice](#help-the-assistant-learn-your-voice) · [New session](#pick-up-a-new-session) · [Find a discussion](#find-a-discussion) · [Time Machine](#time-machine)
+[Install](#install) · [Update](#update-penn) · [Comment](#comment) · [Preview](#preview) · [Novel](#read-a-novel-together) · [Voice](#help-the-assistant-learn-your-voice) · [Changed decisions](#when-you-change-your-mind) · [New session](#pick-up-a-new-session) · [Find a discussion](#find-a-discussion) · [Time Machine](#time-machine)
 
 ## Install
 
@@ -30,7 +30,7 @@ Your AI provider may receive the drafts and comments the assistant reads. Check 
 <details>
 <summary>Manual plugin installation</summary>
 
-For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/download/v0.8.3/penn-obsidian-0.8.3.zip). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/tag/v0.8.3) to reply. Use the migration procedure above for existing Hole data.
+For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/latest). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/latest) to reply. Use the migration procedure above for existing Hole data.
 
 </details>
 
@@ -95,7 +95,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.8.3. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.9.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -126,6 +126,30 @@ Leave the reason near the choice. “Stop when Mother catches my hand here. Let 
 In a new session, identify the thread the assistant may revisit. For a continuing convention, specify its scope. “In Crossing, Chen says Dad and the narrator says Father. Check flashbacks separately.” Revise it whenever needed. Accepting an edit does not automatically teach a lasting preference.
 
 
+## When you change your mind
+
+Use the 0.9.0 plugin and matching `penn-review` skill together. Older candidates lack these links. An older plugin cannot display them.
+
+In chapter eight you say “He has not recognized her yet.” In twenty you confirm “She is his aunt.” AI suggests “Can I help you?” in forty-two. Try this request.
+
+> Link this suggestion to my decisions. Explain which one sets her identity and which tells us what he knows. Keep my tentative questions separate.
+
+Open **作者决定** under the suggestion. Check the source file, your words and what they affect. **Linking copies the whole author message into the target discussion.** If it includes unrelated private material, post a short separate decision on the source card and ask AI to cite that.
+
+Now reply in eight, “Reverse that. He recognized her immediately.” Refresh comments in forty-two. Open **作者决定待复核** to see the later reply. Ask the assistant to review the impact.
+
+> Find earlier suggestions affected by my change, including accepted edits. Tell me what still works, what no longer fits and where you are unsure. Leave the text alone.
+
+Only his knowledge changed. Unless he is pretending, the old question may no longer fit. “His aunt carries an umbrella” also triggers review, yet the line might still work. The notice leaves acceptance and undo to you.
+
+For a new version, reply on the target card and ask AI to continue. The earlier suggestion retains its evidence. Discussing it does not clear the notice. Check changes made on other cards, in chat or in unlinked notes separately. When asking for the original, distinguish an idea, a candidate and a passage. Retrieve a sentence without restoring the vault.
+
+
+In the chopsticks example, the author first requests the seat, then says to keep the word “Father”. Expand the earlier suggestion to compare both messages. This simulated exchange ran in an isolated Obsidian 1.12.7 vault.
+
+![The earlier suggestion shows the author's original request and later change of mind](images/decision-review.png)
+
+
 ## Pick up a new session
 
 Give your assistant a way back to the original words. You can start with a short handoff.
@@ -143,7 +167,7 @@ Give your assistant a way back to the original words. You can start with a short
 **After a major rewrite**, try “The conversation in twenty is imaginary now. Find earlier suggestions that depend on it. Leave the draft alone.” An intact quote may trigger no warning. Ask whether accepted wording still works, which candidates need another look and what remains uncertain.
 
 
-**Reading scope**　In 0.8.3 even a single-file query reads project discussions first and can check files cited by suggestions. A project query can return multiple manuscripts in full. To share only a passage, provide the excerpt and relevant comments directly. Ask for a chat reply without running a thread query.
+**Reading scope**　In 0.8.3 and 0.9.0 even a single-file query reads project discussions first and can check files cited by suggestions. A project query can return multiple manuscripts in full. To share only a passage, provide the excerpt and relevant comments directly. Ask for a chat reply without running a thread query.
 
 
 ## Find a discussion

@@ -25,6 +25,20 @@ function renderMessage(list, entry, model) {
   }
   // Preserve the original candidate and render all skill output as plain text.
   row.createDiv({ cls: 'penn-text', text: entry.body });
+  if (entry.decisions?.length) {
+    const changes = (model.thread.decisionWarnings || []).filter(w => w.candidate === entry.id);
+    if (changes.length) row.createDiv({ cls: 'penn-caption', text: '作者决定待复核 · 请查看后续回复或核对来源' });
+    const details = row.createEl('details', { cls: 'penn-basis' });
+    details.createEl('summary', { text: '作者决定 · ' + entry.decisions.length });
+    for (const d of entry.decisions) {
+      details.createDiv({ cls: 'penn-caption', text: d.path + ' · ' + d.reason });
+      details.createDiv({ cls: 'penn-text', text: d.quote });
+      const change = changes.find(w => w.thread === d.thread && w.message === d.message);
+      if (!change) continue;
+      details.createDiv({ cls: 'penn-caption', text: change.reason });
+      for (const reply of change.later || []) details.createDiv({ cls: 'penn-text', text: reply.body });
+    }
+  }
   if (entry.basis?.length) {
     const details = row.createEl('details', { cls: 'penn-basis' });
     details.createEl('summary', { text: '参考原文 · ' + entry.basis.length });

@@ -35,10 +35,17 @@ async function check(){
   await openWork(work).create({path:note,text:original,from,to:from+5,body:'Try another noun'});
   const list=()=>run(review,'review','list',work,note,'--all');
   const {threads:[thread],generation}=list();
-  run(review,'review','respond',work,thread.id,thread.messages.at(-1).id,thread.version,'candidate','seat','--file',note,'--generation',generation);
-  const replies=list().threads[0].messages;
+  const source=await openWork(work).create({path:note,text:original,from:0,to:1,body:'Use seat here'});
+  const msg=source.messages[0].id;
+  run(review,'review','respond',work,thread.id,thread.messages.at(-1).id,thread.version,'candidate','seat','--file',note,'--generation',generation,
+    '--decision',source.id,msg,msg,'word choice');
+  const replies=list().threads.find(t=>t.id===thread.id).messages;
   assert.equal(replies.length,2);
   assert.equal(replies.at(-1).body,'seat');
+  const impacts=()=>run(review,'review','impacts',work).results;
+  assert.equal(impacts().length,0);
+  await openWork(work).reply({id:source.id,parent:msg,body:'Keep chair instead'});
+  assert.equal(impacts()[0].candidate,replies.at(-1).id);
   assert.equal(fs.readFileSync(file,'utf8'),original);
   assert.equal(fs.readFileSync(other,'utf8'),'outside');
   assert.ok(!fs.existsSync(path.join(vault,'.penn/history')));

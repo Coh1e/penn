@@ -43,6 +43,7 @@ test('重建嵌套作品消息与动作链，两次恢复保持来源、引用�
   const head=await work.create({path:note,text:text+'\n',from:0,to:2,body:'修改'});
   const initial=await history.capture('批注');
   const cand=await work.respond({id:head.id,parent:head.messages[0].id,
+    decisions:[{thread:head.id,message:head.messages[0].id,through:head.messages[0].id,reason:'按作者要求修改'}],
     version:head.version,kind:'candidate',body:'某人',basis:[{path:'手记.md',quote:'左手'}]});
   const candidate=cand.messages[1].id;
   await work.record(cand,{kind:'edit',candidate,body:'老林'});
@@ -79,6 +80,8 @@ test('重建嵌套作品消息与动作链，两次恢复保持来源、引用�
   assert.equal(now.adopted.candidate,candidate);
   assert.deepEqual(await checkBasis(work,now,now.messages[1]),[]);
   assert.equal(now.messages[1].basis[1].path,'手记.md');
+  assert.equal(now.messages[1].decisions[0].path,note);
+  assert.equal(now.messages[1].decisions[0].message,head.messages[0].id);
   assert.equal(now.trials[candidate],'老林');
   const newAction=await work.record(now,{kind:'undo',...action,before:position,position:before});
   assert.notEqual(newAction.id,cand.actions.at(-1).id);
