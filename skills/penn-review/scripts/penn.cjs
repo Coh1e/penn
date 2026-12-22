@@ -368,6 +368,8 @@ function applyAction(thread,a) {
       break;
     case 'audit':
       check(candidate && rev.test(a.token) && ['valid','invalid','pending'].includes(a.status),'复核记录无效');
+      if(a.recheckOf!==undefined)check(a.status==='invalid'&&thread.actions?.some(x=>x.id===a.recheckOf&&
+        x.kind==='audit'&&x.status==='invalid'&&!x.recheckOf&&x.candidate===a.candidate),'复核来源无效');
       value(a.reason);
       break;
     case 'detach':
@@ -558,7 +560,7 @@ function openRepairs(t,text,sources,documents) {
   const actions=t.actions??[],bad=[],proofs=new Map(),lineage=[],issues=[];
   let detached=false;
   for(const a of actions) {
-    if(a.kind==='audit' && a.status==='invalid') bad.push(a);
+    if(a.kind==='audit' && a.status==='invalid' && !a.recheckOf) bad.push(a);
     if(a.kind==='resolve' && a.issue) proofs.set(a.issue,a);
     if(a.kind==='accept' || a.kind==='redo') {
       lineage.push(a);
@@ -1324,15 +1326,25 @@ function openWork(root) {
     const [status,reason,...refs]=args;
     if(kind==='audit') {
       const linked=typeof args.at(-1)==='function'?args.pop():null;
-      check(args.length===2 && (state.links.length || state.materials.length || t.messages.find(m=>m.id===mid)?.topics?.length || state.classification==='none' || linked && await linked(root,mid)),'请先补齐候选依据');
+      const prior=[...t.repairs??[],...t.verifiedRepairs??[]].filter(i=>i.candidate===mid);
+      const flag=args[2],recheckOf=flag==='--recheck'?args[3]:undefined;
+      check(args.length===2||status==='invalid'&&(
+        flag==='--new'&&args.length===3||
+        flag==='--recheck'&&args.length===4&&prior.some(i=>i.openedBy===recheckOf)),
+        '重审同一问题用 --recheck 本候选的openedBy，独立问题用 --new');
+      check((state.links.length || state.materials.length || t.messages.find(m=>m.id===mid)?.topics?.length || state.classification==='none' || linked && await linked(root,mid)),'请先补齐候选依据');
       check(status==='pending' || !state.materialWarnings.length,'文稿依据已变化，请先核对并更新 materials，或用 context 核实无关变化。证据未齐先 pending：'+state.materialWarnings.map(x=>x.path).join('、'));
       check(status==='pending' || !state.missing.length,'请用 links 补齐上游决定再确认有效或失效，证据未齐先 pending');
       check(status==='pending' || state.links.every(d=>{
         const items=d.change?.changes??(d.change?[d.change]:[]);
         return items.every(item=>item.later);
       }),'无法验证来源，请标为 pending');
-      if(status==='invalid' && state.audit?.status===status && state.audit.reason===reason)return state.audit;
-      return record(t,{kind,candidate:mid,status,reason,token:state.token,evidence:state.evidence,wording:state.wording,links:state.links.map(d=>
+      if(status==='invalid') {
+        if(state.audit?.status===status && state.audit.reason===reason &&
+           (!flag || (recheckOf??state.audit.id)===(state.audit.recheckOf??state.audit.id)))return state.audit;
+        check(!prior.length||flag,'本候选已有修复记录。同一问题用 --recheck openedBy，独立问题用 --new。请核对 '+prior.map(i=>i.openedBy+' '+i.reason).join('；'));
+      }
+      return record(t,{kind,candidate:mid,status,reason,...(recheckOf?{recheckOf}:{}),token:state.token,evidence:state.evidence,wording:state.wording,links:state.links.map(d=>
         ({thread:d.thread,message:d.message,through:threads.find(s=>s.id===d.thread)?.messages.at(-1).id,change:d.change}))});
     }
     check(kind==='links' && (status==='linked')===(refs.length>0),'请提供完整依据或未关联分类');

@@ -270,7 +270,7 @@ test('背光：两项独立问题、参考改写、已修重开、修订引文�
   await fs.writeFile(filename,draft('钟响'));
   await work.record(await reopen(),{kind:'accept',candidate:old,body:'钟响',original:'父亲',insert:'钟响',before,position:pos('钟响')});
   save('audit',old,'invalid','日期不对');
-  save('audit',old,'invalid','没有钟');
+  save('audit',old,'invalid','没有钟','--new');
   assert.equal(q().acceptedIssues.length,2);
   h=await work.reply({id:h.id,parent:old,body:'留等待'});
   h=await work.respond({id:h.id,parent:h.messages.at(-1).id,version:pos('钟响').version,
@@ -419,7 +419,7 @@ test('空座：单项绑定保留票种修复，日期重开单独核验',async 
   await fs.writeFile(filename,draft('钟响'));
   await work.record(await reopen(),{kind:'accept',candidate:old,body:'钟响',original:'父亲',insert:'钟响',before,position:pos('钟响')});
   save('audit',old,'invalid','日期不对');
-  save('audit',old,'invalid','没有钟');
+  save('audit',old,'invalid','没有钟','--new');
   assert.equal(q().acceptedIssues.length,2);
   h=await work.reply({id:h.id,parent:old,body:'留等待'});
   h=await work.respond({id:h.id,parent:h.messages.at(-1).id,version:pos('钟响').version,
@@ -881,6 +881,7 @@ test('夜班：跨三稿继承、逐项关闭、手改复发和选择',async t=>
   assert.equal(run('issues',a).issues[0].status,'recheck');
   assert.equal(b().handoff.coverage.deliveries[1].status,'verify');
   await work.record(await reopen(),{kind:'reanchor',position:pos('空位')});
+  assert.ok(b().handoff.issues.find(i=>i.id===a).canManual.includes(third));
   cmd('issue',a,'manual','称呼已删除',third);
   assert.equal(b().handoff.coverage.deliveries[1].status,'recheck');
   cmd('issue',z,'manual','动作已删除',third);
@@ -1030,7 +1031,13 @@ test('盐路：只采纳一半，整稿失效时单独核验落稿片段，不�
   assert.deepEqual(issues().map(x=>x.status),['resolved','open']);
   assert.equal(issues()[0].passage,'陈七开口');
   assert.throws(()=>cmd('issue',other,'partial','不能全关',m,'展开原信'));
-  run('audit',b().revision,h.id,m,'invalid','重读仍然未修');
+  const again=(...a)=>run('audit',b().revision,h.id,m,'invalid','重读仍然未修',...a);
+  const original=b().acceptedIssues[0].openedBy;
+  assert.throws(()=>again(),/--recheck/);
+  assert.throws(()=>again('--recheck',m));
+  again('--recheck',original);
+  again('--recheck',original);
+  assert.deepEqual(b().acceptedIssues.map(i=>i.openedBy),[original]);
   assert.equal(issues()[0].status,'resolved');
   await fs.writeFile(filename,next.replace('陈七开口','秋禾念信'));
   assert.equal(issues()[0].status,'recheck');

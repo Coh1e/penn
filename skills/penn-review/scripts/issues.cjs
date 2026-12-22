@@ -114,6 +114,7 @@ function reconcile(coverage,model,events,latest,items,generation) {
     for(const r of related)r.issueIds.push(id);
     coverage.issues.push({id,problem:first.reason,origin:first.draft,thread:row?.thread,path:row?.path,
       draft:last.draft,drafts,passage:last.passage,status,reason:last.reason,refs,verifiedText:history.findLast(h=>h.text!==undefined)?.text,current:row?.prose.current,
+      canManual:related.filter(r=>r.prose.reanchored&&!r.prose.acceptance&&r.prose.current!==null&&refs.every(v=>v.ready)).map(r=>r.candidate),
       canResolve:related.filter(r=>verified(r)&&refs.every(v=>v.ready)).map(r=>r.candidate)});
   }
   coverage.openIssues=coverage.issues.filter(i=>i.status!=='resolved');
