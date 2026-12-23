@@ -583,6 +583,29 @@ async function main([command,root,...args]) {
           editedBeforeAcceptance:known?original!==accepted:null,
           current:!known||location!=='located'?'unknown':current===accepted?'matches':'changed'});
       }
+      // A handoff may cite one chapter as evidence but ask about another.
+      // Flag only explicit references, without invalidating the underlying claim.
+      const stems=new Map();
+      for(const file of chapters.keys()){
+        const stem=path.posix.parse(file).name;
+        stems.set(stem,stems.has(stem)?null:file);
+      }
+      summary.nextChecks=[];
+      for(const choice of handoff.choices){
+        const action=choice.events.findLast(e=>['accept','redo','undo'].includes(e.action));
+        if(!action||!chapters.has(choice.path))continue;
+        const stem=path.posix.parse(choice.path).name;
+        for(const item of handoff.notes){
+          if(!item.next||action.at<=item.at)continue;
+          const named=((choice.path.includes('/')||stems.get(stem)===choice.path)&&item.next.includes(choice.path))||
+            (stems.get(stem)===choice.path&&/^(第[零〇一二三四五六七八九十百千万两0-9]+[回章节卷])$/.test(stem)&&item.next.includes(stem));
+          if(!named)continue;
+          summary.nextChecks.push({topic:item.topic,path:choice.path,candidate:choice.candidate,
+            action:action.action,at:action.at});
+        }
+      }
+      for(const check of summary.nextChecks)priorities.push({task:'核对旧交接的下一步与后来的作者选择，按原主题更新',...check});
+      summary.priorities=priorities.length;
       const todo=priorities.length+readingQueue.length;
       summary.handoffStatus={
         reviewTasks:priorities.length,readingTasks:readingQueue.length,

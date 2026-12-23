@@ -103,7 +103,7 @@ test('跳过的 Markdown 只读取到头部结束，旧库不默认放行',async
 
 test('opening delivers a first draft without touching prose or following a changed header anchor',async t=>{
   const {put,read,run,root,work}=fixture(t);
-  const p='first.md',text=put(p,'chapter',''),r=read(p);
+  const p='第三回.md',text=put(p,'chapter',''),r=read(p);
   const start=()=>run('opening',p,r.version,r.generation,'试写');
   const x=start();
   assert.equal(start().id,x.id);
@@ -123,6 +123,14 @@ test('opening delivers a first draft without touching prose or following a chang
   assert.equal(work.locate(thread,text).from,text.length);
   assert.equal(work.locate(thread,text+'作者新写。'),null);
   const {positionOf}=require('../skills/penn-review/scripts/penn.cjs');
+  put('前情.md','chapter','守约');
+  const prior=read('前情.md');
+  const pre=run('pitch','前情.md',prior.version,prior.generation,'守约','议');
+  run('respond',pre.id,pre.parent,pre.version,'candidate','依约');
+  const other=(await work.get(pre.id)).messages.at(-1).id;
+  const note=run('understand',run('briefing').memoryCursor,'new','handoff','前情','仍有约','接第三回待选卡','留交接','--candidate',other);
+  run('understand',run('briefing').memoryCursor,'new','handoff','远期','旧事','接第十三回待选卡','稍后查','--candidate',other);
+  assert.deepEqual(run('briefing','--summary').summary.nextChecks,[]);
   const body='改后。',changed=text+body;
   await work.record(thread,{kind:'edit',candidate:id,body});
   fs.writeFileSync(path.join(root,p),changed);
@@ -131,12 +139,15 @@ test('opening delivers a first draft without touching prose or following a chang
   assert.equal((await work.get(x.id)).adopted.insert,body);
   const after=run('briefing','--summary').summary;
   assert.deepEqual(after.blankChapters,[]);
-  assert.equal(after.readingQueue[0].path,p);
-  assert.equal(after.manuscript.total,1);
-  assert.deepEqual(after.manuscript.chapters[0].awaitingChoice,[]);
-  assert.deepEqual(after.manuscript.chapters[0].accepted,[{thread:x.id,candidate:id,editedBeforeAcceptance:true,current:'matches'}]);
+  assert.ok(after.readingQueue.some(row=>row.path===p));
+  assert.deepEqual(after.nextChecks.map(row=>row.topic),[note.topic]);
+  run('understand',run('briefing').memoryCursor,note.topic,'handoff','前情','仍有约','第三回已采纳','核实','--candidate',other);
+  assert.deepEqual(run('briefing','--summary').summary.nextChecks,[]);
+  assert.equal(after.manuscript.total,2);
+  assert.deepEqual(after.manuscript.chapters.find(ch=>ch.path===p).awaitingChoice,[]);
+  assert.deepEqual(after.manuscript.chapters.find(ch=>ch.path===p).accepted,[{thread:x.id,candidate:id,editedBeforeAcceptance:true,current:'matches'}]);
   fs.writeFileSync(path.join(root,p),text+'另写。');
-  assert.equal(run('briefing','--summary').summary.manuscript.chapters[0].accepted[0].current,'unknown');
+  assert.equal(run('briefing','--summary').summary.manuscript.chapters.find(ch=>ch.path===p).accepted[0].current,'unknown');
   for(const [role,body] of [['chapter','已有正文'],['guide\npenn-edit: suggest',''],['chapter\npenn-edit: read','']]){
     put('other.md',role,body);
     const v=read('other.md');

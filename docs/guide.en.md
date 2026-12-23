@@ -2,7 +2,7 @@
 
 # Revise one sentence with Penn
 
-**[Classify your files first](#map-the-work-before-reading)**. Files without penn-role are not read in 0.22.6.
+**[Classify your files first](#map-the-work-before-reading)**. Files without penn-role are not read in 0.22.7.
 
 Start with a sentence you are unsure about. You can finish a review by keeping every word.
 
@@ -99,7 +99,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.22.6. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.22.7. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -494,7 +494,7 @@ When two long inferences share only generic narration such as “上回” or �
 
 After reading each passage, use `lead WORK memoryCursor --batch KEY1 unrelated REASON1 KEY2 recheck REASON2` to record several independent findings. Give evidence for each. Leave relevant or uncertain leads open. Use recheck to undo a dismissal. Penn validates the group before writing. Duplicate keys, stale cursors or invalid items block the group. If a write is interrupted, run briefing again and check what was saved before resuming. Do not assume a rollback.
 
-<!-- bundle:0.22.6 -->
+<!-- bundle:0.22.7 -->
 ## Map the work before reading
 
 **AI handoff**　Read the matching penn-review/SKILL.md first. Run `node penn-review/scripts/review.cjs map WORK` on the authorized work root before opening any vault note, even a README or index, including during installation. Read only as authorized. Consult on demand for a concrete need. Skip excluded and unclassified files. Use the same work root as the plugin throughout. After setup use verify → workRoot.path for map, delivery and review. The plugin defaults to the vault root even for nested manuscripts. If the path exceeds permission or usable is false, confirm the setting with the author before writing. Never broaden access or start a second store.
@@ -503,7 +503,7 @@ After delivery check briefing --summary for handoffStatus, priorities and readin
 
 When asked to take over and deliver drafts in Penn, normal collaboration includes recording actual reading progress, evidence, review and handoff unless restricted. Pure advice, read-only work or explicit limits do not permit writes. File-level read mode still permits progress notes. Inspect readingQueue in briefing --summary after each batch and proposal. Use mark-read close only after continuous full reading. Record the actual scope of reference checks with checked. Report remaining work and leave selection to the author.
 
-As of 0.22.6 start with `node scripts/review.cjs map WORK`. The author must classify old files. Missing, invalid or duplicate fields do not grant access. Never use other tools to bypass file restrictions. Obsidian and author backups retain the original files. This section supersedes older advice to scan a whole folder.
+As of 0.22.7 start with `node scripts/review.cjs map WORK`. The author must classify old files. Missing, invalid or duplicate fields do not grant access. Never use other tools to bypass file restrictions. Obsidian and author backups retain the original files. This section supersedes older advice to scan a whole folder.
 
 Use one top-level scalar per line within a single leading YAML block up to 16 KiB. Only penn-role is required. Two separate examples follow.
 
@@ -558,7 +558,7 @@ Check summary.untestedLosses for earlier loss claims without a separate countera
 
 ### When the author asks you to find the edit
 
-Open a discussion only when invited to initiate drafts. Read-only feedback or responding to existing comments does not call for new cards. Upgrade both plugin and kit to 0.22.6 or later before use. Older versions cannot read AI-led discussions.
+Open a discussion only when invited to initiate drafts. Read-only feedback or responding to existing comments does not call for new cards. Upgrade both plugin and kit to 0.22.7 or later before use. Older versions cannot read AI-led discussions.
 
 Read through, weigh two real problems, defend the original, then try different approaches to the stronger problem. Change the staging, disclosure or voice where it earns its place. Compare both versions in context. Verify added facts, timing, thoughts and character knowledge. Check voice in different scenes. Avoid explaining a joke twice or scattering stock phrases. Submit only a demonstrable improvement and name its cost. Revisit it as you read on.
 
@@ -567,6 +567,8 @@ With whole-work permission get generation from briefing and version from reading
 From 0.22.5, blankChapters lists blank pages separately from reading tasks and prose totals. Check awaitingChoice for unaccepted drafts. Reread after adoption. Trace quantities, custody and what each witness could see across scenes, including newly invented details.
 
 ### Continue a novel
+
+Since 0.22.7 nextChecks flags later acceptance, undo or redo for a manuscript named in an older next step (explicit path or unique Chinese chapter stem such as 第三回). Read the original topic and verify the current chapter. Refresh that topic while preserving sound claims. Track the actual candidate explicitly. This hint cannot infer unnamed dependencies. When drafting a transfer, trace custody separately from title. Check both parties’ reasons and the option to decline. Do not import discarded variants.
 
 Read the current chapters in order. Since 0.22.6 briefing --summary lists accepted passages and awaitingChoice IDs in manuscript.chapters. When editedBeforeAcceptance is true compare coverage prose.original, accepted and current. A matches result applies only to the accepted span. Recheck changed or unknown against the text. Empty lists do not exclude direct author writing. Refresh stale next steps on their original topics and track the actual candidate named by each reminder.
 
