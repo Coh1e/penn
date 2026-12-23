@@ -161,3 +161,21 @@ test('opening delivers a first draft without touching prose or following a chang
     assert.throws(()=>run('opening','other.md',v.version,v.generation,'试写'));
   }
 });
+
+test('chapter handoff distinguishes line encoding from changed paragraphs and wording',async t=>{
+  const {root,put,read,run,work}=fixture(t);
+  const {positionOf}=require('../skills/penn-review/scripts/penn.cjs');
+  for(const [index,body] of ['甲\n乙\n丙','甲\n\n乙\n丙','甲\n改\n丙'].entries()){
+    const p=index+'.md',text=put(p,'chapter',''),r=read(p);
+    const x=run('opening',p,r.version,r.generation,'试写');
+    run('respond',x.id,x.parent,x.version,'candidate','甲\r\n乙\n丙','--generation',r.generation,'--creation','proposal');
+    const thread=await work.get(x.id),candidate=thread.messages.at(-1).id;
+    const changed=text+body;
+    fs.writeFileSync(path.join(root,p),changed);
+    await work.record(thread,{kind:'accept',candidate,body,original:'',insert:body,
+      before:positionOf(text,text.length,text.length),position:positionOf(changed,text.length,changed.length)});
+  }
+  const rows=run('briefing','--handoff').summary.manuscript.chapters;
+  assert.deepEqual(rows.map(c=>c.accepted[0].editedBeforeAcceptance),[false,true,true]);
+  assert.ok(rows.every(c=>c.accepted[0].current==='matches'));
+});

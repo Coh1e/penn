@@ -580,8 +580,8 @@ async function main([command,root,...args]) {
         const {original,accepted,current,location}=row.prose;
         const known=typeof accepted==='string';
         chapter.accepted.push({thread:row.thread,candidate:row.candidate,
-          editedBeforeAcceptance:known?original!==accepted:null,
-          current:!known||location!=='located'?'unknown':current===accepted?'matches':'changed'});
+          editedBeforeAcceptance:known?normalize(original)!==normalize(accepted):null,
+          current:!known||location!=='located'||typeof current!=='string'?'unknown':normalize(current)===normalize(accepted)?'matches':'changed'});
       }
       // A handoff may cite one chapter as evidence but ask about another.
       // Flag only explicit references, without invalidating the underlying claim.
