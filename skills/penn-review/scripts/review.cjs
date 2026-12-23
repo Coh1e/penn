@@ -533,8 +533,11 @@ async function main([command,root,...args]) {
       unread:files.filter(f=>f.reading?.status==='unread').map(f=>f.path)};
     // Counts overlap. A superseded delivery may still need an evidence check.
     const candidates=review.results.filter(r=>r.needsReview);
-    const closePending=files.filter(f=>!f.reading?.closeReading?.complete);
-    const readingQueue=files.flatMap(({path,profile,reading:r})=>{
+    const blankChapters=files.filter(f=>f.profile?.scene&&f.reading?.closeReading?.endLine===0).map(f=>f.path);
+    const blank=new Set(blankChapters);
+    const readable=files.filter(f=>!blank.has(f.path));
+    const closePending=readable.filter(f=>!f.reading?.closeReading?.complete);
+    const readingQueue=readable.flatMap(({path,profile,reading:r})=>{
       if(!profile||profile.read==='consult')return [];
       const close=profile.read==='close';
       if(close?r?.closeReading.complete:['checked','close'].includes(r?.status))return [];
@@ -542,11 +545,11 @@ async function main([command,root,...args]) {
         through:r?.closeReading.through,endLine:r?.closeReading.endLine}];
     });
     const summary={
-      readingQueue,
+      readingQueue,blankChapters,
       scope:inventory.scope,manuscript:policies.getStore()?.progress(files),
       awaitingChoice:model.coverage.candidates.filter(r=>r.awaitingChoice)
         .map(({path,thread,candidate})=>({path,thread,candidate})),
-      closeReading:{total:files.length,complete:files.length-closePending.length,
+      closeReading:{total:readable.length,complete:readable.length-closePending.length,
         remaining:closePending.map(f=>({path:f.path,status:f.reading?.status??'unavailable',...f.reading?.closeReading}))},
       untestedLosses:model.coverage.untestedLosses,
       rereadChecks:model.coverage.rereadChecks,

@@ -110,6 +110,12 @@ test('opening delivers a first draft without touching prose or following a chang
   assert.throws(()=>run('opening',p,r.version,r.generation,'另写'));
   run('respond',x.id,x.parent,x.version,'candidate','初稿。','--generation',r.generation,'--creation','proposal');
   assert.equal(fs.readFileSync(path.join(root,p),'utf8'),text);
+  const summary=run('briefing','--summary').summary;
+  assert.deepEqual(summary.blankChapters,[p]);
+  assert.equal(summary.readingQueue.length,0);
+  assert.equal(summary.closeReading.complete,0);
+  assert.equal(summary.manuscript.state,'no manuscript');
+  assert.equal(summary.awaitingChoice.length,1);
   const thread=await work.get(x.id);
   assert.equal(work.locate(thread,text).from,text.length);
   assert.equal(work.locate(thread,text+'作者新写。'),null);
@@ -119,6 +125,10 @@ test('opening delivers a first draft without touching prose or following a chang
   await work.record(thread,{kind:'accept',candidate:thread.messages.at(-1).id,body,original:'',insert:body,
     before:positionOf(text,text.length,text.length),position:positionOf(changed,text.length,changed.length)});
   assert.equal((await work.get(x.id)).adopted.insert,body);
+  const after=run('briefing','--summary').summary;
+  assert.deepEqual(after.blankChapters,[]);
+  assert.equal(after.readingQueue[0].path,p);
+  assert.equal(after.manuscript.total,1);
   for(const [role,body] of [['chapter','已有正文'],['guide\npenn-edit: suggest',''],['chapter\npenn-edit: read','']]){
     put('other.md',role,body);
     const v=read('other.md');

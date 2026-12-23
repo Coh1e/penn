@@ -84,8 +84,9 @@ function create(root,paths,explicit){
         const r=rows.find(r=>r.path===f.path)?.reading;
         return {path:f.path,order:f.order,status:r?.status??'not loaded',...r?.closeReading};
       });
-      const complete=chapters.filter(c=>c.complete).length,total=chapters.length;
-      return {total,complete,state:errors.length?'unclassified':!total?'no manuscript':complete===total?'complete':'incomplete',chapters};
+      const readable=chapters.filter(c=>c.endLine!==0);
+      const complete=readable.filter(c=>c.complete).length,total=readable.length;
+      return {total,complete,state:errors.length?'unclassified':!total?'no manuscript':total!==chapters.length?'incomplete':complete===total?'complete':'incomplete',chapters};
     }};
 }
 module.exports={create,inspect};
