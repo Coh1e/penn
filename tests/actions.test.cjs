@@ -1299,3 +1299,28 @@ test('玉娇梨：无重字仍按候选对读，精读到哪回就核到哪回',
   mark(other);
   assert.deepEqual(b().summary.rereadChecks[0].pending,[other]);
 });
+
+test('平妖传：同样的动作不等于伏笔，保留反证，改判后不复报',async t=>{
+  const {work,run,filename}=await setup(t),dir=path.dirname(filename);
+  const file='七.md',text='有难便喊我名字。',later='十.md';
+  await fs.writeFile(path.join(dir,file),text);
+  await fs.writeFile(path.join(dir,later),'道士听见熟人的名号，赶过去看。');
+  const h=await work.create({path:file,text,from:0,to:text.length,body:'试缩'});
+  const id=(await work.respond({id:h.id,parent:h.messages[0].id,version:h.version,kind:'candidate',body:'有事我帮你。'})).messages.at(-1).id;
+  run('mark-read',later,run('reading',later).cursor,'close','1','逐段读完');
+  const b=()=>run('briefing'),save=(s,...args)=>run('reread',b().memoryCursor,id,s,'改后没有交代喊谁',...args,later);
+  save('loss');
+  assert.deepEqual(b().summary.untestedLosses,[{candidate:id,path:file,others:[later]}]);
+  assert.throws(()=>save('loss','--test','parallel','相同动作'));
+  assert.throws(()=>save('loss','--test','setup','改后没有交代喊谁'));
+  const check=()=>run('coverage',id).candidate.rereads.find(e=>e.path===later);
+  save('loss','--test','setup','听见并不等于奉命');
+  assert.deepEqual(b().summary.untestedLosses,[]);
+  assert.equal(check().test.relation,'setup');
+  save('loss','--test','echo','未写事先约定');
+  assert.equal(check().test.counter,'未写事先约定');
+  save('safe','--test','parallel','后文另有补述');
+  assert.deepEqual(b().summary.rereadChecks,[]);
+  assert.equal(check().status,'safe');
+  assert.equal(run('coverage',id).history.filter(e=>e.operation==='reread').length,4);
+});

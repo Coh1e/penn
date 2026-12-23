@@ -144,12 +144,20 @@ async function change(root,inventory,args,operation='understand') {
         operation,key:target,status:kind,reason};
       if(operation==='reread'){
         const row=model.coverage.candidates.find(r=>r.candidate===target);
-        const paths=params.slice(1);
+        let paths=params.slice(1);
+        if(paths[0]==='--test'){
+          const [,relation,counter]=paths;
+          requireThat(['setup','echo','parallel','coincidence'].includes(relation)&&counter?.trim()&&
+            counter.trim()!==reason.trim(),'请区分伏笔、照应、相似、巧合，并另写反证或替代解释');
+          requireThat(kind!=='loss'||['setup','echo'].includes(relation),'相似或巧合不能单独证明跨章损失');
+          entry.test={relation,counter};
+          paths=paths.slice(3);
+        }
         requireThat(row&&paths.length&&new Set(paths).size===paths.length&&['safe','loss','unrelated','recheck'].includes(kind),'请提供候选、判断、理由及已精读的其他文稿');
         entry.scenes=paths.map(path=>row.rereads.find(s=>s.path===path)?.key);
         requireThat(entry.scenes.every(Boolean),'请核对已精读的文稿路径');
         entry.paths=paths;
-        entry.signature=JSON.stringify(entry.scenes);
+        entry.signature=JSON.stringify(entry.test?[entry.scenes,entry.test]:entry.scenes);
       } else if(operation==='echo'){
         const row=model.coverage.candidates.find(r=>r.echoes.some(h=>h.key===target));
         requireThat(row&&['safe','loss','unrelated','recheck'].includes(kind),'请重新核对照应、候选与现稿');

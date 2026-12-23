@@ -97,7 +97,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.21.20. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.21.21. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -492,7 +492,7 @@ When two long inferences share only generic narration such as “上回” or �
 
 After reading each passage, use `lead WORK memoryCursor --batch KEY1 unrelated REASON1 KEY2 recheck REASON2` to record several independent findings. Give evidence for each. Leave relevant or uncertain leads open. Use recheck to undo a dismissal. Penn validates the group before writing. Duplicate keys, stale cursors or invalid items block the group. If a write is interrupted, run briefing again and check what was saved before resuming. Do not assume a rollback.
 
-<!-- bundle:0.21.20 -->
+<!-- bundle:0.21.21 -->
 ### Make the case for the original
 
 Before delivery, after later chapters and at handoff, read the original, proposal and adopted wording in context. State what improves and make the strongest case for retaining the original. Restore a dropped form of address, repetition, pause, image or action and listen again. Who is speaking to whom? What does the next speaker pick up? Does a habitual phrase change meaning with the listener? Separate narrator, witness and hearsay. Find a counterexample. If a later payoff suffers, correct the earlier judgment proactively. A requested trial still deserves a draft and an explanation of the cost. Leave the choice to the author.
@@ -508,5 +508,14 @@ After each close reading, check briefing --summary → rereadChecks even when ec
 Replay the original, proposal and actual revision separately. Who knows more than whom? Does a later action lose its motive or a joke its advance warning? Does speaking for a silent character take a choice away? Test the contrary reading. Cite details from both scenes and volunteer any change of mind. Shared wording is neither necessary nor sufficient.
 
 Use `reread WORK memoryCursor ID safe|loss|unrelated|recheck reason path [path…]` for other fully close-read files. Group only individually checked paths with the same rationale. Refresh the cursor before each write. Audit harmful drafts separately. Leave unresolved decisions to the author. When actual prose restores what a proposal lost, mark safe and explain the difference. Read changed files again. Report outstanding comparisons.
+
+
+### Test the case for cutting
+
+Read the later scene on its own. Treat the author's question as a hypothesis. Look for a counterexample, a simpler explanation, or another line doing the same work. Substitute the shorter draft. What exactly would a reader miss, when and why? Sequence alone proves neither cause nor intent.
+
+Use setup for a specific earlier condition paid off later, echo for a meaningful contrast or reprise without assuming causality, parallel for shared conventions or similar actions, and coincidence for incidental resemblance. The latter two alone cannot justify cross-chapter loss. Discuss local voice separately. Even a genuine echo may survive an edit.
+
+Check summary.untestedLosses for earlier loss claims without a separate counterargument, including rejected drafts awaiting the author. Revisit the scenes without automatically reversing decisions. For each disputed link, use `reread WORK memoryCursor ID safe|loss|unrelated|recheck effect --test setup|echo|parallel|coincidence counterargument path`. Review rereads[].test and history in coverage. Routine unrelated comparisons still accept the short form. Check literal echo hits separately. If the cut works, recommend it. Otherwise offer a shorter alternative preserving the essential detail. Leave adoption to the author.
 
 <!-- /bundle -->

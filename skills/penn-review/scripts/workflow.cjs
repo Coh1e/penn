@@ -189,6 +189,7 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
   // A scene can answer an earlier gesture without sharing a single word.
   // Track reading coverage separately from literal matches and author decisions.
   coverage.rereadChecks=[];
+  coverage.untestedLosses=[];
   const closed=model.sources.filter(s=>s.closed);
   for(const r of rows) {
     const prior=new Map();
@@ -197,9 +198,13 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
     const basis=hash([generation,r.candidate,r.selection,r.wording,r.adopted?r.prose.current:null]);
     r.rereads=closed.filter(s=>s.path!==r.path).map(s=>{
       const key=hash([basis,s.id,s.version]),e=prior.get(key);
-      return {path:s.path,key,status:e?.status??'pending',reason:e?.reason};
+      return {path:s.path,key,status:e?.status??'pending',reason:e?.reason,test:e?.test};
     });
-    if(r.firstKeep||r.delivery?.status==='kept'||(!r.adopted&&(r.review==='invalid'||r.replacedBy?.length)))continue;
+    if(r.firstKeep||r.delivery?.status==='kept'||(!r.adopted&&r.replacedBy?.length))continue;
+    // An earlier veto can still bias a pending choice. Do not reopen its audit.
+    const untested=r.rereads.filter(s=>s.status==='loss'&&!s.test).map(s=>s.path);
+    if(untested.length)coverage.untestedLosses.push({candidate:r.candidate,path:r.path,others:untested});
+    if(!r.adopted&&r.review==='invalid')continue;
     const pending=r.rereads.filter(s=>['pending','recheck'].includes(s.status)).map(s=>s.path);
     const losses=r.rereads.filter(s=>s.status==='loss').map(s=>s.path);
     if(pending.length||losses.length)coverage.rereadChecks.push({candidate:r.candidate,path:r.path,pending,losses});

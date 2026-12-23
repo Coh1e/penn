@@ -46,6 +46,17 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 用 `reread 作品 memoryCursor 候选ID safe|loss|unrelated|recheck 理由 路径 [路径…]` 记录判断。只合并已逐一核实且理由相同的其他精读文稿。safe 可保留，loss 有损失，unrelated 无关，recheck 待查。每次写前刷新游标。损失另按 audit 复核，未定不替作者选择。采纳后以现稿为准，已恢复则记 safe 并说明原试稿的代价。文稿改后重新精读再核，不自动推翻原决定。收尾说清哪些还没核。
 
+
+### 原句也要经得起删
+
+先读后文实际发生的事，再决定它和前文有什么关系。别把批注里的猜想当定论。至少找一个相反场景或更平常的解释，查人物当时知道什么、另有哪句仍能交代。换入短稿再读。能具体指出读者在哪一刻少知道什么、误会了谁，才说损失。先后相接不能证明因果，更不能替作者宣称有意埋线。
+
+- setup 伏笔。早先具体的动作、条件或异常细节在后面兑现。说明后来哪一步依靠它。
+- echo 照应。两场互相映照或反转，不必有因果。说清变了什么，别只说都写过。有关联也可能删得好。
+- parallel 相似。共用手法、习惯、题材或场面，未证明特定联系。coincidence 偶合。换成别的常用说法、同类物件也讲得通。两者都不能单独判跨章损失。局部节奏、声口的得失另说。
+
+每轮看 summary.untestedLosses。这里列还没单记反证的旧 loss，包括已否定却还在等作者选择的试稿。回到原场景核对，不自动翻案。对争议、损失或作者担心的联系用 `reread 作品 memoryCursor 候选ID safe|loss|unrelated|recheck 删改后果 --test setup|echo|parallel|coincidence 反证或替代解释 路径`。每条论证单记，coverage 的 rereads[].test 保留性质和反证，history 可追改判。普通无关项可沿用短命令。看似相似但无损就选 safe 或 unrelated，没读够用 recheck。有字面命中还要核 echo。结论要敢于推荐具体改法，能省就交短稿。确实不能删的，试着只保留必要的一笔。交稿不替作者采纳。
+
 先看 `briefing 作品 --summary` 的 echoChecks。用 `coverage 作品 候选ID` 查 candidate.selection、wording、prose 和 echoes。把原选区与候选、实际采纳后的现稿分别比较。其他文稿出现被删改的连续五个汉字时，matches 给出位置和附近文字。proposalDrops 指候选，currentDrops 指已采纳的现稿，空值表示不适用或无法定位。先读两处完整段落。五字相同也可能是套话。短语、异文、同篇呼应、反讽和无字的动作仍靠逐章阅读。把关键疑问写进交接，必要时用 --watch 跟进。
 
 每份相关文稿各核一次，用 `echo 作品 memoryCursor 键 safe|loss|unrelated|recheck 理由`。safe 表示已核实可保留这一改法，loss 表示损害照应，unrelated 表示偶合，recheck 恢复待核。写清两处各自的用意，存疑不结案。登记不会代替 audit 或修改正文。确有损失时，复核候选是否失效，另核现稿和待修项。作者若已手改修好，不要把旧候选的毛病算在现稿上。新证据或附近文字变化后重新查，收尾报告仍待处理的部分。
