@@ -97,7 +97,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.21.17. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.21.18. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -473,7 +473,6 @@ Run **Penn · 主笔: 显示时光机侧栏** and open a file revision in a read
 
 [Back to Penn](../README.en.md)
 
-<!-- bundle:0.21.17 -->
 ### How do you read subtext in Chinese dialogue?
 
 For Chinese dialogue, read the surrounding forms of address, particles, pauses and actions. Distinguish the speaker, the person retelling the scene and who gets to answer. Read both versions aloud and identify a possible reading the edit removes. Compare the same speaker with a different listener. Look for passages where the author speaks plainly. Record local choices, recurring techniques and the editor’s explicit preferences separately.
@@ -492,4 +491,3 @@ For a rejected first proposal, check firstKeep in coverage.issues. This needs a 
 When two long inferences share only generic narration such as “上回” or “說書人” and fewer than two other Han pairs, the link stays a reference. Explicit watches and matching four-character phrases still count.
 
 After reading each passage, use `lead WORK memoryCursor --batch KEY1 unrelated REASON1 KEY2 recheck REASON2` to record several independent findings. Give evidence for each. Leave relevant or uncertain leads open. Use recheck to undo a dismissal. Penn validates the group before writing. Duplicate keys, stale cursors or invalid items block the group. If a write is interrupted, run briefing again and check what was saved before resuming. Do not assume a rollback.
-<!-- /bundle -->
