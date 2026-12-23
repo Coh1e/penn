@@ -97,7 +97,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.21.21. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.21.22. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -492,7 +492,7 @@ When two long inferences share only generic narration such as “上回” or �
 
 After reading each passage, use `lead WORK memoryCursor --batch KEY1 unrelated REASON1 KEY2 recheck REASON2` to record several independent findings. Give evidence for each. Leave relevant or uncertain leads open. Use recheck to undo a dismissal. Penn validates the group before writing. Duplicate keys, stale cursors or invalid items block the group. If a write is interrupted, run briefing again and check what was saved before resuming. Do not assume a rollback.
 
-<!-- bundle:0.21.21 -->
+<!-- bundle:0.21.22 -->
 ### Make the case for the original
 
 Before delivery, after later chapters and at handoff, read the original, proposal and adopted wording in context. State what improves and make the strongest case for retaining the original. Restore a dropped form of address, repetition, pause, image or action and listen again. Who is speaking to whom? What does the next speaker pick up? Does a habitual phrase change meaning with the listener? Separate narrator, witness and hearsay. Find a counterexample. If a later payoff suffers, correct the earlier judgment proactively. A requested trial still deserves a draft and an explanation of the cost. Leave the choice to the author.
@@ -517,5 +517,17 @@ Read the later scene on its own. Treat the author's question as a hypothesis. Lo
 Use setup for a specific earlier condition paid off later, echo for a meaningful contrast or reprise without assuming causality, parallel for shared conventions or similar actions, and coincidence for incidental resemblance. The latter two alone cannot justify cross-chapter loss. Discuss local voice separately. Even a genuine echo may survive an edit.
 
 Check summary.untestedLosses for earlier loss claims without a separate counterargument, including rejected drafts awaiting the author. Revisit the scenes without automatically reversing decisions. For each disputed link, use `reread WORK memoryCursor ID safe|loss|unrelated|recheck effect --test setup|echo|parallel|coincidence counterargument path`. Review rereads[].test and history in coverage. Routine unrelated comparisons still accept the short form. Check literal echo hits separately. If the cut works, recommend it. Otherwise offer a shorter alternative preserving the essential detail. Leave adoption to the author.
+
+
+### When the author asks you to find the edit
+
+Open a discussion only when invited to initiate drafts. Read-only feedback or responding to existing comments does not call for new cards. Upgrade both plugin and kit to 0.21.22 or later before use. Older versions cannot read AI-led discussions.
+
+Read through, weigh two real problems, defend the original, then try different approaches to the stronger problem. Change the staging, disclosure or voice where it earns its place. Compare both versions in context. Verify added facts, timing, thoughts and character knowledge. Check voice in different scenes. Avoid explaining a joke twice or scattering stock phrases. Submit only a demonstrable improvement and name its cost. Revisit it as you read on.
+
+With whole-work permission get generation from briefing and version from reading WORK PATH --text. Finish active file sessions. Prepare the draft first. Pass each argument separately to review.cjs.
+
+1. `pitch WORK PATH version generation uniqueOriginal rationale` returns id, parent and pending. The rationale belongs to AI. Widen ambiguous selections and retain unchanged edges. Check existing discussions first.
+2. Only for your own still-pending opening, use `respond WORK id parent version candidate replacement --generation generation --creation proposal` with relevant evidence options. Resume interrupted initiative cards via list. Check the thread and briefing, then review as usual. Handoff notes alone are not selectable drafts. Never adopt on the author's behalf.
 
 <!-- /bundle -->

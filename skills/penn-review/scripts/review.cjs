@@ -11,6 +11,7 @@ const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cj
 
 const memory=require('./understanding.cjs');
 const usage = [
+  'node review.cjs pitch <作品根目录> <路径> <version> <generation> <唯一连续原文> <改稿理由>',
   'node review.cjs issues <作品根目录> [问题ID]',
   'node review.cjs issue <作品根目录> <memoryCursor> new open <问题> <候选> [--correction key] [--repair openedBy] [--impact issueId] [--topic 主题]',
   'node review.cjs issue <作品根目录> <memoryCursor> <问题ID> <carry|defer|resolve|manual|keep|reopen|partial> <理由> <候选> [partial 时已修片段 | 首稿 keep 时 --author 作者消息]',
@@ -708,6 +709,12 @@ async function main([command,root,...args]) {
     const work=openWork(root);
     if(command==='audit' && params.length>=4)params.push(memory.linked);
     return annotateFile(root,()=>work.annotate(revision,command,...params));
+  }
+  if(command==='pitch'){
+    if(args.length!==5)throw Error(usage);
+    const t=await annotateFile(root,()=>openWork(root).pitch(...args));
+    return {id:t.id,path:t.path,parent:t.messages.at(-1).id,version:t.version,pending:isPending(t),
+      next:'先核对原卡。待交稿时用 respond 交 candidate；已交稿不重复。'};
   }
   if (!['list','respond','impacts'].includes(command)) throw new Error(usage);
   const work = openWork(root);

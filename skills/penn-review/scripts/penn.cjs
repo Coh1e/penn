@@ -259,7 +259,9 @@ function validateMessage(m,parent) {
   check(m.deferCandidate === undefined ||
     (m.role === 'ai' && m.kind === 'answer' && m.deferCandidate === true),
     '只有回答可以保留试写请求');
-  if (parent === null) check(m.role === 'author' && m.kind === 'comment', '缺少作者批注');
+  if (parent === null) check((m.role==='author'&&m.kind==='comment') ||
+    (m.role==='ai'&&m.kind==='answer'&&m.initiative===true&&m.deferCandidate===true&&
+      rev.test(m.version)&&Array.isArray(m.basis)&&!m.basis.length),'缺少作者批注或主笔提案');
   else if (m.role === 'author') check(m.kind === 'reply','无效的作者回复');
   else {
     check(m.role === 'ai' && ['question','answer','candidate'].includes(m.kind) &&
@@ -275,6 +277,7 @@ function validateStart(head,id) {
   note(head.path);
   validateAnchor(head.anchor);
   validateMessage(head.comment,null);
+  if(head.comment.role==='ai')check(head.version===head.comment.version&&head.anchor.quote.trim(),'主笔提案与原稿不符');
 }
 
 function validateAnchor(a) {
@@ -674,6 +677,31 @@ function openWork(root) {
   }
   async function source(file) {
     return normalize(await readText(await sourcePath(file)));
+  }
+  // Start an explicitly AI-owned discussion. The draft still goes through respond.
+  async function pitch(file,version,run,quote,body) {
+    note(file);
+    check(run===await generation(root),'请刷新 generation');
+    const text=normalize(await source(file));
+    check(digest(text)===version,'原稿已变化，请重新读取');
+    const from=uniqueOffset(text,normalize(value(quote)));
+    check(from>=0,'请提供唯一、连续的原文');
+    const anchor=anchorOf(text,from,from+normalize(quote).length);
+    const {threads,warnings}=await list(file);
+    check(!warnings.length,'请先核对批注警告');
+    for(const t of threads){
+      const p=locate(t,text);
+      if(!p||p.from>=anchor.to||p.to<=from)continue;
+      if(p.from===from&&p.to===anchor.to&&t.messages[0].initiative&&
+        t.messages[0].body===body&&t.version===version)return t;
+      throw Error('此处已有讨论，请先核对原卡 '+t.id);
+    }
+    const id=randomUUID();
+    const comment={...message('ai','answer',body,null),initiative:true,deferCandidate:true,version,basis:[]};
+    const record={schema,id,path:file,version,anchor,comment};
+    validateStart(record,id);
+    await publish(await directory(root,[...base,id],true),'start.json',record);
+    return get(id);
   }
   async function create({path:file,text,from,to,body}) {
     note(file);
@@ -1380,7 +1408,7 @@ function openWork(root) {
     return record(t,{kind,candidate:mid,status,reason,decisions});
   }
   const write=fn=>(...args)=>withWriter(root,()=>fn(...args));
-  return {checkSource,groupImpact:write(groupImpact),saveImpact:write(saveImpact),moveFile:write(moveFile),reading,missingReadings,resumeReading:write(resumeReading),markRead:write(markRead),annotate:write(annotate),create:write(create),list,get,reply:write(reply),locate,source,record:write(record),
+  return {checkSource,groupImpact:write(groupImpact),saveImpact:write(saveImpact),moveFile:write(moveFile),reading,missingReadings,resumeReading:write(resumeReading),markRead:write(markRead),annotate:write(annotate),create:write(create),pitch:write(pitch),list,get,reply:write(reply),locate,source,record:write(record),
     generation:()=>generation(root),
     respond:opts=>withWriter(root,run=>{
       check((opts.generation??'0')===run,'全库已恢复，请重新 list 核对原稿与讨论，使用新 generation 写回。');

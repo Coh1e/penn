@@ -1324,3 +1324,31 @@ test('平妖传：同样的动作不等于伏笔，保留反证，改判后不�
   assert.equal(check().status,'safe');
   assert.equal(run('coverage',id).history.filter(e=>e.operation==='reread').length,4);
 });
+
+test('九命奇冤：主动试写归主笔，作者没有说过的话不作决定',async t=>{
+  const {work,run,filename,thread}=await setup(t),file='公案.md',text='看官且住。\r\n他走了。他走了。';
+  const f=path.join(path.dirname(filename),file);
+  await fs.writeFile(f,text);
+  const version=run('reading',file).version,gen=run('list').generation;
+  const pitch=(q='看官且住。',v=version,g=gen)=>run('pitch',file,v,g,q,'让说书人先卖个关子。');
+  assert.throws(()=>pitch('他走了。'));
+  assert.throws(()=>pitch(undefined,undefined,'old'));
+  assert.throws(()=>pitch(undefined,thread.version));
+  const card=pitch();
+  assert.equal(card.pending,true);
+  assert.equal(pitch().id,card.id);
+  assert.throws(()=>pitch('且住'));
+  const a=await work.get(card.id);
+  assert.equal(a.messages[0].role,'ai');
+  assert.equal(a.messages[0].initiative,true);
+  assert.ok(run('list',file).threads.some(x=>x.id===card.id));
+  const reply=run('respond',card.id,card.parent,version,'candidate','看官且猜，他這一去為著甚麼？','--generation',gen,'--creation','proposal');
+  assert.equal(pitch().pending,false);
+  const b=run('briefing');
+  assert.ok(b.summary.awaitingChoice.some(s=>s.candidate===reply.message.id));
+  assert.equal(b.warnings.length,0);
+  assert.equal(await fs.readFile(f,'utf8'),text);
+  const r=await work.reply({id:card.id,parent:reply.message.id,body:'保留原文。'});
+  assert.equal(r.messages.at(-1).role,'author');
+  assert.ok(run('coverage',reply.message.id).candidate.firstKeep);
+});
