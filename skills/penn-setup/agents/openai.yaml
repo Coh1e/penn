@@ -1,4 +1,4 @@
 interface:
-  display_name: "Penn · 主笔安装与迁移"
-  short_description: "在指定的本地 Obsidian 库安装 Penn 主笔，检查并迁移 Hole 数据"
+  display_name: "Penn · 主笔安装与升级"
+  short_description: "在指定的本地 Obsidian 库安装 Penn 主笔，保留 Penn 数据和设置"
   default_prompt: "请用 $penn-setup 检查这个 Obsidian 库，按我的要求安装主笔并保留旧批注和历史。"

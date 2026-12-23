@@ -30,7 +30,7 @@
 
 ## 从第一条批注开始
 
-把下面这段话交给能读写本地文件、运行 Node.js 的 AI。首次使用请选完整包。已有 Hole 数据时先备份。
+把下面这段话交给能读写本地文件、运行 Node.js 的 AI。首次使用请选完整包。
 
 [神谕操作说明](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn.md) · [长篇接手与复核](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn-resume.md)
 

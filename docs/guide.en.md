@@ -23,14 +23,14 @@ My Notes/                  ← install here
 
 Your AI provider may receive the drafts and comments the assistant reads. Check the folder first. Installation grants no permission to read your journal or vault history.
 
-1. Ask the assistant to inspect the vault, installed plugins and old data. Check the proposed changes. Resolve nested vaults or custom configuration paths first.
-2. Save your notes, close the vault and pause other writers before approving installation and verification. If migrating from Hole, back up first. Keep the migration report and compare discussion and snapshot counts. Stop if both data sets exist. Avoid manual merging.
+1. Ask the assistant to inspect the vault, installed plugins and Penn data. Check the proposed changes. Resolve nested vaults or custom configuration paths first.
+2. Save your notes, close the vault and pause other writers before approving installation and verification.
 3. Reopen the vault after verification. Enable **Penn · 主笔** in Community plugins. Search the command palette for **添加批注** (Add comment).
 
 <details>
 <summary>Manual plugin installation</summary>
 
-For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/latest). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/latest) to reply. Use the migration procedure above for existing Hole data.
+For a new vault, close it and extract [the standalone plugin](https://github.com/Coh1e/penn/releases/latest). Copy the penn folder into .obsidian/plugins/. Check that main.js, manifest.json and styles.css sit directly inside penn/. Reopen and enable Penn. Give the assistant penn-review from the [full bundle](https://github.com/Coh1e/penn/releases/latest) to reply.
 
 </details>
 
@@ -56,7 +56,7 @@ Open **Settings → Penn · 主笔 → 作品目录**. Enter `Fiction/Crossing` 
 
 Already commented? Record the original setting first. Each folder has its own discussions. Switching folders leaves old comments where they were. Check the original setting before troubleshooting. Decide separately whether to grant access beyond the agreed folder.
 
-Keep the extracted bundle somewhere easy to find outside your manuscripts. Replies still need `penn-review`. Keep `penn-setup` for checks and migrations. Global skill registration is optional. On another computer or with another assistant, you can extract the matching bundle again.
+Keep the extracted bundle somewhere easy to find outside your manuscripts. Replies still need `penn-review`. Keep `penn-setup` for checks and upgrades. Global skill registration is optional. On another computer or with another assistant, you can extract the matching bundle again.
 
 
 ## Comment

@@ -1,23 +1,18 @@
 #!/usr/bin/env node
 'use strict';
 
-// Install offline. Only the program, its settings and known Obsidian keys
-// change. Neither a manuscript nor a record inside an old store is edited.
 const fs=require('node:fs/promises');
 const {createReadStream}=require('node:fs');
 const path=require('node:path');
 const {createHash,randomUUID}=require('node:crypto');
-const {isDeepStrictEqual:equal}=require('node:util');
 const {lock,backupRoot,check,stat,safePath,stores}=require('./migration.cjs');
 const files=['manifest.json','main.js','styles.css'];
-const prefs=['workspace.json','workspace-mobile.json','workspaces.json','hotkeys.json','command-palette.json','community-plugins.json'];
+const registry='.obsidian/community-plugins.json';
 const json=x=>Buffer.from(JSON.stringify(x,null,2)+'\n');
 const parse=b=>JSON.parse(b.toString('utf8').replace(/^\uFEFF/,''));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const hash=/^[a-f0-9]{64}$/;
 const scale=(rel,child)=>rel?rel+'/'+child:child;
-const legacy=p=>p==='.hole' || p.endsWith('/.hole');
-const trimRoot=rel=>rel.split('/').slice(0,-1).join('/');
 async function directory(file) {
   const s=await stat(file);
   check(s?.isDirectory() && !s.isSymbolicLink(),'需要真实的本地目录 '+file);
@@ -32,7 +27,7 @@ async function inventory(file) {
   const records=new Map();
   async function read(name,rel) {
     const s=await fs.lstat(name);
-    check(!s.isSymbolicLink() && (s.isDirectory()||s.isFile()),'不能迁移链接或特殊文件 '+name);
+    check(!s.isSymbolicLink() && (s.isDirectory()||s.isFile()),'不能安装链接或特殊文件 '+name);
     records.set(rel,s.isDirectory()?null:await digest(name));
     if(s.isDirectory())for(const item of (await fs.readdir(name)).sort())await read(path.join(name,item),scale(rel,item));
   }
@@ -51,77 +46,36 @@ function validateData(rel,tree) {
     if(key)check(key===sum,'历史内容校验失败 '+rel+'/'+name);
   }
 }
-const viewIds=new Map(['time-machine','file-history','threads'].map(name=>['hole-'+name,'penn-'+name]));
-const command=s=>s.startsWith('hole:')?'penn:'+s.slice(5).replace(/^Hole · 时光机$/,'Penn · 时光机'):s;
-function transform(value,config,key='') {
-  if(config==='community-plugins.json') {
-    check(Array.isArray(value) && value.every(p=>typeof p==='string'),'插件列表格式异常');
-    const out=[];
-    for(const p of value) {
-      if(p==='hole'||p==='penn'){if(!out.includes('penn'))out.push('penn');}
-      else out.push(p);
-    }
-    if(!out.includes('penn'))out.push('penn');
-    return out;
-  }
-  if(Array.isArray(value))return value.map(item=>transform(item,config,key));
-  if(typeof value==='string') {
-    if(key==='type' && viewIds.has(value))return viewIds.get(value);
-    if(['command','commandId','pinned','pinnedCommands'].includes(key))return command(value);
-    return value;
-  }
-  if(!value || typeof value!=='object')return value;
-  const out={};
-  for(const [old,item] of Object.entries(value)) {
-    const name=config==='hotkeys.json' || key==='hiddenItems' ? command(old):old;
-    const next=transform(item,config,name);
-    check(!Object.hasOwn(out,name)||equal(out[name],next),'配置冲突 '+config+' '+name);
-    Object.defineProperty(out,name,{value:next,enumerable:true,configurable:true});
-  }
-  return out;
-}
-
 async function plan(root,plugin) {
   await directory(root);
   check(root!==path.parse(root).root,'请指定库目录');
-  check(!await stat(path.join(root,lock)),'存在迁移锁，请等待或在确认中断后执行 recover。');
+  check(!await stat(path.join(root,lock)),'存在安装锁，请等待或在确认中断后执行 recover。');
   await safePath(root,backupRoot);
   await directory(plugin);
-  const tasks=[],data=[],config='.obsidian',program=config+'/plugins/penn',oldProgram=config+'/plugins/hole';
+  const tasks=[],data=[],config='.obsidian',program=config+'/plugins/penn';
   const add=(rel,before,after,write)=>{
     const old=fingerprint(before),next=fingerprint(after);
     if(old!==next)tasks.push({rel,old,next,write});
-  };
-  const migrate=async(from,to,tree)=>{
-    const dest=await safePath(root,to);
-    check(!await stat(dest),'新旧数据并存，请先核对，未合并 '+from+' 与 '+to);
-    add(to,new Map(),tree,dir=>fs.cp(path.join(root,from),dir,{recursive:true,force:false,errorOnExist:true}));
-    add(from,tree,new Map());
   };
   const paths=await stores(root);
   for(const rel of paths) {
     const file=await safePath(root,rel);
     const tree=await inventory(file);
     validateData(rel,tree);
-    const dest=legacy(rel)?scale(trimRoot(rel),'.penn'):rel;
-    data.push({source:rel,destination:dest,records:[...tree.values()].filter(Boolean).length,
+    data.push({source:rel,destination:rel,records:[...tree.values()].filter(Boolean).length,
       snapshots:[...tree.keys()].filter(p=>/^history\/timeline\/\d{12}\/entry.json$/.test(p)).length,
       digest:fingerprint(tree)});
-    if(dest!==rel)await migrate(rel,dest,tree);
   }
   if(!paths.length)add('.penn',new Map(),new Map([['',null],['threads',null]]),
     dir=>fs.mkdir(path.join(dir,'threads'),{recursive:true}));
 
-  const oldDir=await safePath(root,oldProgram),newDir=await safePath(root,program);
-  const old=await inventory(oldDir),before=await inventory(newDir);
+  const dir=await safePath(root,program),before=await inventory(dir);
   const after=new Map([['',null]]),sources=new Map();
-  for(const [tree,dir,id] of [[old,oldDir,'hole'],[before,newDir,'penn']]) {
-    if(!tree.size)continue;
-    check(tree.get('')===null,'插件目录异常 '+dir);
-    if(tree.has('manifest.json'))check(parse(await fs.readFile(path.join(dir,'manifest.json'))).id===id,'插件标识冲突 '+dir);
-    for(const [rel,sum] of tree) {
+  if(before.size) {
+    check(before.get('')===null,'插件目录异常 '+dir);
+    if(before.has('manifest.json'))check(parse(await fs.readFile(path.join(dir,'manifest.json'))).id==='penn','插件标识冲突 '+dir);
+    for(const [rel,sum] of before) {
       if(!rel || files.includes(rel))continue;
-      check(!after.has(rel)||after.get(rel)===sum,'新旧插件设置冲突 '+rel);
       after.set(rel,sum);
       if(sum)sources.set(rel,path.join(dir,rel));
     }
@@ -145,30 +99,22 @@ async function plan(root,plugin) {
       else await fs.copyFile(sources.get(rel),file,fs.constants.COPYFILE_EXCL);
     }
   });
-  if(old.size)add(oldProgram,old,new Map());
-  for(const name of prefs) {
-    const rel=config+'/'+name,file=await safePath(root,rel);
-    const exists=await stat(file);
-    if(!exists && name!=='community-plugins.json')continue;
-    const buf=exists?await fs.readFile(file):null;
-    const value=buf?parse(buf):[];
-    const next=transform(value,name);
-    if(equal(value,next))continue;
-    const content=json(next);
-    add(rel,buf?fileTree(buf):new Map(),fileTree(content),f=>fs.writeFile(f,content,{flag:'wx'}));
+  const file=await safePath(root,registry);
+  const buf=await stat(file)?await fs.readFile(file):null;
+  const enabled=buf?parse(buf):[];
+  check(Array.isArray(enabled) && enabled.every(p=>typeof p==='string'),'插件列表格式异常');
+  if(!enabled.includes('penn')) {
+    const content=json([...enabled,'penn']);
+    add(registry,buf?fileTree(buf):new Map(),fileTree(content),f=>fs.writeFile(f,content,{flag:'wx'}));
   }
   return {tasks,data,version:manifest.version};
 }
 
 const treeHash=async p=>fingerprint(await inventory(p));
 function checkOp(op) {
-  const {rel,old,next}=op,parts=rel.split('/');
-  const store=['.hole','.penn'].includes(parts.at(-1)) &&
-    parts.slice(0,-1).every(p=>p && !p.startsWith('.') && !/[\\:\x00-\x1f]/.test(p));
-  const setting=prefs.includes(parts[1]) && parts.length===2;
-  const plugin=parts.length===3 && parts[1]==='plugins' && ['penn','hole'].includes(parts[2]);
-  check((store||parts[0]==='.obsidian'&&(setting||plugin)) &&
-    old!==next && [old,next].every(v=>v===null||typeof v==='string'&&hash.test(v)),'迁移记录异常，请保留现场。');
+  const {rel,old,next}=op;
+  check((rel==='.penn'||rel===registry||rel==='.obsidian/plugins/penn') &&
+    old!==next && [old,next].every(v=>v===null||typeof v==='string'&&hash.test(v)),'安装记录异常，请保留现场。');
 }
 async function move(root,a,b,expected) {
   const src=await safePath(root,a),dst=await safePath(root,b);
@@ -193,7 +139,7 @@ async function rollback(root,id,ops) {
     const saved=await treeHash(await safePath(root,backup));
     const live=await treeHash(await safePath(root,rel));
     if(live===old && saved===null)continue;
-    check(saved===old && (live===null||live===next),'迁移期间有其他写入，请保留现场 '+rel);
+    check(saved===old && (live===null||live===next),'安装期间有其他写入，请保留现场 '+rel);
     if(live!==null)steps.push([rel,lock+'/cancelled/'+rel,next]);
     if(saved)steps.push([backup,rel,old]);
   }
@@ -206,8 +152,8 @@ async function recover(root) {
   const journal=await safePath(root,lock+'/journal.json');
   const {schema,id,pid,ops}=parse(await fs.readFile(journal));
   check(schema===1 && /^[0-9a-f-]{36}$/.test(id) && Number.isSafeInteger(pid) && pid>0 &&
-    Array.isArray(ops) && new Set(ops.map(op=>op.rel)).size===ops.length,'迁移日志无效，请保留现场');
-  try {process.kill(pid,0);throw Error('原迁移进程仍在运行，请等待。');}
+    Array.isArray(ops) && new Set(ops.map(op=>op.rel)).size===ops.length,'安装日志无效，请保留现场');
+  try {process.kill(pid,0);throw Error('原安装进程仍在运行，请等待。');}
   catch(e){if(e.code!=='ESRCH')throw e;}
   return {rolledBack:true,backup:await rollback(root,id,ops)};
 }
@@ -231,11 +177,11 @@ async function apply(root,plugin,afterStep) {
       const file=await safePath(root,lock+'/stage/'+task.rel);
       await fs.mkdir(path.dirname(file),{recursive:true});
       await task.write(file);
-      check(await treeHash(file)===task.next,'准备迁移时内容有变化 '+task.rel);
+      check(await treeHash(file)===task.next,'准备安装时内容有变化 '+task.rel);
     }
     const checkLive=async(field)=>{
       for(const task of tasks)
-        check(await treeHash(await safePath(root,task.rel))===task[field],'迁移时发现内容变化 '+task.rel);
+        check(await treeHash(await safePath(root,task.rel))===task[field],'安装时发现内容变化 '+task.rel);
     };
     await checkLive('old');
     started=true;
@@ -268,7 +214,7 @@ async function main(args) {
   if(cmd==='apply')return apply(root,plugin);
   const {tasks,version,data}=await plan(root,plugin);
   const changes=tasks.map(t=>({path:t.rel,action:!t.next?'archive':!t.old?'install':'replace'}));
-  if(cmd==='verify')check(!changes.length,'仍有待迁移或安装的项目 '+changes.map(t=>t.path).join('、'));
+  if(cmd==='verify')check(!changes.length,'仍有待安装的项目 '+changes.map(t=>t.path).join('、'));
   return {version,data,changes,ready:!changes.length};
 }
 if(require.main===module)main(process.argv.slice(2))

@@ -23,14 +23,14 @@
 
 AI 服务可能接收它读取的稿件和批注。请先检查作品目录里有没有不想分享的材料。配置插件无需授权 AI 浏览日记或全库历史。
 
-1. 让 AI 先检查目录、现有插件和旧数据。核对它列出的库名与改动。配置目录不是默认的 .obsidian，或库中还有独立的库时，先弄清范围。
-2. 保存笔记，关闭目标库，暂停其他写入，再同意安装。旧版 Hole 用户先备份，保留迁移报告，核对讨论数和历史快照数。碰到两套数据时停止，不手工合并。
+1. 让 AI 先检查目录、现有插件和 Penn 数据。核对它列出的库名与改动。配置目录不是默认的 .obsidian，或库中还有独立的库时，先弄清范围。
+2. 保存笔记，关闭目标库，暂停其他写入，再同意安装。
 3. 等 AI 完成验证再重开库。在「设置 → 第三方插件」确认「Penn · 主笔」已启用。打开文章，在命令面板搜索「添加批注」。
 
 <details>
 <summary>手动安装独立插件</summary>
 
-新库可关闭后解压[独立插件包](https://github.com/Coh1e/penn/releases/latest)，把整个 penn 文件夹放入库的 .obsidian/plugins/。确认 manifest.json、main.js 和 styles.css 直接位于 penn 下。重开后启用。插件负责界面。还需把[完整包](https://github.com/Coh1e/penn/releases/latest)中的 penn-review 交给 AI 才能写回讨论。旧库请走上面的迁移流程。
+新库可关闭后解压[独立插件包](https://github.com/Coh1e/penn/releases/latest)，把整个 penn 文件夹放入库的 .obsidian/plugins/。确认 manifest.json、main.js 和 styles.css 直接位于 penn 下。重开后启用。插件负责界面。还需把[完整包](https://github.com/Coh1e/penn/releases/latest)中的 penn-review 交给 AI 才能写回讨论。
 
 </details>
 
@@ -56,7 +56,7 @@ AI 服务可能接收它读取的稿件和批注。请先检查作品目录里�
 
 已经写过批注？先记下当时的设置。不同起点各有自己的讨论，切换目录不会搬走旧批注。先在原设置下找回讨论。若需要访问授权范围外的位置，先决定是否允许，不要让 AI 自行扩大范围。
 
-保留完整包的解压目录，放在文稿之外、方便下次找到的位置。插件安装后仍要用 `penn-review` 回复批注。`penn-setup` 留作检查和迁移。无需注册为全局技能。换电脑或换 AI 时，可以重新解压同版本完整包。
+保留完整包的解压目录，放在文稿之外、方便下次找到的位置。插件安装后仍要用 `penn-review` 回复批注。`penn-setup` 留作检查和升级。无需注册为全局技能。换电脑或换 AI 时，可以重新解压同版本完整包。
 
 
 ## 写批注

@@ -29,7 +29,7 @@ function setupPenn(vault) {
   execFileSync(process.execPath,[script,'apply',target,'--plugin',plugin],{encoding:'utf8',stdio:'pipe'});
   const config=path.join(target,'.obsidian');
   const active=JSON.parse(fs.readFileSync(path.join(config,'community-plugins.json'),'utf8'));
-  assert(active.includes('penn')&&!active.includes('hole'),'Unexpected plugin registration');
+  assert(active.includes('penn'),'Unexpected plugin registration');
   for(const name of ['manifest.json','styles.css','main.js']) {
     assert(fs.readFileSync(path.join(plugin,name)).equals(fs.readFileSync(path.join(config,'plugins/penn',name))),
       'Installed Penn bundle differs from the build: '+name);
@@ -87,7 +87,7 @@ async function start(dirs) {
     // Keep the automated instance from receiving keystrokes intended for the
       // author's other windows, including while its last note is opening.
       // Never change the interactive sample launcher.
-    if((process.env.PENN_SMOKE_BACKGROUND??process.env.HOLE_SMOKE_BACKGROUND)==='1') {
+    if(process.env.PENN_SMOKE_BACKGROUND==='1') {
         await win.waitForFunction(()=>typeof window.require==='function',undefined,{timeout:15000});
         await win.evaluate(pid=>{
         const remote=require('electron').remote||require('@electron/remote');
@@ -365,7 +365,7 @@ async function main() {
       const tabs=layout.right.children[0];
       tabs.currentTab=tabs.children.length;
       tabs.children.push({id:'2a93d33e63868ccb',type:'leaf',state:{
-        type:'hole-threads',state:{},icon:'message-square',title:'Hole 批注'}});
+        type:'penn-threads',state:{},icon:'message-square',title:'Penn 批注'}});
       layout.right.collapsed=false;
       json(layoutFile,layout);
       setupPenn(vault);
@@ -423,7 +423,7 @@ async function main() {
         const [point,selection] = threads;
         const sidebar=await win.evaluate(()=>{
           const w=window.app.workspace;
-          return {legacy:w.getLeavesOfType('penn-threads').length+w.getLeavesOfType('hole-threads').length,collapsed:w.rightSplit.collapsed};
+          return {legacy:w.getLeavesOfType('penn-threads').length,collapsed:w.rightSplit.collapsed};
         });
         assert.deepEqual(sidebar,{legacy:0,collapsed:true});
         console.log('Verified legacy pane migration');

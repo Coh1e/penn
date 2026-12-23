@@ -9,7 +9,7 @@ node tools/build.cjs
 node --test tests/*.test.cjs
 ```
 
-插件输出到 dist/penn。构建和单元测试无需安装 npm 包。迁移测试需要在临时目录创建目录联接。旧数据的 .hole 名称用于识别迁移来源，不要全局替换。
+插件输出到 dist/penn。构建和单元测试无需安装 npm 包。安装测试需要在临时目录创建目录联接。
 
 ## 制作与复核发行包
 

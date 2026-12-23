@@ -6,7 +6,7 @@ const {
 const { StateField, StateEffect } = require('@codemirror/state');
 const { Decoration, EditorView, ViewPlugin, WidgetType } = require('@codemirror/view');
 const path = require('path');
-const { assertMigrated } = require('./migration');
+const { assertReady } = require('./migration');
 const { openWork, positionOf, anchorOf, digest, locate, checkBasis } = require('./penn');
 const { mapped, insertion, wordDiff } = require('./placement');
 const { renderCard } = require('./card');
@@ -583,8 +583,6 @@ class EditorThreads {
 
 module.exports = class PennPlugin extends Plugin {
   async onload() {
-    // Never create a second history, replay a journal or register a writer
-    // while an old or partially migrated vault is still on disk.
     const {adapter,configDir}=this.app.vault;
     if(!(adapter instanceof FileSystemAdapter)) {
       new Notice('Penn · 主笔需要桌面版 Obsidian 的本地库。',0);
@@ -592,10 +590,10 @@ module.exports = class PennPlugin extends Plugin {
     }
     this.vaultRoot=adapter.getBasePath();
     try {
-      await assertMigrated(this.vaultRoot,configDir||'.obsidian');
+      await assertReady(this.vaultRoot,configDir||'.obsidian');
     } catch(e) {
       const notice=new Notice('Penn · 主笔未启动。'+message(e)+
-        '\n请关闭这个库，用 penn-setup 检查并完成迁移，再重新打开。',0);
+        '\n请关闭这个库，用 penn-setup 检查安装状态，再重新打开。',0);
       this.register(()=>notice.hide());
       return;
     }

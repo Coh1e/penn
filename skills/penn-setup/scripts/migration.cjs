@@ -29,7 +29,7 @@ async function stores(root) {
     const entries=await fs.readdir(path.join(root,prefix),{withFileTypes:true});
     for(const e of entries) {
       const rel=prefix?prefix+'/'+e.name:e.name;
-      if(/^\.((hole)|(penn))$/i.test(e.name)) {
+      if(/^\.penn$/i.test(e.name)) {
         check(e.name===e.name.toLowerCase() && e.isDirectory() && !e.isSymbolicLink(),'请检查数据目录 '+rel);
         result.push(rel);
       } else if(!e.name.startsWith('.') && e.isDirectory() && !e.isSymbolicLink())await visit(rel);
@@ -38,14 +38,13 @@ async function stores(root) {
   await visit('');
   return result.sort();
 }
-async function assertMigrated(root,configDir='.obsidian') {
-  check(!await stat(path.join(root,lock)),'库内还有未完成的迁移。');
+async function assertReady(root,configDir='.obsidian') {
+  check(!await stat(path.join(root,lock)),'库内还有未完成的安装。');
   const config=await safePath(root,configDir+'/community-plugins.json');
   if(await stat(config)) {
     const enabled=JSON.parse((await fs.readFile(config,'utf8')).replace(/^\uFEFF/,''));
-    check(Array.isArray(enabled) && !enabled.includes('hole'),'请先停用旧版 Hole，避免两个插件同时写入。');
+    check(Array.isArray(enabled),'请检查 Obsidian 的插件清单。');
   }
-  const legacy=(await stores(root)).find(rel=>rel.endsWith('.hole'));
-  check(!legacy,'发现旧数据 '+legacy+'。');
+  await stores(root);
 }
-module.exports={lock,backupRoot,check,stat,safePath,stores,assertMigrated};
+module.exports={lock,backupRoot,check,stat,safePath,stores,assertReady};

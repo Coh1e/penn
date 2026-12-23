@@ -315,8 +315,8 @@ async function fileCommand(command,root,args) {
 async function checkWorks(dir,inventory,base=dir) {
   for(const entry of await fs.readdir(dir,{withFileTypes:true})) {
     const name=entry.name;
-    if(name==='.hole' || name==='.penn-migration.lock')
-      throw Error('发现旧版 Hole 数据或未完成的迁移。请关闭该库后用 penn-setup 检查迁移。');
+    if(name==='.penn-migration.lock')
+      throw Error('发现未完成的安装。请关闭该库后用 penn-setup 检查安装状态。');
     if(name==='.penn' && (entry.isSymbolicLink() || !entry.isDirectory()))
       throw Error('请使用真实的 .penn 目录。');
     if(name.startsWith('.') || entry.isSymbolicLink()) continue;

@@ -30,7 +30,7 @@ The screenshots show a simulated exchange in the Chinese interface. Saving a com
 
 ## Start with one comment
 
-Give this prompt to an AI assistant that can work with local files and run Node.js. Start with the full bundle. Back up any existing Hole data first.
+Give this prompt to an AI assistant that can work with local files and run Node.js. Start with the full bundle.
 
 [Operating guide](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/en/penn.md) · [Resume a novel](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/en/penn-resume.md)
 

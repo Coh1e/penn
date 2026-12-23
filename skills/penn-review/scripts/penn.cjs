@@ -90,22 +90,20 @@ async function readText(filename) {
   return fs.readFile(filename,'utf8');
 }
 
-const setupNeeded='请关闭该库后用 penn-setup 检查迁移。';
+const setupNeeded='请关闭该库后用 penn-setup 检查安装状态。';
 async function optionalStat(file) {
   try {return await fs.lstat(file);}
   catch(e) {if(e.code!=='ENOENT')throw e;}
 }
 
 // The requested work can be nested below the vault. Check its ancestors
-// even when a partially migrated work already has a .penn/history of its own.
 async function assertPennScope(root) {
   for(let dir=path.resolve(root);;dir=path.dirname(dir)) {
     const current=await fs.lstat(dir);
     check(current.isDirectory() && !current.isSymbolicLink(),'请使用真实作品目录。');
-    const [lock,old,data,config]=await Promise.all(
-      ['.penn-migration.lock','.hole','.penn','.obsidian'].map(p=>optionalStat(path.join(dir,p))));
-    check(!lock,'迁移尚未完成。'+setupNeeded);
-    check(!old,'发现旧版 Hole 数据。'+setupNeeded);
+    const [lock,data,config]=await Promise.all(
+      ['.penn-migration.lock','.penn','.obsidian'].map(p=>optionalStat(path.join(dir,p))));
+    check(!lock,'安装尚未完成。'+setupNeeded);
     check(!data || (data.isDirectory() && !data.isSymbolicLink()),'请使用真实的 .penn 目录。');
     if(config) {
       check(config.isDirectory() && !config.isSymbolicLink(),'请使用真实的 .obsidian 目录。');
@@ -113,7 +111,6 @@ async function assertPennScope(root) {
       if(await optionalStat(plugins)) {
         const active=JSON.parse((await readText(plugins)).replace(/^\uFEFF/,''));
         check(Array.isArray(active),'请检查 Obsidian 的插件清单。');
-        check(!active.includes('hole'),'旧版 Hole 插件仍启用。'+setupNeeded);
       }
       return;
     }
