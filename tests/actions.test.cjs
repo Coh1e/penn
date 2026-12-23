@@ -1269,3 +1269,33 @@ test('跨回对读区分候选删词与实收稿复原，定位变动不丢证�
   assert.equal(snapshot().candidate.echoes[0].status,'safe');
   assert.deepEqual(run('briefing').summary.echoChecks,[]);
 });
+
+test('玉娇梨：无重字仍按候选对读，精读到哪回就核到哪回',async t=>{
+  const {run,work,filename}=await setup(t),dir=path.dirname(filename);
+  const file='八.md',text='他怕背不熟，只管催。';
+  await fs.writeFile(path.join(dir,file),text);
+  const h=await work.create({path:file,text,from:0,to:text.length,body:'试缩'});
+  const id=(await work.respond({id:h.id,parent:h.messages[0].id,version:h.version,kind:'candidate',body:'他便催促。'})).messages.at(-1).id;
+  const b=()=>run('briefing'),mark=f=>run('mark-read',f,run('reading',f).cursor,'close','1','顺读全回');
+  const other='九.md',another='十.md';
+  await fs.writeFile(path.join(dir,other),'席间借净手偷看曲词。');
+  await fs.writeFile(path.join(dir,another),'树外有客来。');
+  assert.deepEqual(b().summary.rereadChecks,[]);
+  mark(other);mark(another);
+  const first=b();
+  assert.deepEqual(first.summary.echoChecks,[]);
+  assert.equal(first.summary.rereadChecks[0].pending.length,2);
+  const save=(cursor,...paths)=>run('reread',cursor,id,'loss','读者先知道的笑意',...paths);
+  assert.throws(()=>save(first.memoryCursor,other,file));
+  save(first.memoryCursor,other);
+  assert.throws(()=>save(first.memoryCursor,another));
+  const second=b();
+  assert.deepEqual(second.summary.rereadChecks[0].losses,[other]);
+  assert.deepEqual(second.summary.rereadChecks[0].pending,[another]);
+  run('reread',second.memoryCursor,id,'safe','逐回重核过',other,another);
+  assert.deepEqual(b().summary.rereadChecks,[]);
+  assert.equal(run('coverage',id).history.filter(e=>e.operation==='reread').length,2);
+  await fs.writeFile(path.join(dir,other),'他一口气唱完。');
+  mark(other);
+  assert.deepEqual(b().summary.rereadChecks[0].pending,[other]);
+});

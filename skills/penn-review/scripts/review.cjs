@@ -24,6 +24,7 @@ const usage = [
   'node review.cjs premises <作品根目录> <memoryCursor> <候选ID> <linked|none|uncertain> <理由> [--topic 主题ID 修订ID 说明]... ',
   'node review.cjs corrections <作品根目录>',
   'node review.cjs correction <作品根目录> <memoryCursor> <key> <pending|revise|valid|invalid|unrelated|repaired> <理由>',
+  'node review.cjs reread <作品根目录> <memoryCursor> <候选ID> <safe|loss|unrelated|recheck> <理由> <已精读路径...>',
   'node review.cjs echo <作品根目录> <memoryCursor> <key> <safe|loss|unrelated|recheck> <理由>',
   'node review.cjs lead <作品根目录> <memoryCursor> [--batch] <key> <unrelated|recheck> <理由> ...',
   'node review.cjs understanding <作品根目录> [主题ID]',
@@ -424,8 +425,8 @@ async function main([command,root,...args]) {
   if (!root) throw new Error(usage);
   root=path.resolve(root);
   await assertPennScope(root);
-  if(['echo','issue','issues','replacement','retain','premise','inspect','delivery','premises','coverage','understand','understanding','corrections','correction','lead'].includes(command)) {
-    const writing=['echo','issue','replacement','retain','premise','inspect','delivery','premises','understand','correction','lead'].includes(command);
+  if(['reread','echo','issue','issues','replacement','retain','premise','inspect','delivery','premises','coverage','understand','understanding','corrections','correction','lead'].includes(command)) {
+    const writing=['reread','echo','issue','replacement','retain','premise','inspect','delivery','premises','understand','correction','lead'].includes(command);
     const query=async()=>{
       const inv=await main(['inventory',root,'--reading']);
       if(writing)return memory.change(root,inv,args,command);
@@ -439,7 +440,7 @@ async function main([command,root,...args]) {
       }
       if(command==='coverage') {
         const history=events.filter(e=>e.operation==='echo'?(!args.length||e.subject===args[0]):
-          ['replacement','premises','premise','inspect','delivery'].includes(e.operation) && (!args.length||e.key===args[0]));
+          ['reread','replacement','premises','premise','inspect','delivery'].includes(e.operation) && (!args.length||e.key===args[0]));
         const data=args.length?{candidate:coverage.candidates.find(r=>r.candidate===args[0])}:coverage;
         if(args.length&&!data.candidate)throw Error('找不到候选');
         return {memoryCursor:cursor,...data,history,warnings:[...inv.warnings,...warnings]};
@@ -499,6 +500,7 @@ async function main([command,root,...args]) {
     const priorities=[
       ...authorChecks.map(r=>({...r,task:'清查作者决定关联（links，与作品理解 premises 分开）'})),
       ...model.queue.open.map(j=>({task:j.next,path:j.path,key:j.key,candidate:j.candidate,review:j.audit,fresh:j.fresh,previous:j.previous})),
+      ...model.coverage.rereadChecks.map(e=>({task:'将旧稿放回已精读场景，反查隐性照应和潜台词',...e})),
       ...model.coverage.echoChecks.map(e=>({task:'对读原句、候选和跨章照应',...e})),
       ...model.coverage.openIssues.map(i=>({task:'跟进写作问题',...i})),
       ...model.coverage.candidates.filter(r=>r.missingDecisions.length).map(r=>({task:'核对作者决定范围和缺失上游',candidate:r.candidate,missing:r.missingDecisions})),
@@ -533,6 +535,7 @@ async function main([command,root,...args]) {
         .map(({path,thread,candidate})=>({path,thread,candidate})),
       closeReading:{total:files.length,complete:files.length-closePending.length,
         remaining:closePending.map(f=>({path:f.path,status:f.reading?.status??'unavailable',...f.reading?.closeReading}))},
+      rereadChecks:model.coverage.rereadChecks,
       echoChecks:model.coverage.echoChecks,
       priorities:priorities.length,toInspect:model.coverage.toInspect,
       openIssues:model.coverage.openIssues.map(i=>i.id),

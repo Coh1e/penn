@@ -139,10 +139,18 @@ async function change(root,inventory,args,operation='understand') {
     if(operation==='lead')return recordLeads(root,model,generation,args.slice(1));
     if(!['understand','retain'].includes(operation)) {
       const [reason]=params;
-      requireThat((['issue','replacement','premises','premise','delivery'].includes(operation)||params.length===1) && reason?.trim(),'请提供理由');
+      requireThat((['reread','issue','replacement','premises','premise','delivery'].includes(operation)||params.length===1) && reason?.trim(),'请提供理由');
       const id=randomUUID(),entry={id,topic:id,parent:model.parent,generation,at:new Date().toISOString(),
         operation,key:target,status:kind,reason};
-      if(operation==='echo'){
+      if(operation==='reread'){
+        const row=model.coverage.candidates.find(r=>r.candidate===target);
+        const paths=params.slice(1);
+        requireThat(row&&paths.length&&new Set(paths).size===paths.length&&['safe','loss','unrelated','recheck'].includes(kind),'请提供候选、判断、理由及已精读的其他文稿');
+        entry.scenes=paths.map(path=>row.rereads.find(s=>s.path===path)?.key);
+        requireThat(entry.scenes.every(Boolean),'请核对已精读的文稿路径');
+        entry.paths=paths;
+        entry.signature=JSON.stringify(entry.scenes);
+      } else if(operation==='echo'){
         const row=model.coverage.candidates.find(r=>r.echoes.some(h=>h.key===target));
         requireThat(row&&['safe','loss','unrelated','recheck'].includes(kind),'请重新核对照应、候选与现稿');
         entry.subject=row.candidate;

@@ -186,6 +186,24 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
     if(old)(old.replacedBy??=[]).push(r.candidate);
   }
   require('./issues.cjs').reconcile(coverage,model,events,latest,items,generation);
+  // A scene can answer an earlier gesture without sharing a single word.
+  // Track reading coverage separately from literal matches and author decisions.
+  coverage.rereadChecks=[];
+  const closed=model.sources.filter(s=>s.closed);
+  for(const r of rows) {
+    const prior=new Map();
+    for(const e of events)if(e.operation==='reread'&&e.key===r.candidate)
+      for(const key of e.scenes)prior.set(key,e);
+    const basis=hash([generation,r.candidate,r.selection,r.wording,r.adopted?r.prose.current:null]);
+    r.rereads=closed.filter(s=>s.path!==r.path).map(s=>{
+      const key=hash([basis,s.id,s.version]),e=prior.get(key);
+      return {path:s.path,key,status:e?.status??'pending',reason:e?.reason};
+    });
+    if(r.firstKeep||r.delivery?.status==='kept'||(!r.adopted&&(r.review==='invalid'||r.replacedBy?.length)))continue;
+    const pending=r.rereads.filter(s=>['pending','recheck'].includes(s.status)).map(s=>s.path);
+    const losses=r.rereads.filter(s=>s.status==='loss').map(s=>s.path);
+    if(pending.length||losses.length)coverage.rereadChecks.push({candidate:r.candidate,path:r.path,pending,losses});
+  }
   coverage.echoChecks=rows.filter(r=>!r.firstKeep&&r.delivery?.status!=='kept').flatMap(r=>r.echoes.filter(e=>['pending','recheck'].includes(e.status)||
     (e.status==='loss'&&(r.review!=='invalid'||(r.adopted&&e.matches.some(m=>m.currentDrops)))))
     .map(e=>({candidate:r.candidate,path:r.path,other:e.path,key:e.key,status:e.status})));

@@ -73,7 +73,7 @@ async function corpus(work,files,threads) {
   for(const f of files)if(f.reading) {
     const text=await work.source(f.path);
     ensure(digest(text)===f.reading.version,'文稿已变，请重新查询');
-    sources.push({id:f.reading.documentId,path:f.path,original:text,text:text.toLowerCase()});
+    sources.push({closed:!!f.reading.closeReading?.complete,version:f.reading.version,id:f.reading.documentId,path:f.path,original:text,text:text.toLowerCase()});
   }
   for(const t of threads)for(const m of t.messages)if(m.role==='author')
     sources.push({id:m.id,path:t.path,thread:t.id,message:m.id,text:m.body.toLowerCase()});
