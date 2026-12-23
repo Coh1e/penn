@@ -7,7 +7,7 @@ const fs = require('node:fs/promises');
 const {execFileSync} = require('node:child_process');
 const {openWork,positionOf,checkBasis} = require('../skills/penn-review/scripts/penn.cjs');
 const {openHistory} = require('../skills/penn-review/scripts/history.cjs');
-const cli = path.resolve(__dirname,'../skills/penn-review/scripts/review.cjs');
+const cli = path.resolve(__dirname,'engine.cjs');
 const name = '第二章 车站.md';
 const initial = '班车到了站台。\n\n我拍了一张很糊的。';
 

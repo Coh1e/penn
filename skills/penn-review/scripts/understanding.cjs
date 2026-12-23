@@ -49,7 +49,7 @@ async function understanding(root,inventory,threads) {
   const {generation,files}=inventory;
   const docs=new Map(files.filter(r=>r.reading).map(r=>[r.reading.documentId,r]));
   const index=new Map(threads.map(t=>[t.id,t]));
-  const cursor=digest(JSON.stringify([parent,revisionOf(threads,generation),
+  const cursor=digest(JSON.stringify([parent,inventory.routingVersion,revisionOf(threads,generation),
     files.map(r=>[r.path,r.reading?.cursor])]));
   const items=[],byId=new Map();
   const model=evidence.progress(files,threads);
@@ -75,7 +75,7 @@ async function understanding(root,inventory,threads) {
     const passages=e.passages.map(p=>{
       const row=docs.get(p.documentId);
       if(!row || row.reading.version!==p.version)reasons.push((row?.path??p.path)+' · '+(row?'文稿版本变化':'原稿缺失或已换稿'));
-      return {...p,currentPath:row?.path??null,currentVersion:row?.reading.version??null};
+      return {...p,profile:row?.profile,currentPath:row?.path??null,currentVersion:row?.reading.version??null};
     });
     const authors=e.authors.map(a=>{
       const live=decision(index,a.thread,a.message,a.through,a.part);
@@ -228,7 +228,7 @@ async function change(root,inventory,args,operation='understand') {
         const [a,b,c]=refs.splice(0,3);
         if(flag==='--quote') {
           const row=inventory.files.find(r=>r.path===a),text=await work.source(a);
-          requireThat(row?.reading?.version===b && digest(text)===b && c.trim() && text.includes(c),'请核对原文版本和引文');
+          requireThat(row?.reading?.version===b && digest(text)===b && c.trim() && text.split('\n').slice((row.profile?.bodyLine??1)-1).join('\n').includes(c),'请核对原文版本和引文');
           passages.push({path:a,documentId:row.reading.documentId,version:b,quote:c});
         } else {
           const ref=decision(index,a,b,c,flag==='--author-part'?refs[0]:undefined);
@@ -243,7 +243,7 @@ async function change(root,inventory,args,operation='understand') {
       }
       requireThat(passages.length+authors.length+uses.length+tracks.length>0,'请引用依据');
       if(['intent','preference'].includes(kind))requireThat(authors.length,'作者意图或偏好需要原话，推断请用 inference');
-      if(['fact','speech','knowledge'].includes(kind))requireThat(passages.length,'请引用正文');
+      if(['fact','speech','knowledge'].includes(kind))requireThat(passages.some(p=>inventory.files.find(r=>r.path===p.path)?.profile?.scene!==false),'请引用正文，资料不能单独证明已发生、已说或已知');
       Object.assign(entry,{kind,scope,claim,next,reason,passages,authors,uses,relations,watch,tracks,entities,observations});
       if(prior && !prior.withdrawn && prior.reason===reason && model.items.find(i=>i.id===prior.id)?.status==='current' &&
         ['kind','scope','claim','next','passages','authors','uses','relations','watch','tracks','entities','observations']

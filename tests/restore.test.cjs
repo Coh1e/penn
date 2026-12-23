@@ -85,7 +85,7 @@ test('重建嵌套作品消息与动作链，两次恢复保持来源、引用�
   assert.deepEqual(await checkBasis(work,now,now.messages[1]),[]);
   assert.equal(now.actions.find(a=>a.kind==='materials').basis[0].path,'手记.md');
   assert.equal(now.messages[1].basis[1].path,'手记.md');
-  const inbox=JSON.parse(execFileSync(process.execPath,[path.resolve(__dirname,'../skills/penn-review/scripts/review.cjs'),'inbox',file(dir)],{encoding:'utf8'}));
+  const inbox=JSON.parse(execFileSync(process.execPath,[path.resolve(__dirname,'engine.cjs'),'inbox',file(dir)],{encoding:'utf8'}));
   assert.equal((await work.reading(note)).status,'recheck');
   assert.equal(inbox.items[0].status,'recheck');
   assert.equal(inbox.items[0].previous,'done');

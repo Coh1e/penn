@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {openWork,isPending} = require('../skills/penn-review/scripts/penn.cjs');
-const cli = path.resolve(__dirname,'../skills/penn-review/scripts/review.cjs');
+const cli = path.resolve(__dirname,'engine.cjs');
 const name = '公筷.md';
 
 async function setup(t) {

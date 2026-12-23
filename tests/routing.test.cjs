@@ -1,0 +1,97 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {execFileSync}=require('node:child_process');
+const cli=path.resolve(__dirname,'../skills/penn-review/scripts/review.cjs');
+const {openWork}=require('../skills/penn-review/scripts/penn.cjs');
+function fixture(t){
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'penn-routes-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const put=(p,role,s)=>{const text=role?'---\npenn-role: '+role+'\n---\n'+s:s;fs.writeFileSync(path.join(root,p),text);return text};
+  const run=(cmd,...args)=>JSON.parse(execFileSync(process.execPath,[cli,cmd,root,...args],{encoding:'utf8',stdio:'pipe'}));
+  const b=()=>run('briefing');
+  const read=p=>run('reading',p);
+  const close=p=>run('mark-read',p,read(p).cursor,'close',String(read(p).closeReading.endLine),'逐段精读');
+  return {root,put,run,b,read,close,work:openWork(root)};
+}
+test('盛筵：无正文、资料用途、章序、待分类与跳过',async t=>{
+  const {put,b,read,run,work}=fixture(t);
+  put('卡.md','character','玛拉保管');
+  put('计划.md','outline\npenn-render: 先让读者看见盒角','已转让');
+  assert.equal(b().summary.manuscript.state,'no manuscript');
+  put('2.md','chapter','乙');
+  put('10.md','chapter','甲');
+  put('序.md','prologue\npenn-order: 0','序');
+  assert.deepEqual(run('map').order,['序.md','2.md','10.md']);
+  put('旧.md','','旧文不可读');
+  put('坏.md','chapter\npenn-read: skip\npenn-read: close','坏文不可读');
+  put('资料.md','research','查后才读');
+  const s=put('密.md','private','秘文不可读');
+  await work.create({path:'密.md',text:s,from:s.indexOf('秘'),to:s.length,body:'批注不可读'});
+  const a=b();
+  assert.equal(a.summary.manuscript.state,'unclassified');
+  assert.equal(a.summary.manuscript.total,3);
+  assert.doesNotMatch(JSON.stringify(a),/不可读|查后才读/);
+  assert.throws(()=>read('旧.md'));
+  assert.throws(()=>read('密.md'));
+  assert.match(JSON.stringify(run('reading','资料.md','--text')),/查后才读/);
+  const p='计划.md',v=read(p).version;
+  assert.throws(()=>run('pitch',p,v,a.generation,'已转让','替换'));
+  assert.throws(()=>run('understand',a.memoryCursor,'new','fact','18','已经发生','继续','资料','--quote',p,v,'已转让'));
+  assert.throws(()=>run('understand',a.memoryCursor,'new','fact','18','已经发生','继续','正文','--quote','2.md',read('2.md').version,'penn-role'));
+});
+test('资料不配对，正文仍跨回，跳过后旧引文不外带',async t=>{
+  const {put,b,read,run,close}=fixture(t),p='01.md',m='人物.md',q='23.md';
+  put(p,'chapter','匣上有一道旧痕。');
+  put(m,'character','匣上有一道旧痕。材料私句。');
+  put(q,'chapter','她伸手摸到凹处便住了。');
+  const a=b(),r=read(p);
+  assert.throws(()=>run('pitch',p,r.version,a.generation,'chapter','修改属性'));
+  const x=run('pitch',p,r.version,a.generation,'匣上有一道旧痕。','试改');
+  run('respond',x.id,x.parent,x.version,'candidate','一个匣子。','--basis',m,'材料私句。');
+  close(p);close(m);close(q);
+  const z=b();
+  assert.equal(z.summary.manuscript.complete,2);
+  assert.deepEqual(z.summary.rereadChecks[0].pending,[q]);
+  assert.deepEqual(z.summary.echoChecks,[]);
+  put(m,'character','改变');
+  assert.match(JSON.stringify(b()),/人物.md/);
+  put(m,'private','材料私句。');
+  assert.doesNotMatch(JSON.stringify(b()),/材料私句/);
+  put(q,'reference','她伸手摸到凹处便住了。');
+  assert.deepEqual(b().summary.rereadChecks,[]);
+  assert.notEqual(b().memoryCursor,z.memoryCursor);
+});
+
+test('用途与操作分别约束，按需选入，旧材料不得绕过新范围',async t=>{
+  const {put,run,read,b,work}=fixture(t);
+  const p='时间线.md',body='罗斯已收下旧盒',txt=put(p,'timeline\npenn-edit: discuss\npenn-render: 只用动作，暂不解释',body);
+  const x=await work.create({path:p,text:txt,from:txt.indexOf(body),to:txt.length,body:'是不是已付款？'});
+  const send=kind=>run('respond',x.id,x.messages[0].id,x.version,kind,'没有收款依据');
+  assert.throws(()=>send('candidate'));
+  assert.equal(send('answer').message.role,'ai');
+  const cursor=b().memoryCursor;
+  run('understand',cursor,'new','inference','拟定','曾拟只代管','看下文','检查资料','--quote',p,read(p).version,body);
+  put(p,'private',body);
+  const result=JSON.stringify(b());
+  assert.ok(!result.includes(body)&&!result.includes('是不是已付款'));
+  put('查.md','research','应先核对');
+  assert.equal(run('inventory','--consult','查.md','--reading').files[0].profile.use,'verify');
+  assert.throws(()=>run('inventory','--consult',p,'--reading'));
+});
+test('跳过的 Markdown 只读取到头部结束，旧库不默认放行',async t=>{
+  const {put,root}=fixture(t);
+  const file='保密.md',payload='不应进入资料库';
+  const text=put(file,'private',payload);
+  put('旧.md','','unmarked document');
+  const counts={},open=fs.openSync,read=fs.readSync,handles=new Map();
+  const api=require(cli);
+  try{
+    fs.openSync=function(p,...args){const fd=open.call(fs,p,...args);handles.set(fd,String(p));return fd};
+    fs.readSync=function(fd,...args){const n=read.call(fs,fd,...args),p=handles.get(fd);counts[p]=(counts[p]||0)+n;return n};
+    const snap=await api.run(['briefing',root]);
+    assert.equal(snap.summary.manuscript.state,'unclassified');
+    assert.equal(counts[path.join(root,file)],Buffer.byteLength(text.slice(0,text.indexOf(payload))));
+    assert.equal(counts[path.join(root,'旧.md')],1);
+  }finally{fs.openSync=open;fs.readSync=read}
+});

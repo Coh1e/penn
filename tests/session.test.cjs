@@ -9,7 +9,7 @@ const {openWork,withWriter}=require('../skills/penn-review/scripts/penn.cjs');
 const {openHistory}=require('../skills/penn-review/scripts/history.cjs');
 const {createRestorer}=require('../skills/penn-review/scripts/restore.cjs');
 const {finish,attachSessions}=require('../skills/penn-review/scripts/session.cjs');
-const cli=path.resolve(__dirname,'../skills/penn-review/scripts/review.cjs');
+const cli=path.resolve(__dirname,'engine.cjs');
 const note='第二章.md';
 
 async function setup(t) {

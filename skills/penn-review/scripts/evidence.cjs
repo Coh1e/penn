@@ -73,7 +73,9 @@ async function corpus(work,files,threads) {
   for(const f of files)if(f.reading) {
     const text=await work.source(f.path);
     ensure(digest(text)===f.reading.version,'文稿已变，请重新查询');
-    sources.push({closed:!!f.reading.closeReading?.complete,version:f.reading.version,id:f.reading.documentId,path:f.path,original:text,text:text.toLowerCase()});
+    const scene=f.profile?.scene!==false;
+    const body=f.profile?text.split('\n').map((s,i)=>i+1<f.profile.bodyLine?' '.repeat(s.length):s).join('\n'):text;
+    sources.push({scene,closed:scene&&!!f.reading.closeReading?.complete,version:f.reading.version,id:f.reading.documentId,path:f.path,original:text,text:body.toLowerCase()});
   }
   for(const t of threads)for(const m of t.messages)if(m.role==='author')
     sources.push({id:m.id,path:t.path,thread:t.id,message:m.id,text:m.body.toLowerCase()});
@@ -127,7 +129,7 @@ function echoes(row,quote,sources,events,generation) {
   if(!seeds.size)return [];
   const results=[];
   for(const s of sources) {
-    if(s.message||s.path===row.path)continue;
+    if(s.message||s.scene===false||s.path===row.path)continue;
     const matches=[];
     for(const term of seeds){
       for(let start=s.joined.indexOf(term);start>=0;start=s.joined.indexOf(term,start+1)) {

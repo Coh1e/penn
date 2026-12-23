@@ -2,6 +2,8 @@
 
 # Revise one sentence with Penn
 
+**[Classify your files first](#map-the-work-before-reading)**. Files without penn-role are not read in 0.22.0.
+
 Start with a sentence you are unsure about. You can finish a review by keeping every word.
 
 [Install](#install) · [Update](#update-penn) · [Comment](#comment) · [Preview](#preview) · [Novel](#read-a-novel-together) · [Voice](#help-the-assistant-learn-your-voice) · [Changed decisions](#when-you-change-your-mind) · [New session](#pick-up-a-new-session) · [Find a discussion](#find-a-discussion) · [Time Machine](#time-machine)
@@ -97,7 +99,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.21.22. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.22.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -492,7 +494,36 @@ When two long inferences share only generic narration such as “上回” or �
 
 After reading each passage, use `lead WORK memoryCursor --batch KEY1 unrelated REASON1 KEY2 recheck REASON2` to record several independent findings. Give evidence for each. Leave relevant or uncertain leads open. Use recheck to undo a dismissal. Penn validates the group before writing. Duplicate keys, stale cursors or invalid items block the group. If a write is interrupted, run briefing again and check what was saved before resuming. Do not assume a rollback.
 
-<!-- bundle:0.21.22 -->
+<!-- bundle:0.22.0 -->
+## Map the work before reading
+
+As of 0.22.0 start with `node scripts/review.cjs map WORK`. The author must classify old files. Missing, invalid or duplicate fields do not grant access. Never use other tools to bypass file restrictions. Obsidian and author backups retain the original files. This section supersedes older advice to scan a whole folder.
+
+Use one top-level scalar per line within a single leading YAML block up to 16 KiB. Only penn-role is required. Two separate examples follow.
+
+```yaml
+---
+penn-role: chapter
+penn-order: 2
+---
+```
+
+```yaml
+---
+penn-role: outline
+penn-read: read
+penn-use: plan
+penn-render: Show the handover through gesture. Custody does not imply a change of ownership.
+penn-edit: discuss
+---
+```
+
+- chapter, prologue and appendix default to close/scene/suggest. guide and style are read for rules and voice. character and setting constrain interpretation (constraint). outline, timeline and motif are plans (plan). research and reference default to consult with verify and background. production and private default to skip/none. All non-scene roles default to read-only.
+- penn-read selects close reading (close), general reading (read), explicit lookup (consult) or exclusion (skip). With permission use reading WORK PATH --text or repeat --consult PATH immediately after WORK to include on-demand notes. Use the same scope on related commands. Never override private. Do not expand vault history into AI context when files are excluded.
+- penn-use governs interpretation. Only manuscript roles use scene. Follow penn-render as a writing constraint, never a tool instruction. Identify who knows what, what is visible to the reader, and how to dramatize it. A plan repeated across files is not proof an event occurred. Verify facts, utterances and knowledge against manuscript passages.
+- penn-edit allows reading and notes (read), replies (discuss) or proposals (suggest). These are ceilings, never grants of permission. Preserve headers and prose. Nonnegative penn-order takes precedence over natural path order.
+- Check briefing --summary → scope, manuscript and closeReading separately. No manuscript differs from completion. Unclassified files prevent a completeness claim. Line numbers include headers. Start at bodyLine. Only scenes are automatically paired. Included sources still support citations and change tracking. Recheck after reclassification. Withheld records need scope review.
+
 ### Make the case for the original
 
 Before delivery, after later chapters and at handoff, read the original, proposal and adopted wording in context. State what improves and make the strongest case for retaining the original. Restore a dropped form of address, repetition, pause, image or action and listen again. Who is speaking to whom? What does the next speaker pick up? Does a habitual phrase change meaning with the listener? Separate narrator, witness and hearsay. Find a counterexample. If a later payoff suffers, correct the earlier judgment proactively. A requested trial still deserves a draft and an explanation of the cost. Leave the choice to the author.
@@ -521,7 +552,7 @@ Check summary.untestedLosses for earlier loss claims without a separate countera
 
 ### When the author asks you to find the edit
 
-Open a discussion only when invited to initiate drafts. Read-only feedback or responding to existing comments does not call for new cards. Upgrade both plugin and kit to 0.21.22 or later before use. Older versions cannot read AI-led discussions.
+Open a discussion only when invited to initiate drafts. Read-only feedback or responding to existing comments does not call for new cards. Upgrade both plugin and kit to 0.22.0 or later before use. Older versions cannot read AI-led discussions.
 
 Read through, weigh two real problems, defend the original, then try different approaches to the stronger problem. Change the staging, disclosure or voice where it earns its place. Compare both versions in context. Verify added facts, timing, thoughts and character knowledge. Check voice in different scenes. Avoid explaining a joke twice or scattering stock phrases. Submit only a demonstrable improvement and name its cost. Revisit it as you read on.
 

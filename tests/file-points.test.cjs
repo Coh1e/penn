@@ -9,7 +9,7 @@ const {openHistory}=require('../skills/penn-review/scripts/history.cjs');
 const {createRestorer}=require('../skills/penn-review/scripts/restore.cjs');
 const {filePoints}=require('../skills/penn-review/scripts/points.cjs');
 const {finish}=require('../skills/penn-review/scripts/session.cjs');
-const cli=path.resolve(__dirname,'../skills/penn-review/scripts/review.cjs');
+const cli=path.resolve(__dirname,'engine.cjs');
 const serial=n=>String(n).padStart(12,'0');
 const workDir='短篇集',a='甲/雨夜.md',b='乙/雨夜.md',material='手记.md';
 const full=file=>workDir+'/'+file;

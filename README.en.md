@@ -6,11 +6,11 @@
 
 **Discuss a passage with AI in Obsidian. Your draft changes only when you accept an edit.**
 
-[![Penn 0.21.22](https://img.shields.io/badge/Penn-0.21.22-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.21.22)
+[![Penn 0.22.0](https://img.shields.io/badge/Penn-0.22.0-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.22.0)
 ![Obsidian Desktop 1.12.7+](https://img.shields.io/badge/Obsidian_desktop-1.12.7%2B-7252ba)
 ![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-44546a)
 
-**[Download Penn](https://github.com/Coh1e/penn/releases/download/v0.21.22/penn-0.21.22.zip)**　·　[Illustrated guide](docs/guide.en.md)　·　[Why Penn (中文)](https://blog.coh1e.com/zh/writing/penn/)　·　[Oracle for AI](https://blog.coh1e.com/llms.txt)
+**[Download Penn](https://github.com/Coh1e/penn/releases/download/v0.22.0/penn-0.22.0.zip)**　·　[Illustrated guide](docs/guide.en.md)　·　[Why Penn (中文)](https://blog.coh1e.com/zh/writing/penn/)　·　[Oracle for AI](https://blog.coh1e.com/llms.txt)
 
 </div>
 
@@ -22,7 +22,7 @@
 
 Does “Father” come back too soon? Preview “the pair by the window”, then try your own wording. Read both sentences together. You might keep the repetition.
 
-You can also ask Penn to find the passage most worth revising. Read the rationale and try the draft beside the original. AI-initiated proposals require both the plugin and kit at 0.21.22 or later.
+You can also ask Penn to find the passage most worth revising. Read the rationale and try the draft beside the original. AI-initiated proposals require both the plugin and kit at 0.22.0 or later.
 
 | Ask about the selection | Try your own wording | Accept or undo |
 | :---: | :---: | :---: |
@@ -31,6 +31,14 @@ You can also ask Penn to find the passage most worth revising. Read the rational
 The screenshots show a simulated exchange in the Chinese interface. Saving a comment leaves you in control of when to ask AI to read it.
 
 ## Start with one comment
+
+**Breaking change in 0.22.0.** Add a role before asking the AI to read a file. Unmarked files are skipped. Merge the middle line into existing properties. See the [work map](docs/guide.en.md#map-the-work-before-reading) for references, style, outlines and exclusions.
+
+```yaml
+---
+penn-role: chapter
+---
+```
 
 Give this prompt to an AI assistant that can work with local files and run Node.js. Start with the full bundle.
 
@@ -57,4 +65,4 @@ Leave vault history alone. Wait for me to request a review. Reply in the thread 
 
 Your AI provider may receive the text and comments it reads. Limit access to the project folder. Time Machine is off by default. Both recording and restoration cover the entire vault.
 
-[Plugin only](https://github.com/Coh1e/penn/releases/download/v0.21.22/penn-obsidian-0.21.22.zip) · For manual installation. AI replies also require `penn-review` from the full bundle.
+[Plugin only](https://github.com/Coh1e/penn/releases/download/v0.22.0/penn-obsidian-0.22.0.zip) · For manual installation. AI replies also require `penn-review` from the full bundle.

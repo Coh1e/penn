@@ -661,7 +661,11 @@ function openRepairs(t,text,sources,documents) {
   return issues;
 }
 
+// Author UI and local backup operate on the original vault. Only AI requests
+// enter this context; access follows the request across nested async calls.
+const policies=new (require('node:async_hooks').AsyncLocalStorage)();
 function openWork(root) {
+  const policy=policies.getStore();
   check(path.isAbsolute(root),'需要绝对作品路径');
   root = path.resolve(root);
   const base = ['.penn','threads'];
@@ -676,17 +680,22 @@ function openWork(root) {
     check(stat.isFile() && !stat.isSymbolicLink(),'只读取普通文件');
   }
   async function source(file) {
-    return normalize(await readText(await sourcePath(file)));
+    policy?.guard(file);
+    const text=normalize(await readText(await sourcePath(file)));
+    if(policy)policy.offset(file,text);
+    return text;
   }
   // Start an explicitly AI-owned discussion. The draft still goes through respond.
   async function pitch(file,version,run,quote,body) {
     note(file);
+    policy?.guard(file,'suggest');
     check(run===await generation(root),'请刷新 generation');
     const text=normalize(await source(file));
     check(digest(text)===version,'原稿已变化，请重新读取');
     const from=uniqueOffset(text,normalize(value(quote)));
     check(from>=0,'请提供唯一、连续的原文');
     const anchor=anchorOf(text,from,from+normalize(quote).length);
+    if(policy)check(from>=policy.offset(file,text),'不能为元数据发起试稿');
     const {threads,warnings}=await list(file);
     check(!warnings.length,'请先核对批注警告');
     for(const t of threads){
@@ -717,6 +726,7 @@ function openWork(root) {
     check(uuid.test(id),'批注标识无效');
     const dir = await directory(root,[...base,id]);
     const start = JSON.parse(await readText(path.join(dir,'start.json')));
+    if(policy?.blocked(start.path))throw Object.assign(Error('该文件不在本次接手范围'),{excluded:true});
     validateStart(start,id);
     const {comment,...thread} = start;
     thread.messages = [comment];
@@ -770,7 +780,7 @@ function openWork(root) {
         const t = await get(id);
         sources?.set(id,t);
         if (file === undefined || t.path === file) threads.push(t);
-      } catch(e) { warnings.push(id+' · '+e.message); }
+      } catch(e) { if(!e.excluded)warnings.push(id+' · '+e.message); }
     }
     // Only attach transient diagnostics to live review results, never snapshots.
     const documents=new Map();
@@ -853,7 +863,9 @@ function openWork(root) {
       basis.every((b,i)=>last.basis[i+1].path===b.path && last.basis[i+1].quote===b.quote)) return thread;
     check(isPending(thread) && last.id===parent,'该消息已被处理或有新回复，请刷新');
     if (last.deferCandidate) check(kind==='candidate' || kind==='question','已回答，请继续试写或追问');
+    if(policy)policy.guard(thread.path,kind==='candidate'?'suggest':'discuss');
     const text = await source(thread.path);
+    if(policy&&kind==='candidate')check(locate(thread,text)?.from>=policy.offset(thread.path,text),'不能替换元数据');
     check(digest(text)===version,'原稿已变化，请重新读取后再处理');
     const m = message('ai',kind,body,parent);
     if (deferCandidate) m.deferCandidate = true;
@@ -875,7 +887,7 @@ function openWork(root) {
     if (kind!=='question') check(locate(thread,text),'位置待确认，请先在批注下追问');
     for (const b of basis) {
       const material = b.path===thread.path ? text : await source(b.path);
-      check(material.includes(value(b.quote)), '引用片段与原文不符');
+      check(material.slice(policy?.offset(b.path,material)??0).includes(value(b.quote)), '引用片段与原文不符');
       m.basis.push({path:b.path,quote:b.quote,version:digest(material)});
     }
     if(reviewed!==undefined) {
@@ -963,7 +975,7 @@ function openWork(root) {
     const rows=text.split('\n');
     // Keep the last sequential bookmark apart from a later spot check.
     // A close marker is a reader's declaration, never proof of comprehension.
-    const endLine=rows.findLastIndex(s=>s.trim())+1;
+    const endLine=rows.findLastIndex((s,i)=>i+1>=(policy?.map.get(file)?.bodyLine??1)&&s.trim())+1;
     let log=history,bookmark;
     while(log?.length) {
       bookmark=log.findLast(e=>e.version===version&&e.generation===run&&
@@ -973,7 +985,7 @@ function openWork(root) {
     }
     const closeReading={endLine,through:bookmark?.line??0,stage:bookmark?.stage,
       complete:!!endLine&&bookmark?.stage==='close'&&bookmark.line>=endLine};
-    const result={file,status,version,generation:run,documentId:identity(file,history),closeReading,
+    const result={file,profile:policy?.map.get(file),status,version,generation:run,documentId:identity(file,history),closeReading,
       moves:lineage(history).moves,reusedPath:history.departed,tail:history.tail,
       cursor:digest(JSON.stringify([file,run,history.tail,version])),
       historyOrigin:history[0]?.origin?.previous,last,lines:rows.length,...(includeText?{text,history}:{})};
@@ -1192,7 +1204,7 @@ function openWork(root) {
       const folder=await directory(root,['.penn','reading',key]);
       const {file}=JSON.parse(await readText(path.join(folder,'start.json')));
       check(digest(note(file))===key,'阅读路径不符');
-      if(rows.some(r=>r.path===file))continue;
+      if(policy?.blocked(file)||rows.some(r=>r.path===file))continue;
       const log=await readingLog(file),last=log.at(-1);
       if(!last) {
         const departed=log.departed;
@@ -1420,4 +1432,4 @@ function revisionOf(threads,generation) {
   return digest(JSON.stringify([generation,threads.map(t=>[t.id,t.messages.at(-1).id,t.actions?.at(-1)?.id]).sort()]));
 }
 
-module.exports = {directory,readText,publish,traceDecision,upstream,revisionOf,openWork,digest,locate,isPending,positionOf,anchorOf,checkBasis,normalize,note,withWriter,historyDir,assertPennScope};
+module.exports = {policies,directory,readText,publish,traceDecision,upstream,revisionOf,openWork,digest,locate,isPending,positionOf,anchorOf,checkBasis,normalize,note,withWriter,historyDir,assertPennScope};

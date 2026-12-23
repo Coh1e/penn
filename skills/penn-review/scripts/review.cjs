@@ -9,8 +9,10 @@ const {finish,attachSessions,roundBoundary}=require('./session.cjs');
 const {filePoints}=require('./points.cjs');
 const {begin,annotateFile,respondFile,finishFile,cancelFile}=require('./files.cjs');
 
+const {policies}=require('./penn.cjs');
 const memory=require('./understanding.cjs');
 const usage = [
+  'node review.cjs map <作品根目录>',
   'node review.cjs pitch <作品根目录> <路径> <version> <generation> <唯一连续原文> <改稿理由>',
   'node review.cjs issues <作品根目录> [问题ID]',
   'node review.cjs issue <作品根目录> <memoryCursor> new open <问题> <候选> [--correction key] [--repair openedBy] [--impact issueId] [--topic 主题]',
@@ -532,6 +534,7 @@ async function main([command,root,...args]) {
     const candidates=review.results.filter(r=>r.needsReview);
     const closePending=files.filter(f=>!f.reading?.closeReading?.complete);
     const summary={
+      scope:inventory.scope,manuscript:policies.getStore()?.progress(files),
       awaitingChoice:model.coverage.candidates.filter(r=>r.awaitingChoice)
         .map(({path,thread,candidate})=>({path,thread,candidate})),
       closeReading:{total:files.length,complete:files.length-closePending.length,
@@ -592,7 +595,9 @@ async function main([command,root,...args]) {
     const work=openWork(root),generation=await work.generation();
     const {threads,warnings}=await work.list(undefined,{reviewDecisions:!!args.length});
     const annotated=new Set(threads.map(t=>t.path));
-    const rows=files.sort().map(path=>({path,hasThread:annotated.has(path)}));
+    const policy=policies.getStore();
+    const rows=(policy?policy.files.filter(f=>policy.allowed(f.path)).map(f=>f.path):files.sort())
+      .map(path=>({path,profile:policy?.map.get(path),hasThread:annotated.has(path)}));
     if(args.length) for(const row of rows) {
       try {row.reading=await work.reading(row.path);}
       catch(e) {warnings.push(row.path+' · '+e.message);}
@@ -661,7 +666,7 @@ async function main([command,root,...args]) {
     if(generation!==await work.generation()) throw Error('读取期间全库已恢复，请重查目录');
     const missingThreads=threads.filter(t=>!files.includes(t.path)).map(t=>({thread:t.id,path:t.path,
       matches:rows.filter(r=>r.reading?.version===(t.position?.version??t.version)).map(r=>r.path)}));
-    return {generation,warnings,files:rows,missingReadings,missingThreads};
+    return {generation,warnings,files:rows,missingReadings,missingThreads,routingVersion:policy?.signature,scope:policy?.overview};
   }
   if(command==='trace') {
     const work=openWork(root),generation=await work.generation();
@@ -802,5 +807,48 @@ async function main([command,root,...args]) {
     next:kind==='candidate'?'交稿已写入。请查 briefing，分别核对作者决定 links、作品理解 premises、inspect，按独立问题登记 issue 或沿用原 ID，未采纳不结案。':undefined};
 }
 
-main(process.argv.slice(2)).then(data=>process.stdout.write(JSON.stringify(data,null,2)+'\n'))
+// Classify before constructing the full-work model, never after a source read.
+async function run(args){
+  const [cmd,dir,...params]=args;
+  if(!dir)throw Error(usage);
+  const root=path.resolve(dir),files=[];
+  await assertPennScope(root);
+  await checkWorks(root,files);
+  const routing=require('./routing.cjs');
+  const direct=['reading','mark-read'].includes(cmd)&&params[0]!=='--consult'?params[0]:undefined;
+  const selected=new Set(direct?[direct]:[]);
+  while(params[0]==='--consult'){
+    if(!params[1])throw Error('缺少按需资料路径');
+    selected.add(params[1]);params.splice(0,2);
+  }
+  const policy=routing.create(root,files,selected);
+  for(const file of selected)policy.guard(file);
+  if(cmd==='map')return policy.overview;
+
+  if(cmd==='list'&&params.some(p=>p!=='--all'))policy.guard(params.find(p=>p!=='--all'));
+  if(['round','begin','finish','finish-file','cancel-file','at','compare','timeline','points'].includes(cmd)){
+    if(policy.overview.skipped.length&&cmd!=='cancel-file')throw Error('库含范围外文件，不向 AI 展开全库历史。作者端备份不变。');
+    if(['compare','at'].includes(cmd))policy.guard(params.at(-1));
+  }
+  const result=await policies.run(policy,()=>main([cmd,dir,...params]));
+  if(!policy.overview.skipped.length)return result;
+  // Previously readable notes can survive in decisions, candidate evidence and journal entries.
+  const hidden=v=>v&&typeof v==='object'&&
+    ([v.path,v.file,v.source,v.from,v.other].some(x=>typeof x==='string'&&policy.blocked(x))||
+    (Array.isArray(v.paths)&&v.paths.some(policy.blocked)));
+  let masked=false;
+  function clean(v){
+    if(!v||typeof v!=='object'||v===policy.overview)return v;
+    if(hidden(v)||['basis','passages','decisions','authors','materials'].some(k=>Array.isArray(v[k])&&v[k].some(hidden))){
+      masked=true;return {withheld:true};
+    }
+    if(Array.isArray(v))return v.map(clean);
+    return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,clean(x)]));
+  }
+  const safe=clean(result);
+  if(masked&&safe&&!Array.isArray(safe))safe.withheld=true;
+  return safe;
+}
+module.exports={main,run};
+if(require.main===module)run(process.argv.slice(2)).then(data=>process.stdout.write(JSON.stringify(data,null,2)+'\n'))
 .catch(error=>{console.error(error.message);process.exitCode=1;});

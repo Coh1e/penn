@@ -145,7 +145,8 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
       reanchored:anchor?.kind==='reanchor',location:range?'located':'unknown',
       changed:!!tried&&currentText!==tried.insert};
     r.selection=m.basis[0].quote;
-    r.echoes=echoes(r,r.selection,model.sources,events,generation);
+    r.scene=model.sources.find(s=>!s.thread&&s.path===r.path)?.scene===true;
+    r.echoes=r.scene?echoes(r,r.selection,model.sources,events,generation):[];
     r.prose.canVerifyPart=!!active&&actual===active.insert&&state.audit?.status==='invalid'&&
       actions.indexOf(state.audit)>actions.indexOf(active)&&r.inspection.status==='checked'&&r.canFinish;
     // Silence is neither adoption nor a request for a second version.
@@ -196,7 +197,7 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
     for(const e of events)if(e.operation==='reread'&&e.key===r.candidate)
       for(const key of e.scenes)prior.set(key,e);
     const basis=hash([generation,r.candidate,r.selection,r.wording,r.adopted?r.prose.current:null]);
-    r.rereads=closed.filter(s=>s.path!==r.path).map(s=>{
+    r.rereads=(r.scene?closed:[]).filter(s=>s.path!==r.path).map(s=>{
       const key=hash([basis,s.id,s.version]),e=prior.get(key);
       return {path:s.path,key,status:e?.status??'pending',reason:e?.reason,test:e?.test};
     });

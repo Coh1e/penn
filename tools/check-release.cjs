@@ -12,7 +12,8 @@ const run = (dir,cmd,...args) => JSON.parse(execFileSync(process.execPath,
 const vault = fs.mkdtempSync(path.join(path.dirname(full),'vault-'));
 const work = path.join(vault,'Work');
 const note = 'Draft.md';
-const original = 'A chair. Another chair.';
+const head='---\npenn-role: chapter\n---\n';
+const original = head+'A chair. Another chair.';
 const file = path.join(work,note);
 const version = fs.readFileSync(path.join(full,'VERSION'),'utf8').trim();
 async function check(){
@@ -41,7 +42,7 @@ async function check(){
   await openWork(work).create({path:note,text:original,from,to:from+5,body:'Try another noun'});
   const list=()=>run(review,'review','list',work,note,'--all');
   const {threads:[thread],generation}=list();
-  const source=await openWork(work).create({path:note,text:original,from:0,to:1,body:'Use seat here'});
+  const source=await openWork(work).create({path:note,text:original,from:head.length,to:head.length+1,body:'Use seat here'});
   const msg=source.messages[0].id;
   run(review,'review','respond',work,thread.id,thread.messages.at(-1).id,thread.version,'candidate','seat','--file',note,'--generation',generation,
     '--decision',source.id,msg,msg,'word choice');
@@ -54,7 +55,7 @@ async function check(){
   assert.equal(impacts()[0].candidate,replies.at(-1).id);
   const all=()=>run(review,'review','impacts',work,'--all');
   const reading=()=>run(review,'review','reading',work,note);
-  run(review,'review','mark-read',work,note,reading().cursor,'close','1','chair twice');
+  run(review,'review','mark-read',work,note,reading().cursor,'close','4','chair twice');
   assert.equal(reading().status,'close');
   const inbox=()=>run(review,'review','inbox',work);
   const first=inbox().items[0];
@@ -62,13 +63,13 @@ async function check(){
   assert.equal(inbox().counts.done,1);
   assert.equal(run(review,'review','inventory',work).files.some(f=>f.path===note && f.hasThread),true);
   const material='Schedule.md';
-  fs.writeFileSync(path.join(work,material),'Winter');
+  fs.writeFileSync(path.join(work,material),head+'Winter');
   run(review,'review','materials',work,all().revision,thread.id,replies.at(-1).id,'check season',
     material,run(review,'review','reading',work,material).version,'Winter');
-  fs.writeFileSync(path.join(work,material),'No Winter');
+  fs.writeFileSync(path.join(work,material),head+'No Winter');
   assert.ok(run(review,'review','impacts',work,'--file',material).results[0].materialWarnings.length);
   run(review,'review','materials',work,all().revision,thread.id,replies.at(-1).id,'season no longer applies');
-  const next=await openWork(work).create({path:note,text:original,from:0,to:1,body:'Only change the second chair'});
+  const next=await openWork(work).create({path:note,text:original,from:head.length,to:head.length+1,body:'Only change the second chair'});
   run(review,'review','relate',work,all().revision,source.id,msg,next.id,next.messages[0].id,'limit','second occurrence');
   assert.equal(run(review,'review','trace',work,next.id,next.messages[0].id).upstream[0].message,msg);
   const reverse=run(review,'review','impacts',work,next.id,next.messages[0].id);
