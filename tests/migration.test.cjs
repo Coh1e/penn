@@ -57,13 +57,16 @@ test('升级保留批注、历史、设置和其他插件快捷键',async t=>{
   assert.equal((await history.currentThreads())[0].messages[0].body,'不要替换 渡口 的名字。');
   assert.equal((await apply(root,plugin)).changed,false);
   assert.deepEqual((await fs.readdir(path.join(root,'.penn-backups'))),[path.basename(backup)]);
-  assert((await main(['verify',root,'--plugin',plugin])).ready);
+  const report=await main(['verify',root,'--plugin',plugin]);
+  assert(report.ready);
+  assert.equal(report.workRoot.path,path.join(root,'小说'));
 });
 test('空库安装不主动开启全库历史，重复执行不产生快照',async t=>{
   const {root,plugin,read}=await fixture(t);
   await apply(root,plugin);
   assert.deepEqual(await read('.obsidian/community-plugins.json'),['penn']);
   assert.deepEqual(await fs.readdir(path.join(root,'.penn')),['threads']);
+  assert.deepEqual((await main(['verify',root,'--plugin',plugin])).workRoot,{path:root,relative:'',source:'default',usable:true});
   assert.deepEqual(await fs.readdir(path.join(root,'.obsidian/plugins/penn')),['main.js','manifest.json','styles.css']);
   assert.equal((await apply(root,plugin)).changed,false);
 });

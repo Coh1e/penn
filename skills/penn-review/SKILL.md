@@ -7,7 +7,7 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 ## 先看作品地图，再读文字
 
-**AI 接手顺序**　先读同版 penn-review/SKILL.md，在已授权的作品根运行 `node penn-review/scripts/review.cjs map 作品根`。安装前后都不要先打开库中任何笔记，README、档案也不例外。只按地图和本次授权读，consult 有明确用途才按需查，skip 和未标注不读。先核对插件的作品根，整个会话用同一根。
+**AI 接手顺序**　先读同版 penn-review/SKILL.md，在已授权的作品根运行 `node penn-review/scripts/review.cjs map 作品根`。安装前后都不要先打开库中任何笔记，README、档案也不例外。只按地图和本次授权读，consult 有明确用途才按需查，skip 和未标注不读。先核对插件的作品根，整个会话用同一根。安装后用 verify 的 workRoot.path 对齐插件实际读卡目录。默认是库根，文稿在子目录不等于卡片也在子目录。授权覆盖该根时从该根 map、交稿、复核，路径带作品子目录。若不在授权范围内或 usable 为 false，先请作者核对设置，不扩大范围或另建一套记录。
 
 交稿后必须回查 briefing 作品 --summary 的 handoffStatus、priorities 和 readingQueue。接手交稿包括完成能做的 links、premises、inspect、audit 和逐篇对读。只是等待作者选择，不等于这些已经做完。逐项核对，别为了清零强行下判断。不能处理的逐项说明。
 

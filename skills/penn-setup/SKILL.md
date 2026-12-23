@@ -5,9 +5,9 @@ description: 在作者指定的本地 Obsidian 库安装或升级 Penn（主笔�
 
 # Penn · 主笔安装与升级
 
-**AI 接手顺序**　先读同版 penn-review/SKILL.md，在已授权的作品根运行 `node penn-review/scripts/review.cjs map 作品根`。安装前后都不要先打开库中任何笔记，README、档案也不例外。只按地图和本次授权读，consult 有明确用途才按需查，skip 和未标注不读。先核对插件的作品根，整个会话用同一根。
+**AI 接手顺序**　先读同版 penn-review/SKILL.md，在已授权的作品根运行 `node penn-review/scripts/review.cjs map 作品根`。安装前后都不要先打开库中任何笔记，README、档案也不例外。只按地图和本次授权读，consult 有明确用途才按需查，skip 和未标注不读。先核对插件的作品根，整个会话用同一根。安装后用 verify 的 workRoot.path 对齐插件实际读卡目录。默认是库根，文稿在子目录不等于卡片也在子目录。授权覆盖该根时从该根 map、交稿、复核，路径带作品子目录。若不在授权范围内或 usable 为 false，先请作者核对设置，不扩大范围或另建一套记录。
 
-**AI handoff**　Read the matching penn-review/SKILL.md first. Run `node penn-review/scripts/review.cjs map WORK` on the authorized work root before opening any vault note, even a README or index, including during installation. Read only as authorized. Consult on demand for a concrete need. Skip excluded and unclassified files. Use the same work root as the plugin throughout.
+**AI handoff**　Read the matching penn-review/SKILL.md first. Run `node penn-review/scripts/review.cjs map WORK` on the authorized work root before opening any vault note, even a README or index, including during installation. Read only as authorized. Consult on demand for a concrete need. Skip excluded and unclassified files. Use the same work root as the plugin throughout. After setup use verify → workRoot.path for map, delivery and review. The plugin defaults to the vault root even for nested manuscripts. If the path exceeds permission or usable is false, confirm the setting with the author before writing. Never broaden access or start a second store.
 
 只操作用户指定的库。先分清库根和作品子目录。用户要求用副本时，先把可见笔记、附件、隐藏数据和配置复制到新的独立目录，以下命令只指向副本。保持原库不变。脚本使用 Node.js 18 或以上版本，路径以本技能所在目录为准。安装包自带插件。若从源码运行，先构建插件并在每条命令后加 `--plugin "项目的 dist/penn 绝对路径"`。
 

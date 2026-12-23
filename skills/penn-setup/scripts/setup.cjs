@@ -203,6 +203,19 @@ async function apply(root,plugin,afterStep) {
     throw Error(e.message+'。原内容保留，记录在 '+backup);
   }
 }
+async function workLocation(root){
+  try{
+    const config=await safePath(root,'.obsidian/plugins/penn/data.json');
+    const saved=await stat(config);
+    const rel=saved?(parse(await fs.readFile(config)).root??''):'';
+    check(typeof rel==='string'&&(!rel||rel.split('/').every(p=>!p.startsWith('.'))),'无效作品目录');
+    const dir=rel?await safePath(root,rel):root;
+    await directory(dir);
+    return {path:dir,relative:rel,source:saved?'settings':'default',usable:true};
+  }catch{
+    return {usable:false,warning:'作品目录设置不可用，请在插件设置中核对；不要写到猜测的目录。'};
+  }
+}
 async function main(args) {
   const [cmd,dir,flag,folder]=args;
   check(['plan','apply','verify','recover'].includes(cmd) && dir &&
@@ -215,7 +228,8 @@ async function main(args) {
   const {tasks,version,data}=await plan(root,plugin);
   const changes=tasks.map(t=>({path:t.rel,action:!t.next?'archive':!t.old?'install':'replace'}));
   if(cmd==='verify')check(!changes.length,'仍有待安装的项目 '+changes.map(t=>t.path).join('、'));
-  return {version,data,changes,ready:!changes.length,next:'读取笔记前用 penn-review/scripts/review.cjs map 作品根，勿按文件名猜入口。'};
+  return {version,data,changes,ready:!changes.length,workRoot:await workLocation(root),
+    next:'先核对 workRoot.path 是否在授权范围内。它是插件查卡的位置，默认是库根。核对后用 penn-review/scripts/review.cjs map 同一根，切勿按文件名猜测。'};
 }
 if(require.main===module)main(process.argv.slice(2))
   .then(result=>console.log(JSON.stringify(result,null,2)))
