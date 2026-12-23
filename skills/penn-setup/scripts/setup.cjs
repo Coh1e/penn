@@ -215,7 +215,7 @@ async function main(args) {
   const {tasks,version,data}=await plan(root,plugin);
   const changes=tasks.map(t=>({path:t.rel,action:!t.next?'archive':!t.old?'install':'replace'}));
   if(cmd==='verify')check(!changes.length,'仍有待安装的项目 '+changes.map(t=>t.path).join('、'));
-  return {version,data,changes,ready:!changes.length};
+  return {version,data,changes,ready:!changes.length,next:'读取笔记前用 penn-review/scripts/review.cjs map 作品根，勿按文件名猜入口。'};
 }
 if(require.main===module)main(process.argv.slice(2))
   .then(result=>console.log(JSON.stringify(result,null,2)))

@@ -7,6 +7,10 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 ## 先看作品地图，再读文字
 
+**AI 接手顺序**　先读同版 penn-review/SKILL.md，在已授权的作品根运行 `node penn-review/scripts/review.cjs map 作品根`。安装前后都不要先打开库中任何笔记，README、档案也不例外。只按地图和本次授权读，consult 有明确用途才按需查，skip 和未标注不读。先核对插件的作品根，整个会话用同一根。
+
+交稿后必须回查 briefing 作品 --summary 的 handoffStatus、priorities 和 readingQueue。接手交稿包括完成能做的 links、premises、inspect、audit 和逐篇对读。只是等待作者选择，不等于这些已经做完。逐项核对，别为了清零强行下判断。不能处理的逐项说明。
+
 作者要求接手并在 Penn 内交稿时，常规操作包括记录真实阅读进度、提案依据、复核与交接，除非作者另有限制。只问意见、只读或明确不留记录时不写。penn-edit: read 限制对材料发言、交稿，不妨碍在 .penn 记读到哪。读完一批或交稿后查 briefing 作品 --summary 的 readingQueue。close 逐段读完才用 mark-read close，read 按实际查阅用 checked 并说明范围。看过文件不等于登记过；未读、只读一部分、已读未登记要分清。最后核对提案依据和作者决定，报告仍待选择的卡，不要代选。
 
 0.22.0 起，主笔先用 `node scripts/review.cjs map 作品目录` 探测 Markdown 头部。未标注、字段重复、属性无效的文件列为待分类，不自动读取。旧库需作者先分类，不能自动补写或默认为正文。作者的 Obsidian 文件和备份照旧。目录可读范围由人授权。不得用其他工具绕过 skip、未标注或授权边界。混合目录不要直接全盘搜索。若旧说明与此冲突，以此为准。

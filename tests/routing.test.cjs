@@ -54,6 +54,8 @@ test('资料不配对，正文仍跨回，跳过后旧引文不外带',async t=>
   close(p);close(m);close(q);
   const z=b();
   assert.equal(z.summary.manuscript.complete,2);
+  assert.ok(z.summary.handoffStatus.reviewTasks>0);
+  assert.equal(z.summary.handoffStatus.pendingChoices,1);
   assert.deepEqual(z.summary.readingQueue,[]);
   assert.deepEqual(z.summary.rereadChecks[0].pending,[q]);
   assert.deepEqual(z.summary.echoChecks,[]);

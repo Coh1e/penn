@@ -5,6 +5,10 @@ description: 在作者指定的本地 Obsidian 库安装或升级 Penn（主笔�
 
 # Penn · 主笔安装与升级
 
+**AI 接手顺序**　先读同版 penn-review/SKILL.md，在已授权的作品根运行 `node penn-review/scripts/review.cjs map 作品根`。安装前后都不要先打开库中任何笔记，README、档案也不例外。只按地图和本次授权读，consult 有明确用途才按需查，skip 和未标注不读。先核对插件的作品根，整个会话用同一根。
+
+**AI handoff**　Read the matching penn-review/SKILL.md first. Run `node penn-review/scripts/review.cjs map WORK` on the authorized work root before opening any vault note, even a README or index, including during installation. Read only as authorized. Consult on demand for a concrete need. Skip excluded and unclassified files. Use the same work root as the plugin throughout.
+
 只操作用户指定的库。先分清库根和作品子目录。用户要求用副本时，先把可见笔记、附件、隐藏数据和配置复制到新的独立目录，以下命令只指向副本。保持原库不变。脚本使用 Node.js 18 或以上版本，路径以本技能所在目录为准。安装包自带插件。若从源码运行，先构建插件并在每条命令后加 `--plugin "项目的 dist/penn 绝对路径"`。
 
 ## 先检查

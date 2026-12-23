@@ -561,6 +561,15 @@ async function main([command,root,...args]) {
       missingReadings:missingReadings.length,unreadFiles:handoff.unread.length,
       questions:handoff.questions.length,warnings:warnings.length
     };
+    if(inventory.scope){
+      const todo=priorities.length+readingQueue.length;
+      summary.handoffStatus={
+        reviewTasks:priorities.length,readingTasks:readingQueue.length,
+        pendingChoices:summary.awaitingChoice.length,unclassified:inventory.scope.errors,
+        next:todo?'尚有未核工作。逐项查看 priorities 和 readingQueue，待作者选择不能代替复核。':
+          '核对警告和未分类项，说明实际范围，不替作者选择。'
+      };
+    }
     if(args.length)return {summary,warnings,priorities:priorities.map(({task,path,candidate,draft,id,topic,openedBy})=>
       ({task,path,candidate,draft,id,topic,openedBy}))};
     return {summary,generation,revision:review.revision,memoryCursor:model.cursor,handoff,impactGroups,identityAlerts,warnings,priorities,files,missingThreads,missingReadings,
@@ -812,7 +821,7 @@ async function main([command,root,...args]) {
   }
   const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,topics,creation,replaces,deferCandidate,generation,reviewed},file);
   return {id:result.id,path:result.path,message:result.messages.at(-1),
-    next:kind==='candidate'?'交稿已写入。写作协作收尾要记录实际进度，查 briefing --summary 的 readingQueue，正文逐段读完用 mark-read close，资料按实际核对用 checked，不虚报。请查 briefing，分别核对作者决定 links、作品理解 premises、inspect，按独立问题登记 issue 或沿用原 ID，未采纳不结案。':undefined};
+    next:kind==='candidate'?'交稿已写入，复核尚未完成。先按 briefing --summary 的 handoffStatus 和 priorities 逐项核实。零警告不等于零任务。写作协作收尾要记录实际进度，查 briefing --summary 的 readingQueue，正文逐段读完用 mark-read close，资料按实际核对用 checked，不虚报。请查 briefing，分别核对作者决定 links、作品理解 premises、inspect，按独立问题登记 issue 或沿用原 ID，未采纳不结案。':undefined};
 }
 
 // Classify before constructing the full-work model, never after a source read.
