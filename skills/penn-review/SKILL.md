@@ -65,6 +65,12 @@ penn-edit: discuss
 
 全作授权下用 briefing 取 generation，reading 作品 路径 --text 取 version。结束活动的单篇轮次后再开卡。先备妥稿子。以 review.cjs 执行下列两步，参数各自独立传递，跨行保留换行。
 
+### 从资料起笔（0.22.4）
+
+只有资料时先读入口和纲领。逐条分清作者已定、可试、待核与本回新添。constraint 说明资料用途，不代表每项均已批准。用人物眼下要办的事带出关系，按场上人当时所知写。把伏笔放进当下就有用的动作。交稿后另记物件去向、知情人和悬项，注明只在候选中成立，勿回填成定稿。
+
+作者授权试写新章时，可在指定作品内独占新建 Markdown（wx，绝不覆盖），只写三行头部 ---、penn-role: chapter、--- 和末尾换行，已知章序则在结束线前加 penn-order。已有空章直接复用。先查 list --all 续原卡。用 reading 取版本，再执行 `opening 作品 路径 version generation 试写理由`，按下文 pitch 的第二步交完整候选，含回目。勿塞假原文，勿标空章已精读。仅允许可建议的空白正文。交稿前若作者已动笔，重读再议。插件和工具包均须升级。
+
 1. `pitch 作品 路径 version generation 唯一连续原文 改稿理由`。返回 id、parent 和 pending。理由标为 AI，写出具体毛病、收益与代价。原文不唯一就扩大选区，候选补回没有改动的部分。已有重叠讨论先读原卡。
 2. pending 为真且原卡末条仍是自己的待交提案时，用 `respond 作品 id parent version candidate 完整替代稿 --generation generation --creation proposal`，依实际依据加 --basis、--topic 等。中断后先 list 找回 initiative 开头的卡，勿重复投递。核对 briefing 和原卡，完成常规复核。只写交接笔记不会生成可采纳的候选。正文仍由作者决定。
 

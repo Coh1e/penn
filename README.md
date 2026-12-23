@@ -6,11 +6,11 @@
 
 **在 Obsidian 里圈一句话，和 AI 在原处讨论。你点「采纳」，正文才会变。**
 
-[![Penn 0.22.3](https://img.shields.io/badge/Penn-0.22.3-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.22.3)
+[![Penn 0.22.4](https://img.shields.io/badge/Penn-0.22.4-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.22.4)
 ![Obsidian Desktop 1.12.7+](https://img.shields.io/badge/Obsidian_desktop-1.12.7%2B-7252ba)
 ![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-44546a)
 
-**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.22.3/penn-0.22.3.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
+**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.22.4/penn-0.22.4.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
 
 </div>
 
@@ -24,7 +24,7 @@
 
 第二个「父亲」有点近。换成「靠窗」，再试试「窗边」。把两句连起来读，你也许还是喜欢原来那一双。
 
-也可以请主笔自己找一处最值得改的地方。它会把理由和试稿留在原文旁，由你试读、取舍。主动提案需要插件和完整包都升级到 0.22.3 或以上。
+也可以请主笔自己找一处最值得改的地方。它会把理由和试稿留在原文旁，由你试读、取舍。主动提案请使用配套的插件和完整包。
 
 | 圈选 · 先问清意思 | 试改 · 留下自己的版本 | 采纳 · 也能撤销 |
 | :---: | :---: | :---: |
@@ -34,7 +34,9 @@
 
 ## 从第一条批注开始
 
-**0.22.3 起，先在 Markdown 顶部标明用途。** 接手并交稿包括记录实际阅读进度和复核结果。只想听意见时可指定只读。旧稿未标注时主笔只探测头部。正文最少写下面三行，已有属性就把中间一行并入。人物卡、大纲、风格、按需查阅与跳过见[作品地图](docs/guide.md#先看作品地图再读文字)。
+只有资料也能试写。请主笔新开一章，把整回交作候选，采纳前正文留空。请同步升级插件和完整包。
+
+**0.22.0 起，先在 Markdown 顶部标明用途。** 接手并交稿包括记录实际阅读进度和复核结果。只想听意见时可指定只读。旧稿未标注时主笔只探测头部。正文最少写下面三行，已有属性就把中间一行并入。人物卡、大纲、风格、按需查阅与跳过见[作品地图](docs/guide.md#先看作品地图再读文字)。
 
 ```yaml
 ---
@@ -67,4 +69,4 @@ https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn-resume.md
 
 AI 服务可能收到它读取的稿件和批注。只授权需要讨论的作品目录。全库时光机默认关闭，开启后会记录整个库，恢复也会影响整个库。
 
-[仅下载 Obsidian 插件](https://github.com/Coh1e/penn/releases/download/v0.22.3/penn-obsidian-0.22.3.zip) · 适合手动安装。让 AI 回复批注还需要完整包里的 `penn-review`。
+[仅下载 Obsidian 插件](https://github.com/Coh1e/penn/releases/download/v0.22.4/penn-obsidian-0.22.4.zip) · 适合手动安装。让 AI 回复批注还需要完整包里的 `penn-review`。

@@ -13,6 +13,7 @@ const {policies}=require('./penn.cjs');
 const memory=require('./understanding.cjs');
 const usage = [
   'node review.cjs map <作品根目录>',
+  'node review.cjs opening <作品根目录> <空章路径> <version> <generation> <试写理由>',
   'node review.cjs pitch <作品根目录> <路径> <version> <generation> <唯一连续原文> <改稿理由>',
   'node review.cjs issues <作品根目录> [问题ID]',
   'node review.cjs issue <作品根目录> <memoryCursor> new open <问题> <候选> [--correction key] [--repair openedBy] [--impact issueId] [--topic 主题]',
@@ -732,7 +733,11 @@ async function main([command,root,...args]) {
     if(command==='audit' && params.length>=4)params.push(memory.linked);
     return annotateFile(root,()=>work.annotate(revision,command,...params));
   }
-  if(command==='pitch'){
+  if(command==='opening'||command==='pitch'){
+    if(command==='opening'){
+      if(args.length!==4)throw Error(usage);
+      args.splice(3,0,null);
+    }
     if(args.length!==5)throw Error(usage);
     const t=await annotateFile(root,()=>openWork(root).pitch(...args));
     return {id:t.id,path:t.path,parent:t.messages.at(-1).id,version:t.version,pending:isPending(t),

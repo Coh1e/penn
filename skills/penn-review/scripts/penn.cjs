@@ -277,7 +277,8 @@ function validateStart(head,id) {
   note(head.path);
   validateAnchor(head.anchor);
   validateMessage(head.comment,null);
-  if(head.comment.role==='ai')check(head.version===head.comment.version&&head.anchor.quote.trim(),'主笔提案与原稿不符');
+  if(head.comment.role==='ai')check(head.version===head.comment.version&&(head.anchor.quote.trim()||
+    (head.anchor.opening===true&&head.anchor.unique===false&&head.anchor.quote===''&&!head.anchor.after)),'主笔提案与原稿不符');
 }
 
 function validateAnchor(a) {
@@ -692,15 +693,21 @@ function openWork(root) {
     check(run===await generation(root),'请刷新 generation');
     const text=normalize(await source(file));
     check(digest(text)===version,'原稿已变化，请重新读取');
-    const from=uniqueOffset(text,normalize(value(quote)));
+    const opening=quote===null;
+    if(opening)check(policy?.guard(file,'suggest').scene&&!text.slice(policy.offset(file,text)).trim(),
+      'opening 仅用于已声明且允许试稿的空白正文');
+    const from=opening?text.length:uniqueOffset(text,normalize(value(quote)));
     check(from>=0,'请提供唯一、连续的原文');
-    const anchor=anchorOf(text,from,from+normalize(quote).length);
+    const anchor=anchorOf(text,from,opening?from:from+normalize(quote).length);
+    // A first draft must never drift ahead of intervening author prose.
+    if(opening)Object.assign(anchor,{opening:true,unique:false});
     if(policy)check(from>=policy.offset(file,text),'不能为元数据发起试稿');
     const {threads,warnings}=await list(file);
     check(!warnings.length,'请先核对批注警告');
     for(const t of threads){
       const p=locate(t,text);
-      if(!p||p.from>=anchor.to||p.to<=from)continue;
+      if(!p&&opening)throw Error('先核对失位讨论 '+t.id);
+      if(!p||(!opening&&(p.from>=anchor.to||p.to<=from)))continue;
       if(p.from===from&&p.to===anchor.to&&t.messages[0].initiative&&
         t.messages[0].body===body&&t.version===version)return t;
       throw Error('此处已有讨论，请先核对原卡 '+t.id);

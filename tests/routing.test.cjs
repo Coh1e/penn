@@ -100,3 +100,28 @@ test('跳过的 Markdown 只读取到头部结束，旧库不默认放行',async
     assert.equal(counts[path.join(root,'旧.md')],1);
   }finally{fs.openSync=open;fs.readSync=read}
 });
+
+test('opening delivers a first draft without touching prose or following a changed header anchor',async t=>{
+  const {put,read,run,root,work}=fixture(t);
+  const p='first.md',text=put(p,'chapter',''),r=read(p);
+  const start=()=>run('opening',p,r.version,r.generation,'试写');
+  const x=start();
+  assert.equal(start().id,x.id);
+  assert.throws(()=>run('opening',p,r.version,r.generation,'另写'));
+  run('respond',x.id,x.parent,x.version,'candidate','初稿。','--generation',r.generation,'--creation','proposal');
+  assert.equal(fs.readFileSync(path.join(root,p),'utf8'),text);
+  const thread=await work.get(x.id);
+  assert.equal(work.locate(thread,text).from,text.length);
+  assert.equal(work.locate(thread,text+'作者新写。'),null);
+  const {positionOf}=require('../skills/penn-review/scripts/penn.cjs');
+  const body='初稿。',changed=text+body;
+  fs.writeFileSync(path.join(root,p),changed);
+  await work.record(thread,{kind:'accept',candidate:thread.messages.at(-1).id,body,original:'',insert:body,
+    before:positionOf(text,text.length,text.length),position:positionOf(changed,text.length,changed.length)});
+  assert.equal((await work.get(x.id)).adopted.insert,body);
+  for(const [role,body] of [['chapter','已有正文'],['guide\npenn-edit: suggest',''],['chapter\npenn-edit: read','']]){
+    put('other.md',role,body);
+    const v=read('other.md');
+    assert.throws(()=>run('opening','other.md',v.version,v.generation,'试写'));
+  }
+});
