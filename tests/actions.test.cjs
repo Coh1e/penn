@@ -1106,3 +1106,19 @@ test('花园：首稿沉默单列待选，回复、改写或采纳后不再催�
   await work.reply({id:h2.id,parent:c.messages.at(-1).id,body:'不用改'});
   assert.deepEqual(summary().awaitingChoice,[]);
 });
+
+test('老殘遊記：跨行尋找中文線索，保留實體行號與逐字引證',async t=>{
+  const {filename,thread,run}=await setup(t),brief=()=>run('briefing');
+  run('understand',brief().memoryCursor,'new','fact','𠮷家','催押','待查','證詞',
+    '--quote',name,thread.version,'父亲','--watch','站籠','--watch','黃人瑞');
+  const chapter='第七回.md',f=path.join(path.dirname(filename),chapter);
+  await fs.writeFile(f,'開頭\r\n上了站\r\n籠了。\r\n黃\n人\n瑞問。\n𠮷\n家');
+  const hit=brief().handoff.leads[0].hits[0];
+  assert.equal(hit.path,chapter);
+  assert.deepEqual(hit.lines,[2,3,4,5,6,7,8]);
+  assert.deepEqual(hit.terms,['站籠','黃人瑞','𠮷家']);
+  assert.equal(hit.level,'review');
+  assert.throws(()=>run('understand',brief().memoryCursor,'new','fact','證人','器具','查','照錄','--quote',chapter,run('reading',chapter).version,'站籠'));
+  await fs.writeFile(f,'上了站\n\n籠了。黃  \n人瑞問。');
+  assert.equal(brief().handoff.leads.length,0);
+});

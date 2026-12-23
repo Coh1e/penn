@@ -145,7 +145,8 @@ async function ready(win) {
   await win.waitForFunction(() => !!window.app.plugins?.plugins?.penn);
   await win.setViewportSize({width:1080,height:1200});
   await openNote(win);
-  await win.evaluate(() => window.app.workspace.leftSplit?.collapse?.());
+  await win.evaluate(() => { window.app.workspace.leftSplit?.collapse?.(); });
+  await win.waitForFunction(() => !window.app.workspace.leftSplit || window.app.workspace.leftSplit.collapsed);
 }
 
 async function command(win, name) {

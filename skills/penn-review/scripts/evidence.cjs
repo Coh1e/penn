@@ -50,7 +50,10 @@ function terms(entry) {
   const text=[entry.claim,entry.scope,...entry.authors.map(a=>a.part??a.quote)].join(' ').toLowerCase();
   for(const word of text.match(/[\p{Script=Han}]+|[a-z0-9]{3,}/gu)??[]) {
     if(/[a-z0-9]/.test(word))result.add(word);
-    else for(let i=1;i<word.length;i++)result.add(word.slice(i-1,i+1));
+    else {
+      const chars=[...word];
+      for(let i=1;i<chars.length;i++)result.add(chars[i-1]+chars[i]);
+    }
   }
   return [...result].filter(t=>!['可以','时间','知道','以写','这里','作者','不是','一个','我们','没有','本章','的动','角色','人物','the','and','for','with','that','this'].includes(t)||entry.watch?.includes(t));
 }
@@ -63,7 +66,28 @@ async function corpus(work,files,threads) {
   }
   for(const t of threads)for(const m of t.messages)if(m.role==='author')
     sources.push({id:m.id,path:t.path,thread:t.id,message:m.id,text:m.body.toLowerCase()});
-  for(const s of sources)s.lines=s.text.split('\n');
+  // Fold only a single newline between Han characters for finding leads.
+  // Keep physical lines for citations, fingerprints and the editor.
+  for(const s of sources) {
+    s.lines=s.text.split('\n');
+    s.wraps=[];
+    let offset=0;
+    const parts=[];
+    for(const [line,raw] of s.lines.entries()) {
+      const next=s.lines[line+1];
+      if(next===undefined){parts.push(raw);break;}
+      const part=raw.replace(/\r$/,'');
+      if(/\p{Script=Han}$/u.test(part)&&/^\p{Script=Han}/u.test(next)){
+        parts.push(part);
+        offset+=part.length;
+        s.wraps.push({pos:offset,line});
+      }else{
+        parts.push(raw,'\n');
+        offset+=raw.length+1;
+      }
+    }
+    s.joined=parts.join('');
+  }
   return sources;
 }
 // Store fingerprints, not a second copy of the book. Matching is a prompt
@@ -72,10 +96,21 @@ function scan(e,sources) {
   if(!e.watch?.length && !['inference','preference','intent','knowledge','question'].includes(e.kind))return [];
   const words=terms(e),hits=[];
   for(const s of sources) {
-    const matches=words.filter(w=>s.text.includes(w));
+    const matches=words.filter(w=>s.text.includes(w)||s.joined.includes(w));
     if(!matches.length)continue;
-    const lines=[];
-    for(const [n,line] of s.lines.entries())if(matches.some(w=>line.includes(w)))lines.push(n);
+    const found=new Set();
+    for(const [n,line] of s.lines.entries())if(matches.some(w=>line.includes(w)))found.add(n);
+    for(const {pos,line} of s.wraps) {
+      for(const word of matches) {
+        const start=Math.max(0,pos-word.length+1);
+        const at=s.joined.slice(start,pos+word.length-1).indexOf(word);
+        if(at<0)continue;
+        found.add(line);
+        found.add(line+1);
+        break;
+      }
+    }
+    const lines=[...found].sort((a,b)=>a-b);
     hits.push({id:s.id,path:s.path,thread:s.thread,message:s.message,line:lines[0]+1,lines:lines.slice(0,10).map(n=>n+1),
       terms:matches.slice(0,10),signature:hash([s.id,...lines.map(n=>s.lines[n])])});
   }

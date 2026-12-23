@@ -97,7 +97,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.21.13. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.21.14. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -472,3 +472,11 @@ Run **Penn · 主笔: 显示时光机侧栏** and open a file revision in a read
 **从此刻继续写 immediately restores the entire vault.** Save current work and expand the impact count in the bottom bar to inspect files that will change, return or move out. To undo, choose **撤销恢复** in the notification or run **撤销上次全库恢复** during the same session. Later edits block quick undo.
 
 [Back to Penn](../README.en.md)
+
+<!-- bundle:0.21.14 -->
+### How do you read subtext in Chinese dialogue?
+
+For Chinese dialogue, read the surrounding forms of address, particles, pauses and actions. Distinguish the speaker, the person retelling the scene and who gets to answer. Read both versions aloud and identify a possible reading the edit removes. Compare the same speaker with a different listener. Look for passages where the author speaks plainly. Record local choices, recurring techniques and the editor’s explicit preferences separately.
+
+In 0.21.14, lead matching can span one line break (LF or CRLF) between Han characters. It does not bridge blank lines. Read the matching lines in context. Keep line breaks in exact quotations. A miss cannot rule out counterevidence. A hit cannot establish motive.
+<!-- /bundle -->
