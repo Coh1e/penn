@@ -97,7 +97,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.21.15. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.21.16. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -473,13 +473,15 @@ Run **Penn · 主笔: 显示时光机侧栏** and open a file revision in a read
 
 [Back to Penn](../README.en.md)
 
-<!-- bundle:0.21.15 -->
+<!-- bundle:0.21.16 -->
 ### How do you read subtext in Chinese dialogue?
 
 For Chinese dialogue, read the surrounding forms of address, particles, pauses and actions. Distinguish the speaker, the person retelling the scene and who gets to answer. Read both versions aloud and identify a possible reading the edit removes. Compare the same speaker with a different listener. Look for passages where the author speaks plainly. Record local choices, recurring techniques and the editor’s explicit preferences separately.
 
-In 0.21.15, lead matching can span one line break (LF or CRLF) between Han characters. It does not bridge blank lines. Read the matching lines in context. Keep line breaks in exact quotations. A miss cannot rule out counterevidence. A hit cannot establish motive.
+In 0.21.16, lead matching can span one line break (LF or CRLF) between Han characters. It does not bridge blank lines. Read the matching lines in context. Keep line breaks in exact quotations. A miss cannot rule out counterevidence. A hit cannot establish motive.
 At handoff, check summary.pending. doneWithoutReply lists threads whose last author message is marked done without a reply. Read the message and reason. Respect a request to stop. Check new messages again. Mark done only after handling the request.
 
 For at least 24 Han characters across the claim, scope and author excerpts, scattered automatic two-character matches in manuscripts are references. Four consecutive matching characters or an explicit --watch match still trigger review. Use --watch for short names, aliases and key objects. Check author messages, relations and changed quotations separately. Weak leads remain available. Read the scene again before editing.
+
+Before handing off and on resuming, test the latest editorial judgment against the draft even if the queue is empty. Separate actions, timing and motives. For “not yet”, “already”, “only then” or “because”, locate both passages and read the intervening scene for counterevidence. Distinguish when something happened, when a character learned it and when the reader heard about it. A later report that something is ready does not date its preparation. Remove unsupported sequences from the judgment and handoff. Recheck affected proposals and adopted prose. Verify each final claim against the text. An empty queue cannot establish accuracy.
 <!-- /bundle -->
