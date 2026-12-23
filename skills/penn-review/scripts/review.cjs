@@ -616,8 +616,8 @@ async function main([command,root,...args]) {
           '核对警告和未分类项，说明实际范围，不替作者选择。'
       };
     }
-    if(args.length)return {summary,warnings,priorities:priorities.map(({task,path,candidate,draft,id,topic,openedBy})=>
-      ({task,path,candidate,draft,id,topic,openedBy}))};
+    if(args.length)return {summary,warnings,priorities:priorities.map(({task,path,candidate,draft,id,topic,openedBy,key,keys})=>
+      ({task,path,candidate,draft,id,topic,openedBy,key,keys}))};
     return {summary,generation,revision:review.revision,memoryCursor:model.cursor,handoff,impactGroups,identityAlerts,warnings,priorities,files,missingThreads,missingReadings,
       discussions,inbox:messages.items,outstanding,candidates,
       unlinked:review.unlinkedCandidates,acceptedIssues:review.acceptedIssues,
@@ -948,8 +948,8 @@ function compactHandoff({summary,generation,revision,memoryCursor,handoff,warnin
       tracks:(tracks??[]).map(({kind,id,path,withheld})=>withheld?{withheld}:{kind,id,path})};
   };
   return {summary,generation,revision,memoryCursor,warnings,withheld,
-    priorities:priorities.map(({task,path,candidate,draft,id,topic,openedBy,withheld})=>
-      ({task,path,candidate,draft,id,topic,openedBy,withheld})),
+    priorities:priorities.map(({task,path,candidate,draft,id,topic,openedBy,key,keys,withheld})=>
+      ({task,path,candidate,draft,id,topic,openedBy,key,keys,withheld})),
     handoff:{current:handoff.current.map(brief),notes:handoff.notes.map(brief),
       questions:handoff.questions.map(brief),
       recheck:handoff.recheck.map(({topic,id,kind,withheld})=>({topic,id,kind,withheld}))}};

@@ -198,3 +198,16 @@ test('draft reads an empty chapter proposal in exact pages, not a different manu
   put('a.md','private','');
   assert.throws(()=>run('draft','a.md',id));
 });
+
+test('abbreviated briefings keep independent evidence identifiers',t=>{
+  const {put,read,run,close,b}=fixture(t);
+  const quote='鼓不打不響，鐘不撞不鳴。';
+  put('a.md','chapter',quote);
+  const r=read('a.md'),x=run('pitch','a.md',r.version,r.generation,quote,'缩短');
+  run('respond',x.id,x.parent,x.version,'candidate','敲鼓。');
+  for(const f of ['b.md','c.md']){put(f,'chapter',quote);close(f)}
+  const keys=x=>x.priorities.map(i=>i.key).filter(Boolean).sort();
+  const full=keys(b());
+  assert.ok(new Set(full).size>=2);
+  for(const flag of ['--summary','--handoff'])assert.deepEqual(keys(run('briefing',flag)),full);
+});

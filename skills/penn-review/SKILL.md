@@ -69,6 +69,8 @@ penn-edit: discuss
 
 ### 接着写下一回
 
+0.22.11 起，--summary 和 --handoff 的 priorities 均保留 key 和 keys。同章同候选下的多项复核可能同名。按标识逐项对照 corrections、照应或下游证据，勿按任务名称去重。
+
 空章可能已有整回试稿。0.22.10 起从 summary.awaitingChoice 取 path 和 candidate，运行 `draft 作品 路径 候选ID [offset]`。从 0 开始，按 nextOffset 续读到 null，直接拼接 text，不增删换行。只读原候选。续写前另查 list --all 中的试改、采纳与当前正文。
 
 章内采纳对比会统一换行格式并忽略开头的 BOM。先查具体差异，再推断作者用意。仅有排版调整不代表作者改了主意。

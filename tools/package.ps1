@@ -25,13 +25,13 @@ Set-Content "$bundle/VERSION" $version -Encoding ascii
 foreach ($lang in 'zh','en') {
     $guide = Get-Content "$Wiki/$lang/penn.md" -Raw -Encoding utf8
     # This patch extends the matching 0.21.18 operating guide in the bundle only.
-    if ($version -eq '0.22.10' -and !$guide.Contains("## Penn $version ") -and $guide.Contains('## Penn 0.21.18 ')) {
+    if ($version -eq '0.22.11' -and !$guide.Contains("## Penn $version ") -and $guide.Contains('## Penn 0.21.18 ')) {
         $doc = if ($lang -eq 'zh') { 'guide.md' } else { 'guide.en.md' }
         $local = Get-Content "$root/docs/$doc" -Raw -Encoding utf8
-        $section = [regex]::Match($local, '(?s)<!-- bundle:0\.22\.10 -->(.*?)<!-- /bundle -->')
+        $section = [regex]::Match($local, '(?s)<!-- bundle:0\.22\.11 -->(.*?)<!-- /bundle -->')
         if (!$section.Success) { throw "Missing bundle notes ($lang)" }
         $guide = $guide.Replace('0.21.18',$version)
-        $guide = $guide -replace '(?m)^(## Penn 0\.22\.10 [^\r\n]+)', ('$1' + "`n`n" + ($section.Groups[1].Value.Trim() -replace '(?m)^## ', '### '))
+        $guide = $guide -replace '(?m)^(## Penn 0\.22\.11 [^\r\n]+)', ('$1' + "`n`n" + ($section.Groups[1].Value.Trim() -replace '(?m)^## ', '### '))
     }
     if (!$guide.Contains("## Penn $version ")) { throw "Guide version mismatch ($lang)" }
     $guide = ($guide -split '(?m)^## Penn ',2)[1]
