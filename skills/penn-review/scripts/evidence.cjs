@@ -45,9 +45,20 @@ function bind(index,kind,id) {
   ensure(item,'找不到进度或选择依据 '+kind);
   return item;
 }
+function claimText(entry) {
+  return [entry.claim,entry.scope,...entry.authors.map(a=>a.part??a.quote)].join(' ').toLowerCase();
+}
+// Two scattered bigrams are common in chapter-length sources. For a long
+// Chinese note require a phrase, an explicit watch or a non-Han keyword.
+// Keep weak hits visible and keep the original signature for saved rulings.
+function phrases(entry) {
+  const runs=claimText(entry).match(/\p{Script=Han}+/gu)??[];
+  if(runs.reduce((n,r)=>n+[...r].length,0)<24)return null;
+  return runs.flatMap(r=>[...r.matchAll(/(?=(\p{Script=Han}{4}))/gu)].map(m=>m[1]));
+}
 function terms(entry) {
   const result=new Set(entry.watch?.map(x=>x.toLowerCase()));
-  const text=[entry.claim,entry.scope,...entry.authors.map(a=>a.part??a.quote)].join(' ').toLowerCase();
+  const text=claimText(entry);
   for(const word of text.match(/[\p{Script=Han}]+|[a-z0-9]{3,}/gu)??[]) {
     if(/[a-z0-9]/.test(word))result.add(word);
     else {
@@ -94,7 +105,7 @@ async function corpus(work,files,threads) {
 // to read the context, never a semantic verdict.
 function scan(e,sources) {
   if(!e.watch?.length && !['inference','preference','intent','knowledge','question'].includes(e.kind))return [];
-  const words=terms(e),hits=[];
+  const words=terms(e),hits=[],strong=phrases(e);
   for(const s of sources) {
     const matches=words.filter(w=>s.text.includes(w)||s.joined.includes(w));
     if(!matches.length)continue;
@@ -111,8 +122,10 @@ function scan(e,sources) {
       }
     }
     const lines=[...found].sort((a,b)=>a-b);
-    hits.push({id:s.id,path:s.path,thread:s.thread,message:s.message,line:lines[0]+1,lines:lines.slice(0,10).map(n=>n+1),
-      terms:matches.slice(0,10),signature:hash([s.id,...lines.map(n=>s.lines[n])])});
+    const phrase=strong&&!s.message&&strong.find(p=>s.joined.includes(p));
+    const weak=strong&&!s.message&&!phrase&&matches.every(t=>/^\p{Script=Han}{2}$/u.test(t)&&!e.watch?.includes(t));
+    hits.push({...(weak?{weak:true}:{}),id:s.id,path:s.path,thread:s.thread,message:s.message,line:lines[0]+1,lines:lines.slice(0,10).map(n=>n+1),
+      terms:(phrase?[phrase,...matches.filter(t=>t!==phrase)]:matches).slice(0,10),signature:hash([s.id,...lines.map(n=>s.lines[n])])});
   }
   return hits;
 }
@@ -146,7 +159,7 @@ function inspect(model,e,latest,events) {
     const ruling=model.rulings.get(lead.key);
     if(ruling?.status==='unrelated') {dismissed.push({...lead,reason:ruling.reason});return false;}
     const watched=lead.terms.some(t=>e.watch?.some(w=>w.toLowerCase()===t));
-    lead.level=watched || lead.terms.some(t=>t.length>=3) || lead.terms.length>=2?'review':'reference';
+    lead.level=!lead.weak&&(watched || lead.terms.some(t=>[...t].length>=3) || lead.terms.length>=2)?'review':'reference';
     return true;
   };
   const suggestions=related.filter(rank);

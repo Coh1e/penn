@@ -1122,3 +1122,23 @@ test('老殘遊記：跨行尋找中文線索，保留實體行號與逐字引�
   await fs.writeFile(f,'上了站\n\n籠了。黃  \n人瑞問。');
   assert.equal(brief().handoff.leads.length,0);
 });
+
+test('长笔记的散词仅供参考，连续短语和指定的别名仍提醒',async t=>{
+  const {filename,thread,run}=await setup(t),brief=()=>run('briefing');
+  run('understand',brief().memoryCursor,'new','inference','回目','他到了门口自己先说这是前日的事，坐在桌旁的人却问他谁来作证。','留意','复读',
+    '--quote',name,thread.version,'父亲','--watch','店家');
+  const f=path.join(path.dirname(filename),'后文.md');
+  const hit=async s=>{await fs.writeFile(f,s);return brief().handoff.leads[0].hits[0]};
+  assert.equal((await hit('到了晚上，自己读书。')).level,'reference');
+  assert.equal((await hit('誰来？店\n家。')).level,'review');
+  assert.equal((await hit('谁来\n作证？')).level,'review');
+});
+test('已处理未回话单列，再问仍需接手',async t=>{
+  const {run,thread,work}=await setup(t),summary=()=>run('briefing').summary;
+  run('progress',run('inbox').revision,thread.id,thread.messages[0].id,'done','decision','到此为止');
+  assert.deepEqual(summary().pending,[]);
+  assert.deepEqual(summary().doneWithoutReply,[thread.id]);
+  await work.reply({id:thread.id,parent:thread.messages.at(-1).id,body:'再问一句'});
+  assert.deepEqual(summary().pending,[thread.id]);
+  assert.deepEqual(summary().doneWithoutReply,[]);
+});

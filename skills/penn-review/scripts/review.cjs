@@ -470,6 +470,12 @@ async function main([command,root,...args]) {
       const matches=files.filter(r=>r.path!==row.path && r.reading?.version===row.reading.last.version).map(r=>r.path);
       if(matches.length)identityAlerts.push({path:row.path,currentVersion:row.reading.version,matches,reason:'旧版本在其他路径出现，请核对副本或旧名复用'});
     }
+    const doneWithoutReply=threads.filter(t=>{
+      const last=t.messages.at(-1);
+      if(last.role!=='author')return false;
+      const mark=t.actions?.findLast(a=>a.kind==='progress'&&a.message===last.id);
+      return mark?.generation===generation&&mark.status==='done';
+    }).map(t=>t.id);
     const discussions=threads.map(t=>({path:t.path,thread:t.id,quote:t.position?.anchor?.quote??t.anchor.quote,
       latest:t.messages.at(-1).id,pending:isPending(t),adopted:t.adopted?.candidate}));
     if(revisionOf(threads,await work.generation())!==review.revision)throw Error('讨论变化，请重新 briefing');
@@ -527,7 +533,8 @@ async function main([command,root,...args]) {
       priorities:priorities.length,toInspect:model.coverage.toInspect,
       openIssues:model.coverage.openIssues.map(i=>i.id),
       repairs:review.acceptedIssues.map(i=>i.openedBy),
-      pending:discussions.filter(t=>t.pending).map(t=>t.thread),
+      pending:discussions.filter(t=>t.pending&&!doneWithoutReply.includes(t.thread)).map(t=>t.thread),
+      doneWithoutReply,
       inbox:messages.items.map(i=>i.message),
       missingRelations:review.checks.filter(i=>i.missingRelation).map(i=>i.message),
       audit:candidates.map(r=>r.candidate),authorChecks:authorChecks.map(r=>r.candidate),unlinked:review.unlinkedCandidates.map(({candidate,classification})=>({candidate,classification})),
