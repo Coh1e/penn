@@ -566,6 +566,23 @@ async function main([command,root,...args]) {
       questions:handoff.questions.length,warnings:warnings.length
     };
     if(inventory.scope){
+      // Chapter order and live decisions are independent of free-form handoff notes.
+      const chapters=new Map(summary.manuscript.chapters.map(ch=>{
+        ch.accepted=[];
+        ch.awaitingChoice=[];
+        return [ch.path,ch];
+      }));
+      for(const row of model.coverage.candidates){
+        const chapter=chapters.get(row.path);
+        if(!chapter)continue;
+        if(row.awaitingChoice)chapter.awaitingChoice.push(row.candidate);
+        if(!row.adopted)continue;
+        const {original,accepted,current,location}=row.prose;
+        const known=typeof accepted==='string';
+        chapter.accepted.push({thread:row.thread,candidate:row.candidate,
+          editedBeforeAcceptance:known?original!==accepted:null,
+          current:!known||location!=='located'?'unknown':current===accepted?'matches':'changed'});
+      }
       const todo=priorities.length+readingQueue.length;
       summary.handoffStatus={
         reviewTasks:priorities.length,readingTasks:readingQueue.length,

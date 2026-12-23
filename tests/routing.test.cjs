@@ -117,10 +117,14 @@ test('opening delivers a first draft without touching prose or following a chang
   assert.equal(summary.manuscript.state,'no manuscript');
   assert.equal(summary.awaitingChoice.length,1);
   const thread=await work.get(x.id);
+  const id=thread.messages.at(-1).id;
+  assert.deepEqual(summary.manuscript.chapters[0].awaitingChoice,[id]);
+  assert.deepEqual(summary.manuscript.chapters[0].accepted,[]);
   assert.equal(work.locate(thread,text).from,text.length);
   assert.equal(work.locate(thread,text+'作者新写。'),null);
   const {positionOf}=require('../skills/penn-review/scripts/penn.cjs');
-  const body='初稿。',changed=text+body;
+  const body='改后。',changed=text+body;
+  await work.record(thread,{kind:'edit',candidate:id,body});
   fs.writeFileSync(path.join(root,p),changed);
   await work.record(thread,{kind:'accept',candidate:thread.messages.at(-1).id,body,original:'',insert:body,
     before:positionOf(text,text.length,text.length),position:positionOf(changed,text.length,changed.length)});
@@ -129,6 +133,10 @@ test('opening delivers a first draft without touching prose or following a chang
   assert.deepEqual(after.blankChapters,[]);
   assert.equal(after.readingQueue[0].path,p);
   assert.equal(after.manuscript.total,1);
+  assert.deepEqual(after.manuscript.chapters[0].awaitingChoice,[]);
+  assert.deepEqual(after.manuscript.chapters[0].accepted,[{thread:x.id,candidate:id,editedBeforeAcceptance:true,current:'matches'}]);
+  fs.writeFileSync(path.join(root,p),text+'另写。');
+  assert.equal(run('briefing','--summary').summary.manuscript.chapters[0].accepted[0].current,'unknown');
   for(const [role,body] of [['chapter','已有正文'],['guide\npenn-edit: suggest',''],['chapter\npenn-edit: read','']]){
     put('other.md',role,body);
     const v=read('other.md');
