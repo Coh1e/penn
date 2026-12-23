@@ -35,7 +35,7 @@ const usage = [
   'node review.cjs understand <作品根目录> <memoryCursor> <new|主题ID> <fact|knowledge|speech|intent|preference|inference|question|handoff> <范围> <判断> <下一处> <理由> [--quote 路径 版本 引文] [--author 讨论 作者消息 末条] [--uses 主题ID] [--watch 线索] [--entity 类型 名称 别名列表] [--author-part 讨论 作者消息 末条 原话片段] [--observation 候选ID 类型 理由] [--correction key] [--relation supports|refutes|limits|except|replaces|questions 主题ID] [--impact issueId] [--repair openedBy] [--candidate 候选ID] [--choice 候选ID] [--reading 路径]',
   'node review.cjs understand <作品根目录> <memoryCursor> <主题ID> withdraw <理由>',
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
-  'node review.cjs briefing <作品根目录> [--summary]',
+  'node review.cjs briefing <作品根目录> [--summary|--handoff]',
   'node review.cjs group-impact <作品根目录> <章节> <cursor> <问题名|-> <归组理由> <key>...',
   'node review.cjs impact <作品根目录> <章节> <cursor> <key> <pending|revise|verified|fixed|misread|kept|withdrawn|superseded|deferred> <理由>',
   'node review.cjs inventory <作品根目录> [--reading]',
@@ -895,8 +895,9 @@ async function run(args){
     if(policy.overview.skipped.length&&cmd!=='cancel-file')throw Error('库含范围外文件，不向 AI 展开全库历史。作者端备份不变。');
     if(['compare','at'].includes(cmd))policy.guard(params.at(-1));
   }
-  const result=await policies.run(policy,()=>main([cmd,dir,...params]));
-  if(!policy.overview.skipped.length)return result;
+  const compact=cmd==='briefing'&&params.length===1&&params[0]==='--handoff';
+  const result=await policies.run(policy,()=>main([cmd,dir,...(compact?[]:params)]));
+  if(!policy.overview.skipped.length)return compact?compactHandoff(result):result;
   // Previously readable notes can survive in decisions, candidate evidence and journal entries.
   const hidden=v=>v&&typeof v==='object'&&
     ([v.path,v.file,v.source,v.from,v.other].some(x=>typeof x==='string'&&policy.blocked(x))||
@@ -912,7 +913,26 @@ async function run(args){
   }
   const safe=clean(result);
   if(masked&&safe&&!Array.isArray(safe))safe.withheld=true;
-  return safe;
+  return compact?compactHandoff(safe):safe;
+}
+
+// Project only after normal scope filtering. Do not repeat prose, superseded advice or quotes.
+function compactHandoff({summary,generation,revision,memoryCursor,handoff,warnings,priorities,withheld}){
+  const stale=new Set((summary.nextChecks??[]).map(x=>x.topic));
+  const brief=item=>{
+    if(item.withheld)return {withheld:true};
+    const {topic,id,kind,status,scope,claim,next,passages,tracks}=item;
+    return {topic,id,kind,status,scope,claim,
+      ...(stale.has(topic)?{checkNext:true}:{next}),
+      sources:[...new Set((passages??[]).map(p=>p.path).filter(Boolean))],
+      tracks:(tracks??[]).map(({kind,id,path,withheld})=>withheld?{withheld}:{kind,id,path})};
+  };
+  return {summary,generation,revision,memoryCursor,warnings,withheld,
+    priorities:priorities.map(({task,path,candidate,draft,id,topic,openedBy,withheld})=>
+      ({task,path,candidate,draft,id,topic,openedBy,withheld})),
+    handoff:{current:handoff.current.map(brief),notes:handoff.notes.map(brief),
+      questions:handoff.questions.map(brief),
+      recheck:handoff.recheck.map(({topic,id,kind,withheld})=>({topic,id,kind,withheld}))}};
 }
 module.exports={main,run};
 if(require.main===module)run(process.argv.slice(2)).then(data=>process.stdout.write(JSON.stringify(data,null,2)+'\n'))

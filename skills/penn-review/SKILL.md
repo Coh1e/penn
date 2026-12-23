@@ -69,6 +69,8 @@ penn-edit: discuss
 
 ### 接着写下一回
 
+长篇先用 `briefing 作品 --handoff`（0.22.8）看摘要、游标、当前理解、交接、问题和依据索引。checkNext 表示旧催办暂不展示，按 nextChecks 查原主题。recheck 只给标识，查完整 briefing 或按主题取证。仍须按章精读实收正文。区分平行稿，逐场核对在场时刻、消息来路、物件去向。回看受赠人上次出现时和赠者的关系，交代两人之间新发生了什么。
+
 0.22.7 起，nextChecks 提醒旧交接的下一步点名某章后，该章又有采纳、撤销或重做。按 topic 回读原条，核对现稿后更新同一主题，保留仍成立的判断。只辅助匹配明确路径或唯一的中文章名（如第三回），未点名的依赖仍须主动查。跨章催办要用 --candidate 关联所指候选。写物件易手时把所有权与经手分开，回看双方为何愿意、能否拒绝。弃稿的细节未经本线正文支持不得沿用。
 
 先按 briefing --summary 的 manuscript.chapters 顺序核对现稿。0.22.6 起每章列出 accepted（采纳片段）和 awaitingChoice（未选候选 ID）。editedBeforeAcceptance 为真时用 coverage 对读 prose.original、accepted、current，查清作者改了哪几句。current 为 matches 只表示该处和采纳时一样，changed 或 unknown 必须回原文核实。空列表不能否定作者直接写的正文。旧交接里的下一步与实况冲突时更新原主题，跨章提醒要关联所指候选，勿让旧选择一直挂着。

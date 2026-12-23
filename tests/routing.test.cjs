@@ -80,6 +80,7 @@ test('用途与操作分别约束，按需选入，旧材料不得绕过新范�
   put(p,'private',body);
   const result=JSON.stringify(b());
   assert.ok(!result.includes(body)&&!result.includes('是不是已付款'));
+  assert.ok(!JSON.stringify(run('briefing','--handoff')).includes(body));
   put('查.md','research','应先核对');
   assert.equal(run('inventory','--consult','查.md','--reading').files[0].profile.use,'verify');
   assert.throws(()=>run('inventory','--consult',p,'--reading'));
@@ -141,6 +142,12 @@ test('opening delivers a first draft without touching prose or following a chang
   assert.deepEqual(after.blankChapters,[]);
   assert.ok(after.readingQueue.some(row=>row.path===p));
   assert.deepEqual(after.nextChecks.map(row=>row.topic),[note.topic]);
+  const compact=run('briefing','--handoff');
+  assert.equal(compact.memoryCursor,run('briefing').memoryCursor);
+  assert.equal(compact.handoff.notes.find(n=>n.topic===note.topic).checkNext,true);
+  assert.ok(!JSON.stringify(compact).includes('接第三回待选卡'));
+  assert.ok(!JSON.stringify(compact).includes('改后。'));
+  assert.equal(compact.handoff.notes.find(n=>n.topic!==note.topic).next,'接第十三回待选卡');
   run('understand',run('briefing').memoryCursor,note.topic,'handoff','前情','仍有约','第三回已采纳','核实','--candidate',other);
   assert.deepEqual(run('briefing','--summary').summary.nextChecks,[]);
   assert.equal(after.manuscript.total,2);
