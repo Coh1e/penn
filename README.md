@@ -6,11 +6,11 @@
 
 **在 Obsidian 里圈一句话，和 AI 在原处讨论。你点「采纳」，正文才会变。**
 
-[![Penn 0.22.9](https://img.shields.io/badge/Penn-0.22.9-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.22.9)
+[![Penn 0.22.10](https://img.shields.io/badge/Penn-0.22.10-23685d)](https://github.com/Coh1e/penn/releases/tag/v0.22.10)
 ![Obsidian Desktop 1.12.7+](https://img.shields.io/badge/Obsidian_desktop-1.12.7%2B-7252ba)
 ![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-44546a)
 
-**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.22.9/penn-0.22.9.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
+**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.22.10/penn-0.22.10.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
 
 </div>
 
@@ -69,4 +69,4 @@ https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn-resume.md
 
 AI 服务可能收到它读取的稿件和批注。只授权需要讨论的作品目录。全库时光机默认关闭，开启后会记录整个库，恢复也会影响整个库。
 
-[仅下载 Obsidian 插件](https://github.com/Coh1e/penn/releases/download/v0.22.9/penn-obsidian-0.22.9.zip) · 适合手动安装。让 AI 回复批注还需要完整包里的 `penn-review`。
+[仅下载 Obsidian 插件](https://github.com/Coh1e/penn/releases/download/v0.22.10/penn-obsidian-0.22.10.zip) · 适合手动安装。让 AI 回复批注还需要完整包里的 `penn-review`。

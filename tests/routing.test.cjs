@@ -63,6 +63,7 @@ test('资料不配对，正文仍跨回，跳过后旧引文不外带',async t=>
   assert.match(JSON.stringify(b()),/人物.md/);
   put(m,'private','材料私句。');
   assert.doesNotMatch(JSON.stringify(b()),/材料私句/);
+  assert.throws(()=>run('draft',p,z.summary.awaitingChoice[0].candidate));
   put(q,'reference','她伸手摸到凹处便住了。');
   assert.deepEqual(b().summary.rereadChecks,[]);
   assert.notEqual(b().memoryCursor,z.memoryCursor);
@@ -178,4 +179,22 @@ test('chapter handoff distinguishes line encoding from changed paragraphs and wo
   const rows=run('briefing','--handoff').summary.manuscript.chapters;
   assert.deepEqual(rows.map(c=>c.accepted[0].editedBeforeAcceptance),[false,true,true]);
   assert.ok(rows.every(c=>c.accepted[0].current==='matches'));
+});
+
+test('draft reads an empty chapter proposal in exact pages, not a different manuscript',t=>{
+  const {put,read,run}=fixture(t);
+  put('a.md','chapter','');put('b.md','chapter','');
+  const r=read('a.md'),x=run('opening','a.md',r.version,r.generation,'初稿');
+  const body='文'.repeat(2399)+'🌷\n末行';
+  run('respond',x.id,x.parent,x.version,'candidate',body,'--creation','proposal');
+  const s=run('briefing','--handoff').summary,id=s.awaitingChoice[0].candidate;
+  assert.match(s.handoffStatus.readDraft,/nextOffset/);
+  const a=run('draft','a.md',id),b=run('draft','a.md',id,String(a.nextOffset));
+  assert.equal(a.adopted,false);
+  assert.equal(a.text+b.text,body);
+  assert.equal(b.nextOffset,null);
+  assert.throws(()=>run('draft','b.md',id));
+  assert.throws(()=>run('draft','a.md',id,'-1'));
+  put('a.md','private','');
+  assert.throws(()=>run('draft','a.md',id));
 });

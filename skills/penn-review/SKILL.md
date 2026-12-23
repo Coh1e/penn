@@ -69,6 +69,8 @@ penn-edit: discuss
 
 ### 接着写下一回
 
+空章可能已有整回试稿。0.22.10 起从 summary.awaitingChoice 取 path 和 candidate，运行 `draft 作品 路径 候选ID [offset]`。从 0 开始，按 nextOffset 续读到 null，直接拼接 text，不增删换行。只读原候选。续写前另查 list --all 中的试改、采纳与当前正文。
+
 章内采纳对比会统一换行格式并忽略开头的 BOM。先查具体差异，再推断作者用意。仅有排版调整不代表作者改了主意。
 
 长篇先用 `briefing 作品 --handoff`（0.22.8）看摘要、游标、当前理解、交接、问题和依据索引。checkNext 表示旧催办暂不展示，按 nextChecks 查原主题。recheck 只给标识，查完整 briefing 或按主题取证。仍须按章精读实收正文。区分平行稿，逐场核对在场时刻、消息来路、物件去向。回看受赠人上次出现时和赠者的关系，交代两人之间新发生了什么。

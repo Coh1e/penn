@@ -35,6 +35,7 @@ const usage = [
   'node review.cjs understand <作品根目录> <memoryCursor> <new|主题ID> <fact|knowledge|speech|intent|preference|inference|question|handoff> <范围> <判断> <下一处> <理由> [--quote 路径 版本 引文] [--author 讨论 作者消息 末条] [--uses 主题ID] [--watch 线索] [--entity 类型 名称 别名列表] [--author-part 讨论 作者消息 末条 原话片段] [--observation 候选ID 类型 理由] [--correction key] [--relation supports|refutes|limits|except|replaces|questions 主题ID] [--impact issueId] [--repair openedBy] [--candidate 候选ID] [--choice 候选ID] [--reading 路径]',
   'node review.cjs understand <作品根目录> <memoryCursor> <主题ID> withdraw <理由>',
   'node review.cjs list <作品根目录> [相对路径.md] [--all]',
+  'node review.cjs draft <作品根目录> <路径> <候选ID> [offset]',
   'node review.cjs briefing <作品根目录> [--summary|--handoff]',
   'node review.cjs group-impact <作品根目录> <章节> <cursor> <问题名|-> <归组理由> <key>...',
   'node review.cjs impact <作品根目录> <章节> <cursor> <key> <pending|revise|verified|fixed|misread|kept|withdrawn|superseded|deferred> <理由>',
@@ -610,6 +611,7 @@ async function main([command,root,...args]) {
       summary.handoffStatus={
         reviewTasks:priorities.length,readingTasks:readingQueue.length,
         pendingChoices:summary.awaitingChoice.length,unclassified:inventory.scope.errors,
+        ...(summary.awaitingChoice.length?{readDraft:'空章也可有候选。用 draft 作品 路径 候选ID [offset] 逐段读原候选，取 awaitingChoice 的 path 和 candidate，续读 nextOffset 至 null。另查作者试改与现稿。'}:{}),
         next:todo?'尚有未核工作。逐项查看 priorities 和 readingQueue，待作者选择不能代替复核。':
           '核对警告和未分类项，说明实际范围，不替作者选择。'
       };
@@ -894,6 +896,24 @@ async function run(args){
   if(['round','begin','finish','finish-file','cancel-file','at','compare','timeline','points'].includes(cmd)){
     if(policy.overview.skipped.length&&cmd!=='cancel-file')throw Error('库含范围外文件，不向 AI 展开全库历史。作者端备份不变。');
     if(['compare','at'].includes(cmd))policy.guard(params.at(-1));
+  }
+  if(cmd==='draft'){
+    const [file,id,start='0']=params;
+    if(params.length<2||params.length>3||!/^\d+$/.test(start))throw Error(usage);
+    policy.guard(file);
+    // Use the same filtered messages as list, never the raw thread on disk.
+    const listed=await run(['list',dir,...[...selected].flatMap(p=>['--consult',p]),file,'--all']);
+    for(const thread of listed.threads){
+      const candidate=thread.messages?.find(m=>m.kind==='candidate'&&m.id===id);
+      if(!candidate||thread.path!==file)continue;
+      const chars=Array.from(candidate.body),offset=Number(start);
+      if(offset>=chars.length)throw Error('候选起点超出范围');
+      const end=Math.min(chars.length,offset+2400);
+      return {path:file,thread:thread.id,candidate:id,source:'original candidate',
+        adopted:thread.adopted?.candidate===id,offset,nextOffset:end<chars.length?end:null,
+        length:chars.length,text:chars.slice(offset,end).join(''),warnings:listed.warnings};
+    }
+    throw Error('未找到可见候选，请核对 awaitingChoice 和资料范围');
   }
   const compact=cmd==='briefing'&&params.length===1&&params[0]==='--handoff';
   const result=await policies.run(policy,()=>main([cmd,dir,...(compact?[]:params)]));
