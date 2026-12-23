@@ -1,5 +1,5 @@
 'use strict';
-const {hash,terms}=require('./evidence.cjs');
+const {hash,terms,echoes}=require('./evidence.cjs');
 const {basis,eligible}=require('./premises.cjs');
 const {locate}=require('./penn.cjs');
 const ensure=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -144,6 +144,8 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
       acceptance:t.adopted?.id,lastAuthor:t.messages.findLast(x=>x.role==='author')?.id,
       reanchored:anchor?.kind==='reanchor',location:range?'located':'unknown',
       changed:!!tried&&currentText!==tried.insert};
+    r.selection=m.basis[0].quote;
+    r.echoes=echoes(r,r.selection,model.sources,events,generation);
     r.prose.canVerifyPart=!!active&&actual===active.insert&&state.audit?.status==='invalid'&&
       actions.indexOf(state.audit)>actions.indexOf(active)&&r.inspection.status==='checked'&&r.canFinish;
     // Silence is neither adoption nor a request for a second version.
@@ -184,6 +186,9 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
     if(old)(old.replacedBy??=[]).push(r.candidate);
   }
   require('./issues.cjs').reconcile(coverage,model,events,latest,items,generation);
+  coverage.echoChecks=rows.filter(r=>!r.firstKeep&&r.delivery?.status!=='kept').flatMap(r=>r.echoes.filter(e=>['pending','recheck'].includes(e.status)||
+    (e.status==='loss'&&(r.review!=='invalid'||(r.adopted&&e.matches.some(m=>m.currentDrops)))))
+    .map(e=>({candidate:r.candidate,path:r.path,other:e.path,key:e.key,status:e.status})));
   coverage.newLeads=rows.filter(r=>r.newLeads.length).map(r=>r.candidate);
   coverage.toInspect=rows.filter(r=>r.inspection.status!=='checked'||!r.canFinish).map(r=>r.candidate);
   coverage.deliveries=rows.filter(r=>r.delivery).map(r=>({draft:r.candidate,path:r.path,...r.delivery}));

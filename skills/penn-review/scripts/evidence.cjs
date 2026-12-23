@@ -107,12 +107,41 @@ async function corpus(work,files,threads) {
 // to read the context, never a semantic verdict.
 // Point to the first occurrence of each deliberate watch or strong phrase.
 // Coordinates refer to physical lines even when the match spans a soft wrap.
-function pinpoint(s,term) {
-  const start=s.joined.indexOf(term);
+function pinpoint(s,term,start=s.joined.indexOf(term)) {
   if(start<0)return null;
   const first=s.starts.findLastIndex(pos=>pos<=start);
   const last=s.starts.findLastIndex(pos=>pos<start+term.length);
   return {term,from:first+1,to:last+1};
+}
+// Compare the original selection with both the proposal and the text the
+// author actually used. A repeated phrase is a reading lead, never a veto.
+function echoes(row,quote,sources,events,generation) {
+  const fold=s=>s.replace(/(?<=\p{Script=Han})\r?\n(?=\p{Script=Han})/gu,'');
+  const original=fold(quote),draft=fold(row.wording);
+  const actual=row.adopted&&row.prose.current!==null?fold(row.prose.current):null;
+  const seeds=new Set();
+  for(const m of original.matchAll(/(?=(\p{Script=Han}{5}))/gu)){
+    const term=m[1];
+    if(!draft.includes(term)||(actual!==null&&!actual.includes(term)))seeds.add(term);
+  }
+  if(!seeds.size)return [];
+  const results=[];
+  for(const s of sources) {
+    if(s.message||s.path===row.path)continue;
+    const matches=[];
+    for(const term of seeds){
+      for(let start=s.joined.indexOf(term);start>=0;start=s.joined.indexOf(term,start+1)) {
+        const loc=pinpoint(s,term,start);
+        const context=s.joined.slice(Math.max(0,start-24),start+term.length+24);
+        matches.push({...loc,context,proposalDrops:!draft.includes(term),currentDrops:actual===null?null:!actual.includes(term)});
+      }
+    }
+    if(!matches.length)continue;
+    const key=hash([generation,row.candidate,original,draft,actual,s.id,matches.map(m=>[m.term,m.context])]);
+    const saved=events.findLast(e=>e.operation==='echo'&&e.key===key);
+    results.push({key,path:s.path,matches,status:saved?.status??'pending',reason:saved?.reason});
+  }
+  return results;
 }
 function scan(e,sources) {
   if(!e.watch?.length && !['inference','preference','intent','knowledge','question'].includes(e.kind))return [];
@@ -202,4 +231,4 @@ function inspect(model,e,latest,events) {
     reasons.push('原话未明确全局范围，请核实或改记推断');
   return {reasons,changes,links,related:suggestions,hits,dismissed};
 }
-module.exports={terms,hash,progress,bind,corpus,scan,inspect};
+module.exports={echoes,terms,hash,progress,bind,corpus,scan,inspect};

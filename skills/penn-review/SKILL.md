@@ -33,6 +33,14 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 0.21.6 · 交稿后立刻查 briefing，按候选逐项补齐 premises、inspect 和 issue。比如钟已坏、屋里无人，分两项登记。同一张卡再写时沿用原问题 ID。哪怕没有新消息，也要比较 original、trial、accepted 和 current。作者删掉了屋里的人，仍写着钟在响，整稿应在采纳后 audit invalid。清查完成、另有同稿问题待修、prose.canVerifyPart 为真时，用 `issue 作品 memoryCursor 问题ID partial 理由 候选ID "空屋里"`，引用现稿选区内唯一的已修片段。只结这一项，另一项 carry 到替代稿。下一次先查 recheck，回读两处，复发才 reopen。正文位置丢失请作者重新定位。手改后，逐件核对原卡和当前选区，先处理已采纳正文的待修记录。曾采纳的替代稿经重新定位、清查、全部关联问题在该稿上逐项 issue manual 后，delivery 显示 manual，旧稿停止催办。再次改动后比较 verifiedText 和 current，不能靠旧记录认定修好。
 
+## 先替原句说话
+
+交稿前、读到后文和换会话时，把原句、候选及实收稿分别放回场景。先指出改顺了哪里，再替原句找一个非留不可的理由。把删去的称呼、反复、停顿、比喻和动作逐一放回去听。谁在对谁说，谁有意不直说，下一人接的究竟是哪个字？换一个听者或场面，原来的口头禅怎样变了意思？检查叙述者、转述者和当事人各自知道多少。找一个反例。若改动使后文失去着落，主动改判并向作者说明，不等作者指出。没有充分收益，可以建议不动。只受邀试写时仍交试稿，说明代价，不替作者采纳或撤稿。
+
+先看 `briefing 作品 --summary` 的 echoChecks。用 `coverage 作品 候选ID` 查 candidate.selection、wording、prose 和 echoes。把原选区与候选、实际采纳后的现稿分别比较。其他文稿出现被删改的连续五个汉字时，matches 给出位置和附近文字。proposalDrops 指候选，currentDrops 指已采纳的现稿，空值表示不适用或无法定位。先读两处完整段落。五字相同也可能是套话。短语、异文、同篇呼应、反讽和无字的动作仍靠逐章阅读。把关键疑问写进交接，必要时用 --watch 跟进。
+
+每份相关文稿各核一次，用 `echo 作品 memoryCursor 键 safe|loss|unrelated|recheck 理由`。safe 表示已核实可保留这一改法，loss 表示损害照应，unrelated 表示偶合，recheck 恢复待核。写清两处各自的用意，存疑不结案。登记不会代替 audit 或修改正文。确有损失时，复核候选是否失效，另核现稿和待修项。作者若已手改修好，不要把旧候选的毛病算在现稿上。新证据或附近文字变化后重新查，收尾报告仍待处理的部分。
+
 ## 退回首稿
 
 首稿退回并决定保留原文时，查 coverage.issues 的 firstKeep。仅限原卡只有这一份候选、未采纳、现稿仍是原选区、作者在交稿后的最新消息明确单独说「保留原文」等。先核对决定和依据，完成 inspect checked，复核退稿为 audit invalid，再逐项用 `issue 作品 memoryCursor 问题ID keep 理由 首稿ID --author 作者消息ID`，核实 resolved。多重或暂缓意见不截取关键词，未取得明确短答时保留未决，不冒充作者补话。作者改口或正文变化回查 recheck。已有替代稿仍沿用 delivery keep。

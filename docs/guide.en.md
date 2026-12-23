@@ -97,7 +97,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.21.18. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.21.19. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -491,3 +491,13 @@ For a rejected first proposal, check firstKeep in coverage.issues. This needs a 
 When two long inferences share only generic narration such as “上回” or “說書人” and fewer than two other Han pairs, the link stays a reference. Explicit watches and matching four-character phrases still count.
 
 After reading each passage, use `lead WORK memoryCursor --batch KEY1 unrelated REASON1 KEY2 recheck REASON2` to record several independent findings. Give evidence for each. Leave relevant or uncertain leads open. Use recheck to undo a dismissal. Penn validates the group before writing. Duplicate keys, stale cursors or invalid items block the group. If a write is interrupted, run briefing again and check what was saved before resuming. Do not assume a rollback.
+
+<!-- bundle:0.21.19 -->
+### Make the case for the original
+
+Before delivery, after later chapters and at handoff, read the original, proposal and adopted wording in context. State what improves and make the strongest case for retaining the original. Restore a dropped form of address, repetition, pause, image or action and listen again. Who is speaking to whom? What does the next speaker pick up? Does a habitual phrase change meaning with the listener? Separate narrator, witness and hearsay. Find a counterexample. If a later payoff suffers, correct the earlier judgment proactively. A requested trial still deserves a draft and an explanation of the cost. Leave the choice to the author.
+
+Check echoChecks in `briefing WORK --summary`. Run `coverage WORK CANDIDATE` for candidate.selection, wording, prose and echoes. Penn compares the original selection against the proposal and, after adoption, the current text. When another manuscript contains five consecutive Han characters lost in either version, matches supplies locations and context. Check proposalDrops and currentDrops separately. Null means unavailable or inapplicable. Read both full passages. Stock phrases can coincide. Shorter or altered phrases, echoes in one file, irony and gestures still require close reading. Pass on open questions and use --watch for key clues.
+
+For each related manuscript run `echo WORK memoryCursor KEY safe|loss|unrelated|recheck REASON`. Use safe for a sound change, loss for damaged continuity, unrelated for coincidence and recheck to revisit. Explain both passages. Leave doubtful cases open. This does not edit prose or replace audit. Reassess the draft, actual text and outstanding repairs separately. The author may have fixed the weakness during adoption. Revisit changed evidence and report unresolved findings at handoff.
+<!-- /bundle -->

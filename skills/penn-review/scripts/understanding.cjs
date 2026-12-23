@@ -142,7 +142,12 @@ async function change(root,inventory,args,operation='understand') {
       requireThat((['issue','replacement','premises','premise','delivery'].includes(operation)||params.length===1) && reason?.trim(),'请提供理由');
       const id=randomUUID(),entry={id,topic:id,parent:model.parent,generation,at:new Date().toISOString(),
         operation,key:target,status:kind,reason};
-      if(operation==='issue')issues.change(entry,params,model);
+      if(operation==='echo'){
+        const row=model.coverage.candidates.find(r=>r.echoes.some(h=>h.key===target));
+        requireThat(row&&['safe','loss','unrelated','recheck'].includes(kind),'请重新核对照应、候选与现稿');
+        entry.subject=row.candidate;
+        entry.source=row.echoes.find(h=>h.key===target).path;
+      } else if(operation==='issue')issues.change(entry,params,model);
       else if(['replacement','premise','inspect','delivery'].includes(operation))workflow.annotate(entry,params,model);
       else if(operation==='premises') {
         const existing=premises.amend(entry,params.slice(1),model);

@@ -1215,3 +1215,57 @@ test('长篇读记中通用叙述词只提示，指定追踪和确切重合仍�
   const d=add('在旁添了一筆，隔簾聽見的卻是兩人在談閒話，聲音聽不真切。');
   assert.equal(rel(a,d).level,'review');
 });
+
+test('好逑传：后读回目让删掉的旧话重新可见，结论按段复核',async t=>{
+  const {work,run,filename}=await setup(t),dir=path.dirname(filename),b=()=>run('briefing');
+  const text='鼓\n不打不響，鐘不撞不鳴。',file='八.md';
+  await fs.writeFile(path.join(dir,file),text);
+  const h=await work.create({path:file,text,from:0,to:text.length,body:'短些'});
+  const draft=await work.respond({id:h.id,parent:h.messages[0].id,version:h.version,kind:'candidate',body:'俗話說。'});
+  const id=draft.messages.at(-1).id;
+  assert.deepEqual(b().summary.echoChecks,[]);
+  const other=path.join(dir,'十六.md'),scene='仇太監道：「鼓不打不響，鐘不撞不鳴。」';
+  await fs.writeFile(other,'另起。\n'+scene);
+  const first=b(),echo=first.handoff.coverage.candidates.find(r=>r.candidate===id).echoes[0];
+  assert.deepEqual(echo.matches.map(m=>[m.term,m.from]),[['鼓不打不響',2],['鐘不撞不鳴',2]]);
+  assert.equal(first.summary.echoChecks[0].candidate,id);
+  run('echo',first.memoryCursor,echo.key,'safe','两处各有用意，作者尚未决定');
+  assert.deepEqual(b().summary.echoChecks,[]);
+  assert.throws(()=>run('echo',first.memoryCursor,echo.key,'loss','旧交接'));
+  await fs.writeFile(other,'另起。\n'+scene+'甲'.repeat(40));
+  const changed=b(),key=changed.summary.echoChecks[0].key;
+  assert.notEqual(key,echo.key);
+  assert.throws(()=>run('echo',changed.memoryCursor,echo.key,'safe','过期'));
+  run('echo',changed.memoryCursor,key,'unrelated','只有词面重复');
+  await fs.appendFile(other,'\n別處');
+  assert.deepEqual(b().summary.echoChecks,[]);
+  await fs.appendFile(other,'\n'+scene);
+  const repeat=b(),next=repeat.summary.echoChecks[0];
+  assert.notEqual(next.key,key);
+  assert.equal(run('coverage',id).candidate.echoes[0].matches.length,4);
+  run('echo',repeat.memoryCursor,next.key,'loss','两位说媒人的套话');
+  assert.equal(b().summary.echoChecks[0].status,'loss');
+  assert.equal(run('coverage',id).history.filter(e=>e.operation==='echo').length,3);
+  assert.equal(await fs.readFile(path.join(dir,file),'utf8'),text);
+});
+
+test('跨回对读区分候选删词与实收稿复原，定位变动不丢证据',async t=>{
+  const {work,run,filename}=await setup(t),dir=path.dirname(filename);
+  const text='說便是這等說，祇是如今那裏有？',file='三.md';
+  await fs.writeFile(path.join(dir,file),text);
+  const h=await work.create({path:file,text,from:0,to:text.length,body:'短些'});
+  const draft=await work.respond({id:h.id,parent:h.messages[0].id,version:h.version,kind:'candidate',body:'銀子呢？'});
+  const m=draft.messages.at(-1),insert='說便是這等說，銀子呢？';
+  await fs.writeFile(path.join(dir,file),insert);
+  await work.record(draft,{kind:'accept',candidate:m.id,body:m.body,insert,original:text,
+    before:positionOf(text,0,text.length),position:positionOf(insert,0,insert.length)});
+  const other=path.join(dir,'十二.md');
+  await fs.writeFile(other,'水運說便是\n這等說，轉又相請。');
+  const snapshot=()=>run('coverage',m.id),s=snapshot(),e=s.candidate.echoes[0];
+  assert.equal(s.candidate.selection,text);
+  assert.equal(s.candidate.prose.current,insert);
+  assert.ok(e.matches.every(a=>a.proposalDrops&&a.currentDrops===false&&a.from===1&&a.to===2));
+  run('echo',s.memoryCursor,e.key,'safe','原话已恢复');
+  assert.equal(snapshot().candidate.echoes[0].status,'safe');
+  assert.deepEqual(run('briefing').summary.echoChecks,[]);
+});
