@@ -533,7 +533,15 @@ async function main([command,root,...args]) {
     // Counts overlap. A superseded delivery may still need an evidence check.
     const candidates=review.results.filter(r=>r.needsReview);
     const closePending=files.filter(f=>!f.reading?.closeReading?.complete);
+    const readingQueue=files.flatMap(({path,profile,reading:r})=>{
+      if(!profile||profile.read==='consult')return [];
+      const close=profile.read==='close';
+      if(close?r?.closeReading.complete:['checked','close'].includes(r?.status))return [];
+      return [{path,mode:profile.read,status:r?.status??'unavailable',
+        through:r?.closeReading.through,endLine:r?.closeReading.endLine}];
+    });
     const summary={
+      readingQueue,
       scope:inventory.scope,manuscript:policies.getStore()?.progress(files),
       awaitingChoice:model.coverage.candidates.filter(r=>r.awaitingChoice)
         .map(({path,thread,candidate})=>({path,thread,candidate})),
@@ -804,7 +812,7 @@ async function main([command,root,...args]) {
   }
   const result=await respondFile(root,work,{id,parent,version,kind,body,basis,decisions,topics,creation,replaces,deferCandidate,generation,reviewed},file);
   return {id:result.id,path:result.path,message:result.messages.at(-1),
-    next:kind==='candidate'?'交稿已写入。请查 briefing，分别核对作者决定 links、作品理解 premises、inspect，按独立问题登记 issue 或沿用原 ID，未采纳不结案。':undefined};
+    next:kind==='candidate'?'交稿已写入。写作协作收尾要记录实际进度，查 briefing --summary 的 readingQueue，正文逐段读完用 mark-read close，资料按实际核对用 checked，不虚报。请查 briefing，分别核对作者决定 links、作品理解 premises、inspect，按独立问题登记 issue 或沿用原 ID，未采纳不结案。':undefined};
 }
 
 // Classify before constructing the full-work model, never after a source read.

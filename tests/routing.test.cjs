@@ -31,6 +31,8 @@ test('盛筵：无正文、资料用途、章序、待分类与跳过',async t=>
   const a=b();
   assert.equal(a.summary.manuscript.state,'unclassified');
   assert.equal(a.summary.manuscript.total,3);
+  assert.equal(a.summary.readingQueue.length,5);
+  assert.equal(a.summary.readingQueue.find(r=>r.path==='卡.md').mode,'read');
   assert.doesNotMatch(JSON.stringify(a),/不可读|查后才读/);
   assert.throws(()=>read('旧.md'));
   assert.throws(()=>read('密.md'));
@@ -52,6 +54,7 @@ test('资料不配对，正文仍跨回，跳过后旧引文不外带',async t=>
   close(p);close(m);close(q);
   const z=b();
   assert.equal(z.summary.manuscript.complete,2);
+  assert.deepEqual(z.summary.readingQueue,[]);
   assert.deepEqual(z.summary.rereadChecks[0].pending,[q]);
   assert.deepEqual(z.summary.echoChecks,[]);
   put(m,'character','改变');

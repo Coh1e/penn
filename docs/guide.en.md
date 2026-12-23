@@ -2,7 +2,7 @@
 
 # Revise one sentence with Penn
 
-**[Classify your files first](#map-the-work-before-reading)**. Files without penn-role are not read in 0.22.0.
+**[Classify your files first](#map-the-work-before-reading)**. Files without penn-role are not read in 0.22.1.
 
 Start with a sentence you are unsure about. You can finish a review by keeping every word.
 
@@ -99,7 +99,7 @@ On the first review, ask for the file, quote and surrounding words. In the sampl
 
 In a new chat, replace these paths with yours. You can switch assistants without copying the conversation.
 
-> The bundle is in Tools/penn-0.22.0. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
+> The bundle is in Tools/penn-0.22.1. Read GUIDE.en.md and penn-review/SKILL.md there. My vault is My Notes. Only read Fiction/Crossing. Today review Chapters/Two.md. Check the quote and latest reply first. Leave vault history alone.
 
 | Request | What to expect |
 | --- | --- |
@@ -494,10 +494,12 @@ When two long inferences share only generic narration such as “上回” or �
 
 After reading each passage, use `lead WORK memoryCursor --batch KEY1 unrelated REASON1 KEY2 recheck REASON2` to record several independent findings. Give evidence for each. Leave relevant or uncertain leads open. Use recheck to undo a dismissal. Penn validates the group before writing. Duplicate keys, stale cursors or invalid items block the group. If a write is interrupted, run briefing again and check what was saved before resuming. Do not assume a rollback.
 
-<!-- bundle:0.22.0 -->
+<!-- bundle:0.22.1 -->
 ## Map the work before reading
 
-As of 0.22.0 start with `node scripts/review.cjs map WORK`. The author must classify old files. Missing, invalid or duplicate fields do not grant access. Never use other tools to bypass file restrictions. Obsidian and author backups retain the original files. This section supersedes older advice to scan a whole folder.
+When asked to take over and deliver drafts in Penn, normal collaboration includes recording actual reading progress, evidence, review and handoff unless restricted. Pure advice, read-only work or explicit limits do not permit writes. File-level read mode still permits progress notes. Inspect readingQueue in briefing --summary after each batch and proposal. Use mark-read close only after continuous full reading. Record the actual scope of reference checks with checked. Report remaining work and leave selection to the author.
+
+As of 0.22.1 start with `node scripts/review.cjs map WORK`. The author must classify old files. Missing, invalid or duplicate fields do not grant access. Never use other tools to bypass file restrictions. Obsidian and author backups retain the original files. This section supersedes older advice to scan a whole folder.
 
 Use one top-level scalar per line within a single leading YAML block up to 16 KiB. Only penn-role is required. Two separate examples follow.
 
@@ -552,7 +554,7 @@ Check summary.untestedLosses for earlier loss claims without a separate countera
 
 ### When the author asks you to find the edit
 
-Open a discussion only when invited to initiate drafts. Read-only feedback or responding to existing comments does not call for new cards. Upgrade both plugin and kit to 0.22.0 or later before use. Older versions cannot read AI-led discussions.
+Open a discussion only when invited to initiate drafts. Read-only feedback or responding to existing comments does not call for new cards. Upgrade both plugin and kit to 0.22.1 or later before use. Older versions cannot read AI-led discussions.
 
 Read through, weigh two real problems, defend the original, then try different approaches to the stronger problem. Change the staging, disclosure or voice where it earns its place. Compare both versions in context. Verify added facts, timing, thoughts and character knowledge. Check voice in different scenes. Avoid explaining a joke twice or scattering stock phrases. Submit only a demonstrable improvement and name its cost. Revisit it as you read on.
 

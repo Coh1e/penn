@@ -7,6 +7,8 @@ description: 在具备本地文件和命令执行能力的 AI 环境中以 Penn�
 
 ## 先看作品地图，再读文字
 
+作者要求接手并在 Penn 内交稿时，常规操作包括记录真实阅读进度、提案依据、复核与交接，除非作者另有限制。只问意见、只读或明确不留记录时不写。penn-edit: read 限制对材料发言、交稿，不妨碍在 .penn 记读到哪。读完一批或交稿后查 briefing 作品 --summary 的 readingQueue。close 逐段读完才用 mark-read close，read 按实际查阅用 checked 并说明范围。看过文件不等于登记过；未读、只读一部分、已读未登记要分清。最后核对提案依据和作者决定，报告仍待选择的卡，不要代选。
+
 0.22.0 起，主笔先用 `node scripts/review.cjs map 作品目录` 探测 Markdown 头部。未标注、字段重复、属性无效的文件列为待分类，不自动读取。旧库需作者先分类，不能自动补写或默认为正文。作者的 Obsidian 文件和备份照旧。目录可读范围由人授权。不得用其他工具绕过 skip、未标注或授权边界。混合目录不要直接全盘搜索。若旧说明与此冲突，以此为准。
 
 在文件第一行写普通 YAML frontmatter。最少只需 penn-role。已有属性则合并到同一段。以下是两个不同文件。
@@ -159,7 +161,7 @@ penn-edit: discuss
 
 ## 0.21.0 追踪同一个写作问题
 
-先确认全作、材料和讨论读取权限。只读时只报告。获准写记录才用下列命令，前缀 node scripts/review.cjs，每次写前重取 briefing 的 memoryCursor。
+先确认全作、材料和讨论读取权限。只读时只报告。接手交稿的常规记录按篇首约定执行，前缀 node scripts/review.cjs，每次写前重取 briefing 的 memoryCursor。
 
 1. 按作者想达到的效果拆分问题。事实、动机、物件、动作各自核对。作者说“轻一点”，可通过动作幅度、句长或停顿实现。检查视角和潜台词，不要擅自加怕被听见的动机。每件事一次 `issue 作品 memoryCursor new open 问题 起始候选ID`，按需重复加 --topic 主题ID、--correction key、--repair openedBy、--impact issueId。返回 key 是问题ID。旧稿先读 originalRemaining，按需补记。
 2. 查 `issues 作品 [问题ID]`、handoff.issues、coverage.openIssues、候选的 prose、lineage 和 issueIds。用 --replaces 或 replacement 连上同卡旧稿，再用 `issue 作品 memoryCursor 问题ID carry 理由 新候选ID` 逐件继承。暂缓用 defer。交稿说明保留历史，当前未决看 outstanding。旧稿 superseded 仅表示后稿已核验，不能替其他问题结案。
@@ -168,7 +170,7 @@ penn-edit: discuss
 
 ## 0.20.0 续查、沿用结论与替代稿
 
-以下命令接在 node scripts/review.cjs 后。确认可读全作、讨论和引用，获准写判断、引文和进度后才登记。每次写前重新取 briefing 的 memoryCursor。只读时列出建议、证据和未决，不写。
+以下命令接在 node scripts/review.cjs 后。确认可读全作、讨论和引用，按篇首约定登记判断、引文和进度。每次写前重新取 briefing 的 memoryCursor。只读时列出建议、证据和未决，不写。
 
 - 先查 warnings、inbox、身份、阅读进度和 handoff.recheck。文稿版本变化先回读引用、前后章、年表和原讨论。仅无关文字变动，用 `retain 作品 memoryCursor 主题ID refresh 核对理由` 同步引用版本。要求原文稿身份可核、变化稿的引文唯一，且无其他待核原因。仅等义改写用 `retain 作品 memoryCursor 主题ID reword 等义理由 新表述`。两者沿用 basisId，保留修订历史。工具无法判断语义等价。检查主体、时间顺序、范围、否定、确定程度和叙述可靠性。补充说明若改变其中任一项，仍用 understand 修订原主题并逐项重核。仅改 next 或备注时保留原有全部依据。
 - 先查 handoff.coverage.byFile、toInspect 和 newLeads。coverage 作品 候选ID 可查 findings、inspection.previous、replacedBy 和 history。逐句检查事实、动作、物件归属、视角、因果、人物所知、动机和作者约定。漏记或错挂用 premises 重列完整关联。多项依据只存疑一项时用单数 `premise 作品 memoryCursor 候选ID uncertain 理由 主题ID`。同一位置可用 confirmed、invalid、pending。单独确认或否定该前提如何支撑这句。历史依据被替代后，须说明新证据对原句的影响。不要清空其他引用。无依赖先明确 none。
@@ -178,7 +180,7 @@ penn-edit: discuss
 
 ## 0.19.0 清查、补记与修正候选依据
 
-先确认可读全作品文稿、讨论和引用。以下命令接在 node scripts/review.cjs 后。只读时报告，不写记录。获准保存判断、引用和处理理由才写。每次写前重查游标。
+先确认可读全作品文稿、讨论和引用。以下命令接在 node scripts/review.cjs 后。只读时报告，不写记录。接手交稿时按篇首约定记录判断、引用和处理理由。每次写前重查游标。
 
 1. briefing 作品目录。先核 warnings、身份、inbox、文件阅读进度、handoff.current 和 recheck。交候选前逐项自问：用了哪些事实、人物所知、叙述视角、推断和作者约定？用 --topic 绑定每个当前判断，另列 --basis 和 --decision。判断事实、推断、偏好分开核。检查旧候选用 coverage，impacts --all 的 topics 保存交稿时快照，后补依据以 coverage 为准。
 2. `coverage 作品目录` 与 handoff.coverage 按候选列出 original、wording、originalTopics、topics、open、closed。查全部 candidates，包括已采纳、已修改、未采纳和已有关联的。unchecked 列表合并未查与存疑，counts 分开计数。possible 只供取线索。逐句回读原讨论、现稿及前后章，用别名、动作、因果和同义表述找漏项。没有命中也要查。核对未读消息、缺失文稿和版本，不能用 open 为空证明已查完。
