@@ -16,7 +16,8 @@ async function setup(t) {
   const bytes = await fs.readFile(path.resolve(__dirname,'../fixtures',name));
   const filename = path.join(root,name);
   await fs.writeFile(filename,bytes);
-  const text = bytes.toString();
+  // Editor offsets and CLI manuscript text use LF. Keep disk bytes unchanged.
+  const text = bytes.toString().replace(/\r\n?/g,'\n');
   const work = openWork(root);
   const from = text.lastIndexOf('父亲');
   const create = (body='要不要改？',data={})=>work.create({path:name,text,from,to:from+2,body,...data});

@@ -101,6 +101,33 @@ async function understanding(root,inventory,threads) {
   return {generation,cursor,items,events,parent,latest,model,affected,queue,docs,registry,coverage:workflow.enrich(premises.coverage(registry,queue,files,threads),model,events,latest,items,threads,generation)};
 }
 
+// Validate every individual ruling against the same locked snapshot before
+// appending ordinary journal records. A retry can skip an already written prefix.
+async function recordLeads(root,model,generation,args) {
+  const batch=args[0]==='--batch';
+  const input=batch?args.slice(1):args;
+  requireThat(input.length>0&&input.length%3===0&&(batch||input.length===3),'请逐项提供线索、结论和理由');
+  const subjects=new Map(),seen=new Set(),entries=[],pending=[];
+  for(const item of model.items)
+    for(const hit of [...item.hits,...item.related,...item.dismissed])subjects.set(hit.key,item.topic);
+  let parent=model.parent;
+  for(let n=0;n<input.length;n+=3) {
+    const [key,status,reason]=input.slice(n,n+3),subject=subjects.get(key);
+    requireThat(subject&&!seen.has(key)&&['unrelated','recheck'].includes(status)&&reason?.trim(),
+      '线索重复、已变化或缺少结论理由，请重新 briefing');
+    seen.add(key);
+    const last=model.model.rulings.get(key);
+    if(last?.subject===subject&&last.status===status&&last.reason===reason){entries.push(last);continue;}
+    const id=randomUUID(),entry={id,topic:id,parent,generation,at:new Date().toISOString(),
+      operation:'lead',key,status,reason,subject};
+    entries.push(entry);pending.push(entry);parent=id;
+  }
+  if(pending.length) {
+    const dir=await directory(root,['.penn','understanding'],true);
+    for(const entry of pending)await publish(dir,entry.parent+'.json',entry);
+  }
+  return batch?{entries,written:pending.length}:entries[0];
+}
 async function change(root,inventory,args,operation='understand') {
   const work=openWork(root);
   return withWriter(root,async generation=>{
@@ -109,6 +136,7 @@ async function change(root,inventory,args,operation='understand') {
     const [cursor,target,kind,...params]=args;
     requireThat(generation===inventory.generation && cursor===model.cursor &&
       !warnings.length && !inventory.warnings.length,'理解、讨论或文稿已变，请重新 briefing');
+    if(operation==='lead')return recordLeads(root,model,generation,args.slice(1));
     if(!['understand','retain'].includes(operation)) {
       const [reason]=params;
       requireThat((['issue','replacement','premises','premise','delivery'].includes(operation)||params.length===1) && reason?.trim(),'请提供理由');
@@ -119,10 +147,6 @@ async function change(root,inventory,args,operation='understand') {
       else if(operation==='premises') {
         const existing=premises.amend(entry,params.slice(1),model);
         if(existing)return existing;
-      } else if(operation==='lead') {
-        const item=model.items.find(i=>[...i.hits,...i.related,...i.dismissed].some(h=>h.key===target));
-        requireThat(item && ['unrelated','recheck'].includes(kind),'线索已变化，请重新 briefing');
-        entry.subject=item.topic;
       } else {
         const job=[...model.queue.open,...model.queue.closed].find(j=>j.key===target);
         corrections.check(job,kind);

@@ -51,7 +51,8 @@ function change(entry,params,ctx) {
     return;
   }
   const issue=ctx.coverage.issues.find(i=>i.id===entry.key);
-  ensure(issue&&['carry','resolve','reopen','defer','manual','keep','partial'].includes(entry.status)&&args.length===(entry.status==='partial'?1:0),'请核对问题与操作');
+  const firstKeep=entry.status==='keep'&&args.length===2&&args[0]==='--author';
+  ensure(issue&&['carry','resolve','reopen','defer','manual','keep','partial'].includes(entry.status)&&args.length===(entry.status==='partial'?1:firstKeep?2:0),'请核对问题与操作');
   ensure(issue.drafts.includes(draft)&&row.thread===issue.thread,'须在同一问题的替代稿链上处理');
   entry.signature=hash([draft,entry.status]);
   if(['resolve','manual','keep','partial'].includes(entry.status)) {
@@ -63,7 +64,11 @@ function change(entry,params,ctx) {
       ensure(p.canVerifyPart&&quote.trim()&&p.current.includes(quote)&&p.current.indexOf(quote)===p.current.lastIndexOf(quote),'先清查并复核部分采纳的现稿，引用选区内唯一的已修片段');
       ensure(ctx.coverage.openIssues.some(i=>i.id!==issue.id&&i.drafts.includes(draft)),'请保留另一项待修问题');
       entry.passage=quote;
-    } else if(entry.status==='keep')ensure(row.delivery?.status==='kept','请先引用明确保留原稿的作者决定');
+    } else if(firstKeep) {
+      ensure(row.firstKeep?.message===args[1]&&args[1],'须引用首稿之后同卡最新的明确保留原文决定，核实原文未改。混合意见须另行确认');
+      ensure(row.inspection.status==='checked'&&row.canFinish&&row.review==='invalid','先清查首稿并复核退稿为 invalid');
+      entry.author=row.firstKeep;
+    } else if(entry.status==='keep')ensure(row.delivery?.status==='kept','首稿用 --author 作者消息，替代稿请先登记 delivery keep');
     else if(entry.status==='manual')ensure(!p.acceptance&&p.reanchored&&p.current!==null,'手改后请作者重新定位，再核对现稿');
     else ensure(verified(row),'先核验已采纳的替代稿');
     ensure(p.current!==null,'请核对当前正文位置');
@@ -105,7 +110,9 @@ function reconcile(coverage,model,events,latest,items,generation) {
     const refs=references(first.refs,model,latest,items);
     const closed=['resolve','keep','manual','partial'].includes(last.status);
     const intact=row&&proof(row,refs,generation)===last.signature&&
-      (last.status==='partial'?row.prose.canVerifyPart:last.status==='manual'?row.prose.reanchored:last.status==='keep'?row.delivery?.status==='kept':verified(row));
+      (last.status==='partial'?row.prose.canVerifyPart:last.status==='manual'?row.prose.reanchored:last.status==='keep'?
+        (last.author?row.firstKeep?.message===last.author.message&&row.firstKeep.quote===last.author.quote&&
+          row.review==='invalid'&&row.inspection.status==='checked'&&row.canFinish:row.delivery?.status==='kept'):verified(row));
     const status=closed?(intact?'resolved':'recheck'):last.status;
     const visited=new Set(history.map(e=>e.draft));
     const related=[...rows.values()].filter(r=>r.thread===rows.get(first.draft)?.thread &&
@@ -113,7 +120,7 @@ function reconcile(coverage,model,events,latest,items,generation) {
     const drafts=related.map(r=>r.candidate);
     for(const r of related)r.issueIds.push(id);
     coverage.issues.push({id,problem:first.reason,origin:first.draft,thread:row?.thread,path:row?.path,
-      draft:last.draft,drafts,passage:last.passage,status,reason:last.reason,refs,verifiedText:history.findLast(h=>h.text!==undefined)?.text,current:row?.prose.current,
+      draft:last.draft,drafts,author:last.author,firstKeep:row?.firstKeep,passage:last.passage,status,reason:last.reason,refs,verifiedText:history.findLast(h=>h.text!==undefined)?.text,current:row?.prose.current,
       canManual:related.filter(r=>r.prose.reanchored&&!r.prose.acceptance&&r.prose.current!==null&&refs.every(v=>v.ready)).map(r=>r.candidate),
       canResolve:related.filter(r=>verified(r)&&refs.every(v=>v.ready)).map(r=>r.candidate)});
   }

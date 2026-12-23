@@ -82,9 +82,11 @@ async function corpus(work,files,threads) {
   for(const s of sources) {
     s.lines=s.text.split('\n');
     s.wraps=[];
+    s.starts=[];
     let offset=0;
     const parts=[];
     for(const [line,raw] of s.lines.entries()) {
+      s.starts.push(offset);
       const next=s.lines[line+1];
       if(next===undefined){parts.push(raw);break;}
       const part=raw.replace(/\r$/,'');
@@ -103,9 +105,19 @@ async function corpus(work,files,threads) {
 }
 // Store fingerprints, not a second copy of the book. Matching is a prompt
 // to read the context, never a semantic verdict.
+// Point to the first occurrence of each deliberate watch or strong phrase.
+// Coordinates refer to physical lines even when the match spans a soft wrap.
+function pinpoint(s,term) {
+  const start=s.joined.indexOf(term);
+  if(start<0)return null;
+  const first=s.starts.findLastIndex(pos=>pos<=start);
+  const last=s.starts.findLastIndex(pos=>pos<start+term.length);
+  return {term,from:first+1,to:last+1};
+}
 function scan(e,sources) {
   if(!e.watch?.length && !['inference','preference','intent','knowledge','question'].includes(e.kind))return [];
   const words=terms(e),hits=[],strong=phrases(e);
+  const watched=new Set(e.watch?.map(t=>t.toLowerCase()));
   for(const s of sources) {
     const matches=words.filter(w=>s.text.includes(w)||s.joined.includes(w));
     if(!matches.length)continue;
@@ -124,12 +136,28 @@ function scan(e,sources) {
     const lines=[...found].sort((a,b)=>a-b);
     const phrase=strong&&!s.message&&strong.find(p=>s.joined.includes(p));
     const weak=strong&&!s.message&&!phrase&&matches.every(t=>/^\p{Script=Han}{2}$/u.test(t)&&!e.watch?.includes(t));
-    hits.push({...(weak?{weak:true}:{}),id:s.id,path:s.path,thread:s.thread,message:s.message,line:lines[0]+1,lines:lines.slice(0,10).map(n=>n+1),
+    const focused=matches.filter(t=>watched.has(t));
+    if(phrase&&!watched.has(phrase))focused.push(phrase);
+    const locations=focused.map(t=>pinpoint(s,t)).filter(Boolean);
+    const preview=new Set();
+    for(const loc of locations) {
+      for(let n=loc.from;n<=loc.to&&preview.size<10;n++)preview.add(n);
+    }
+    for(const n of lines) {
+      if(preview.size===10)break;
+      preview.add(n+1);
+    }
+    hits.push({...(weak?{weak:true}:{}),id:s.id,path:s.path,thread:s.thread,message:s.message,
+      line:locations[0]?.from??lines[0]+1,lines:[...preview].sort((a,b)=>a-b),locations,
       terms:(phrase?[phrase,...matches.filter(t=>t!==phrase)]:matches).slice(0,10),signature:hash([s.id,...lines.map(n=>s.lines[n])])});
   }
   return hits;
 }
+// Common narrative scaffolding in long reading notes is weak evidence of
+// a shared subject. Keep it searchable and never downrank an explicit watch.
+const narrative=new Set('自己 一个 一個 上回 下回 回末 說書 说书 書人 书人 是誰 是谁 人的 那一 一下 這個 这个'.split(' '));
 function inspect(model,e,latest,events) {
+  const longNote=e.kind==='inference'&&phrases(e);
   const reasons=[],changes=[],links=[],related=[];
   for(const ref of e.tracks??[]) {
     const now=model.index.get(ref.kind+'/'+ref.id)??null;
@@ -151,7 +179,10 @@ function inspect(model,e,latest,events) {
       events.findIndex(x=>x.id===(other.basisId??other.id))<=events.findIndex(x=>x.id===(e.basisId??e.id)) || other.uses.some(u=>u.topic===e.topic) ||
       other.relations?.some(r=>r.topic===e.topic))continue;
     const overlap=terms(e).filter(w=>other.claim.toLowerCase().includes(w));
-    if(overlap.length)related.push({topic:other.topic,claim:other.claim,terms:overlap,signature:hash([other.topic,other.claim,other.scope])});
+    const weak=overlap.length&&longNote&&other.kind==='inference'&&phrases(other)&&
+      overlap.every(t=>/^\p{Script=Han}{2}$/u.test(t)&&!e.watch?.includes(t))&&
+      overlap.filter(t=>!narrative.has(t)).length<2&&!longNote.some(p=>other.claim.includes(p));
+    if(overlap.length)related.push({...(weak?{weak:true}:{}),topic:other.topic,claim:other.claim,terms:overlap,signature:hash([other.topic,other.claim,other.scope])});
   }
   const dismissed=[];
   const rank=lead=>{

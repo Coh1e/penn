@@ -1142,3 +1142,76 @@ test('已处理未回话单列，再问仍需接手',async t=>{
   assert.deepEqual(summary().pending,[thread.id]);
   assert.deepEqual(summary().doneWithoutReply,[]);
 });
+
+test('孽海花：回末追踪词不被前十行的常用词挤掉',async t=>{
+  const {filename,thread,run}=await setup(t),brief=()=>run('briefing');
+  run('understand',brief().memoryCursor,'new','inference','雯青','雯青自己不出聲，倒像做了歹事一般。說書人卻偏在書倒之後插嘴。','查','原段',
+    '--quote',name,thread.version,'父亲','--watch','待我喘過氣來','--watch','再和諸位講');
+  const f=path.join(path.dirname(filename),'五.md');
+  await fs.writeFile(f,'雯青。\r\n'.repeat(156)+'待我喘\r\n過氣來，再和諸位講。');
+  const hit=brief().handoff.leads[0].hits[0];
+  assert.equal(hit.line,157);
+  assert.equal(hit.lines.length,10);
+  assert.deepEqual(hit.lines.slice(-2),[157,158]);
+  assert.deepEqual(hit.locations,[{term:'待我喘過氣來',from:157,to:158},{term:'再和諸位講',from:158,to:158}]);
+});
+
+test('孽海花：首次试稿后保留原文，拒绝猜测，作者再改口重核',async t=>{
+  const {thread,run,work,candidate,reopen,filename,text}=await setup(t);
+  const m=(await candidate('微微一笑')).messages.at(-1).id;
+  const cmd=(c,...a)=>run(c,run('briefing').memoryCursor,...a);
+  const id=cmd('issue','new','open','笑与步子',m).key;
+  const keep=msg=>cmd('issue',id,'keep','留原句',m,'--author',msg);
+  const reply=async body=>(await work.reply({id:thread.id,parent:(await reopen()).messages.at(-1).id,body})).messages.at(-1).id;
+  for(const s of ['不要保留原文','保留原文？','保留原文。再想想','先不用']){const x=await reply(s);assert.throws(()=>keep(x),/须引用/);}
+  const msg=await reply('保留原文。');
+  assert.throws(()=>keep(msg),/清查/);
+  run('links',run('impacts','--all').revision,thread.id,m,'none','无其他决定');
+  cmd('premises',m,'none','只改动作');
+  run('audit',run('impacts','--all').revision,thread.id,m,'invalid','退稿');
+  cmd('inspect',m,'checked','已读原卡');
+  assert.throws(()=>keep(thread.messages[0].id));
+  keep(msg);
+  const item=()=>run('coverage').issues[0];
+  assert.equal(item().status,'resolved');
+  assert.equal(item().author.message,msg);
+  await fs.writeFile(filename,text.replaceAll('父亲','父親'));
+  assert.equal(item().status,'recheck');
+  await fs.writeFile(filename,text);
+  assert.equal(item().status,'resolved');
+  await reply('还是想试试');
+  assert.equal(item().status,'recheck');
+  assert.throws(()=>keep(msg));
+});
+
+test('孽海花：线索成组登记，错一项先不写，逐项可追溯与撤回',async t=>{
+  const {filename,thread,run}=await setup(t),b=()=>run('briefing');
+  run('understand',b().memoryCursor,'new','fact','落簪','數目','回查','初讀',
+    '--quote',name,thread.version,'父亲','--watch','簪');
+  for(const n of [14,15])await fs.writeFile(path.join(path.dirname(filename),n+'.md'),'簪'+n);
+  const before=b(),[x,y]=before.handoff.leads[0].hits.map(h=>h.key);
+  const pair=[x,'unrelated','甲場',y,'unrelated','乙場'];
+  const batch=(cursor,...args)=>run('lead',cursor,'--batch',...args);
+  for(const bad of [x,'missing'])assert.throws(()=>batch(before.memoryCursor,...pair.slice(0,3),bad,'unrelated','乙'));
+  assert.equal(b().memoryCursor,before.memoryCursor);
+  const result=batch(before.memoryCursor,...pair);
+  assert.equal(result.written,2);
+  assert.equal(result.entries[1].parent,result.entries[0].id);
+  assert.throws(()=>batch(before.memoryCursor,...pair));
+  assert.equal(batch(b().memoryCursor,...pair).written,0);
+  run('lead',b().memoryCursor,x,'recheck','重新核对甲');
+  assert.deepEqual(b().handoff.leads[0].hits.map(h=>h.key),[x]);
+});
+
+test('长篇读记中通用叙述词只提示，指定追踪和确切重合仍复核',async t=>{
+  const {thread,run}=await setup(t),b=()=>run('briefing');
+  const add=(s,...watch)=>run('understand',b().memoryCursor,'new','inference','卷','說書人'+s,'回看','意見','--quote',name,thread.version,'父亲',...watch).topic;
+  const a=add('隔簾聽見聲響卻不肯說出真相。隔壁究竟坐著何人，誰敢斷言？');
+  const b1=add('偏在急處收場。等開了箱，珠寶去向仍舊未明，留待讀者琢磨。','--watch','說書人');
+  const c=add('學了個口吻。老爺心知有鬼，仍端茶送客，只當今日無事發生。');
+  const rel=(x,y)=>b().handoff.leads.find(l=>l.topic===x).related.find(r=>r.topic===y);
+  assert.equal(rel(a,c).level,'reference');
+  assert.equal(rel(b1,c).level,'review');
+  const d=add('在旁添了一筆，隔簾聽見的卻是兩人在談閒話，聲音聽不真切。');
+  assert.equal(rel(a,d).level,'review');
+});

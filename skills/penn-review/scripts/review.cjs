@@ -13,7 +13,7 @@ const memory=require('./understanding.cjs');
 const usage = [
   'node review.cjs issues <作品根目录> [问题ID]',
   'node review.cjs issue <作品根目录> <memoryCursor> new open <问题> <候选> [--correction key] [--repair openedBy] [--impact issueId] [--topic 主题]',
-  'node review.cjs issue <作品根目录> <memoryCursor> <问题ID> <carry|defer|resolve|manual|keep|reopen|partial> <理由> <候选> [partial 时已修片段]',
+  'node review.cjs issue <作品根目录> <memoryCursor> <问题ID> <carry|defer|resolve|manual|keep|reopen|partial> <理由> <候选> [partial 时已修片段 | 首稿 keep 时 --author 作者消息]',
   'node review.cjs replacement <作品根目录> <memoryCursor> <新版候选> link <解决事项> <旧候选> <遗留事项>',
   'node review.cjs retain <作品根目录> <memoryCursor> <主题> refresh <核对理由>',
   'node review.cjs retain <作品根目录> <memoryCursor> <主题> reword <等义理由> <新表述>',
@@ -24,7 +24,7 @@ const usage = [
   'node review.cjs premises <作品根目录> <memoryCursor> <候选ID> <linked|none|uncertain> <理由> [--topic 主题ID 修订ID 说明]... ',
   'node review.cjs corrections <作品根目录>',
   'node review.cjs correction <作品根目录> <memoryCursor> <key> <pending|revise|valid|invalid|unrelated|repaired> <理由>',
-  'node review.cjs lead <作品根目录> <memoryCursor> <key> <unrelated|recheck> <理由>',
+  'node review.cjs lead <作品根目录> <memoryCursor> [--batch] <key> <unrelated|recheck> <理由> ...',
   'node review.cjs understanding <作品根目录> [主题ID]',
   'node review.cjs understand <作品根目录> <memoryCursor> <new|主题ID> <fact|knowledge|speech|intent|preference|inference|question|handoff> <范围> <判断> <下一处> <理由> [--quote 路径 版本 引文] [--author 讨论 作者消息 末条] [--uses 主题ID] [--watch 线索] [--entity 类型 名称 别名列表] [--author-part 讨论 作者消息 末条 原话片段] [--observation 候选ID 类型 理由] [--correction key] [--relation supports|refutes|limits|except|replaces|questions 主题ID] [--impact issueId] [--repair openedBy] [--candidate 候选ID] [--choice 候选ID] [--reading 路径]',
   'node review.cjs understand <作品根目录> <memoryCursor> <主题ID> withdraw <理由>',

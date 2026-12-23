@@ -46,7 +46,7 @@ function prepare() {
   json(path.join(prefs, 'core-plugins.json'), []);
   if (probe) fs.writeFileSync(path.join(vault, note), '# 公筷');
   else {
-    fs.copyFileSync(path.join(project, 'fixtures', note), path.join(vault, note));
+    fs.writeFileSync(path.join(vault, note), fs.readFileSync(path.join(project, 'fixtures', note),'utf8').replace(/\r\n/g,'\n'));
     setupPenn(vault);
   }
   return localProfile(temp,vault);
@@ -135,17 +135,29 @@ async function openNote(win) {
     await app.workspace.revealLeaf(leaf);
   }, note);
   await win.waitForFunction(name => window.app.workspace.activeLeaf?.view?.file?.path===name &&
-    window.app.workspace.activeLeaf.view.editor, note);
+    !!window.app.workspace.activeLeaf.view.editor, note);
 }
 
 async function ready(win) {
   await win.waitForFunction(() => window.app.plugins?.plugins?.penn || document.querySelector('.modal button'));
   const trust = win.locator('.modal button').filter({hasText:/trust.*(?:author|vault)|enable plugins|信任.*(?:作者|库)|启用插件/i});
   if (await trust.count()) await trust.first().click();
-  await win.waitForFunction(() => !!window.app.plugins?.plugins?.penn);
+  await win.waitForFunction(() => !!window.app.plugins?.plugins?.penn && window.app.workspace.layoutReady);
   await win.setViewportSize({width:1080,height:1200});
   await openNote(win);
-  await win.evaluate(() => { window.app.workspace.leftSplit?.collapse?.(); });
+  // During desktop startup the renderer can collect the evaluation promise.
+  // Retry only this idempotent layout step, never an edit or an adoption.
+  for(let attempt=0;;attempt++) {
+    try {
+      await win.evaluate(() => {
+        const pane=window.app.workspace.leftSplit;
+        if(pane&&!pane.collapsed)pane.collapse();
+      });
+      break;
+    } catch(error) {
+      if(attempt||!error.message.includes('Resulting promise was garbage collected'))throw error;
+    }
+  }
   await win.waitForFunction(() => !window.app.workspace.leftSplit || window.app.workspace.leftSplit.collapsed);
 }
 

@@ -149,7 +149,18 @@ function enrich(coverage,model,events,latest,items,threads,generation) {
     // Silence is neither adoption nor a request for a second version.
     r.awaitingChoice=last.id===m.id&&!tried&&currentText===m.basis[0].quote&&
       !state.needsReview&&state.audit?.status!=='invalid';
-    if(!replaces&&!active)continue;
+    if(!replaces&&!active) {
+      // A first proposal has no delivery edge. Keep its decision independent
+      // of later AI acknowledgements, but never of a later author message.
+      const author=t.messages.findLast(x=>x.role==='author');
+      if(!tried&&!t.adopted&&currentText===m.basis[0].quote&&
+        t.messages.filter(x=>x.kind==='candidate').length===1&&
+        author&&t.messages.indexOf(author)>t.messages.indexOf(m)&&
+        /^(?:(?:就|請|请|我决定|我決定)?(?:保留|留)原[文稿句版]|原[文稿句版]不改|(?:please )?keep (?:the )?original)[。.!！]*$/iu.test(author.body.trim())) {
+        r.firstKeep={message:author.id,quote:author.body};
+      }
+      continue;
+    }
     const authorMessage=last.role==='author'&&t.messages.indexOf(last)>t.messages.indexOf(m)?last.id:undefined;
     const repairs=(t.repairs??[]).filter(i=>[m.id,replaces?.candidate].some(id=>[i.candidate,i.currentCandidate].includes(id)));
     const canVerify=!!active&&actual!==null&&actual.replace(/\r\n?/g,'\n')===active.insert&&

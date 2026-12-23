@@ -25,13 +25,13 @@ Set-Content "$bundle/VERSION" $version -Encoding ascii
 foreach ($lang in 'zh','en') {
     $guide = Get-Content "$Wiki/$lang/penn.md" -Raw -Encoding utf8
     # The public reference can lag a patch. Only reuse the reviewed 0.21.13 guide.
-    if ($version -eq '0.21.16' -and $guide.Contains('## Penn 0.21.13 ') -and !$guide.Contains("## Penn $version ")) {
+    if ($version -eq '0.21.17' -and $guide.Contains('## Penn 0.21.13 ') -and !$guide.Contains("## Penn $version ")) {
         $doc = if ($lang -eq 'zh') { 'guide.md' } else { 'guide.en.md' }
         $local = Get-Content "$root/docs/$doc" -Raw -Encoding utf8
-        $section = [regex]::Match($local, '(?s)<!-- bundle:0\.21\.16 -->(.*?)<!-- /bundle -->')
+        $section = [regex]::Match($local, '(?s)<!-- bundle:0\.21\.17 -->(.*?)<!-- /bundle -->')
         if (!$section.Success) { throw "Missing bundle notes ($lang)" }
         $guide = $guide.Replace('0.21.13',$version)
-        $guide = $guide -replace '(?m)^(## Penn 0\.21\.16 [^\r\n]+)', ('$1' + "`n`n" + $section.Groups[1].Value.Trim())
+        $guide = $guide -replace '(?m)^(## Penn 0\.21\.17 [^\r\n]+)', ('$1' + "`n`n" + $section.Groups[1].Value.Trim())
     }
     if (!$guide.Contains("## Penn $version ")) { throw "Guide version mismatch ($lang)" }
     $guide = ($guide -split '(?m)^## Penn ',2)[1]
