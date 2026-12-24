@@ -10,7 +10,7 @@ Start with a sentence you are unsure about. You can finish a review by keeping e
 
 ## Install
 
-Use desktop Obsidian 1.12.7 or later and an AI assistant with local file access and Node.js 18 or later. Send it the [README prompt](../README.en.md) to follow the [Oracle](https://blog.coh1e.com/llms.txt) to Penn. You can start with a copy of your vault.
+Use desktop Obsidian 1.12.7 or later and an AI assistant with local file access and Node.js 18 or later. Send it the [README prompt](../README.en.md) to follow [Little One’s index](https://blog.coh1e.com/llms.txt) to Penn. You can start with a copy of your vault.
 
 Suppose you open My Notes in Obsidian and write a novel called Crossing. Tell the assistant where the vault starts and which folder it may read.
 

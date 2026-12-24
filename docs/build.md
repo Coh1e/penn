@@ -13,7 +13,7 @@ node --test tests/*.test.cjs
 
 ## 制作与复核发行包
 
-把 [llm-wiki](https://github.com/Coh1e/llm-wiki) 和 penn 放在同一父目录，或给打包脚本传入 -Wiki 路径。两种语言的 penn.md 中以「Penn 版本号」开头的二级章节是随包操作说明的来源。版本须与 plugin/manifest.json 一致。
+把 [little-one](https://github.com/Coh1e/little-one) 和 penn 放在同一父目录，或给打包脚本传入 -Wiki 路径。两种语言的 penn.md 中以「Penn 版本号」开头的二级章节是随包操作说明的来源。版本须与 plugin/manifest.json 一致。
 
 ```powershell
 ./tools/package.ps1

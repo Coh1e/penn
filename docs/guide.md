@@ -10,7 +10,7 @@
 
 ## 安装
 
-准备桌面版 Obsidian 1.12.7 或更高版本，以及能访问本地文件、运行 Node.js 18 或更高版本的 AI。把[首页提示词](../README.md)交给它，让它从[博客神谕](https://blog.coh1e.com/llms.txt)的中文索引找到 Penn。可以先在库的副本上试。
+准备桌面版 Obsidian 1.12.7 或更高版本，以及能访问本地文件、运行 Node.js 18 或更高版本的 AI。把[首页提示词](../README.md)交给它，让它从[瓶中小人的记忆](https://blog.coh1e.com/llms.txt)的中文索引找到 Penn。可以先在库的副本上试。
 
 假设你在 Obsidian 打开的是「我的笔记」，小说放在「渡口」。告诉 AI 两个位置。
 

@@ -10,7 +10,7 @@
 ![Obsidian Desktop 1.12.7+](https://img.shields.io/badge/Obsidian_desktop-1.12.7%2B-7252ba)
 ![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-44546a)
 
-**[Download Penn](https://github.com/Coh1e/penn/releases/download/v0.22.11/penn-0.22.11.zip)**　·　[Illustrated guide](docs/guide.en.md)　·　[Why Penn (中文)](https://blog.coh1e.com/zh/writing/penn/)　·　[Oracle for AI](https://blog.coh1e.com/llms.txt)
+**[Download Penn](https://github.com/Coh1e/penn/releases/download/v0.22.11/penn-0.22.11.zip)**　·　[Illustrated guide](docs/guide.en.md)　·　[Why Penn (中文)](https://blog.coh1e.com/zh/writing/penn/)　·　[Little One’s memories](https://blog.coh1e.com/llms.txt)
 
 </div>
 
@@ -46,12 +46,12 @@ penn-role: chapter
 
 Give this prompt to an AI assistant that can work with local files and run Node.js. Start with the full bundle.
 
-[Operating guide](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/en/penn.md) · [Resume a novel](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/en/penn-resume.md)
+[Operating guide](https://raw.githubusercontent.com/Coh1e/little-one/main/en/penn.md) · [Resume a novel](https://raw.githubusercontent.com/Coh1e/little-one/main/en/penn-resume.md)
 
 ```text
 Start at https://blog.coh1e.com/llms.txt and follow the English index. Read both notes before working.
-https://raw.githubusercontent.com/Coh1e/llm-wiki/main/en/penn.md
-https://raw.githubusercontent.com/Coh1e/llm-wiki/main/en/penn-resume.md
+https://raw.githubusercontent.com/Coh1e/little-one/main/en/penn.md
+https://raw.githubusercontent.com/Coh1e/little-one/main/en/penn-resume.md
 Read in sections through the last line. Recover any truncated text. If the notes lag the release, follow GUIDE.en.md and the skills in the matching bundle.
 Read the note and its guide. Explain how to try an edit without changing my draft.
 For installation, check the release and use its matching full bundle. Ask for my vault, allowed folder and file.

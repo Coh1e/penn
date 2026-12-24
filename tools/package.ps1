@@ -1,4 +1,4 @@
-param([string]$Wiki = "$PSScriptRoot/../../llm-wiki")
+param([string]$Wiki = "$PSScriptRoot/../../little-one")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path $PSScriptRoot

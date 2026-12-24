@@ -10,7 +10,7 @@
 ![Obsidian Desktop 1.12.7+](https://img.shields.io/badge/Obsidian_desktop-1.12.7%2B-7252ba)
 ![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-44546a)
 
-**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.22.11/penn-0.22.11.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[给 AI 的神谕](https://blog.coh1e.com/llms.txt)
+**[下载完整包](https://github.com/Coh1e/penn/releases/download/v0.22.11/penn-0.22.11.zip)**　·　[图文手册](docs/guide.md)　·　[为什么做 Penn](https://blog.coh1e.com/zh/writing/penn/)　·　[瓶中小人的记忆](https://blog.coh1e.com/llms.txt)
 
 </div>
 
@@ -46,12 +46,12 @@ penn-role: chapter
 
 把下面这段话交给能读写本地文件、运行 Node.js 的 AI。首次使用请选完整包。
 
-[神谕操作说明](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn.md) · [长篇接手与复核](https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn-resume.md)
+[操作说明](https://raw.githubusercontent.com/Coh1e/little-one/main/zh/penn.md) · [长篇接手与复核](https://raw.githubusercontent.com/Coh1e/little-one/main/zh/penn-resume.md)
 
 ```text
-从 https://blog.coh1e.com/llms.txt 取神谕。它是总索引，请沿中文索引读完以下两篇。
-https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn.md
-https://raw.githubusercontent.com/Coh1e/llm-wiki/main/zh/penn-resume.md
+从 https://blog.coh1e.com/llms.txt 获取瓶中小人的记忆索引，沿中文入口读完以下两篇。
+https://raw.githubusercontent.com/Coh1e/little-one/main/zh/penn.md
+https://raw.githubusercontent.com/Coh1e/little-one/main/zh/penn-resume.md
 长文分篇分段读，核对末行，输出被截断就补读。线上版本落后时，按同版完整包的 GUIDE.zh.md 和技能操作。
 读完条目和它引用的手册，先告诉我怎样试改而不动正文。
 如果我需要安装，请核对发行版本，使用同版完整包。先问库根、可读作品目录和目标文稿。
